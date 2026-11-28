@@ -24,8 +24,9 @@ test.describe('offline photo download (DESIGN §17)', () => {
     const page = await fetch(url!)
     expect(page.status).toBe(200)
     const html = await page.text()
+    expect(html).toContain('Toque e segure a imagem e escolha Salvar Imagem')
     for (const n of [1, 2, 3]) {
-      expect(html).toContain(`Baixar foto ${n}`)
+      expect(html).toContain(`Baixar arquivo da foto ${n}`)
       const photo = await fetch(`${url}/foto-${n}.jpg`)
       expect(photo.headers.get('content-type')).toBe('image/jpeg')
       // The capture as the camera took it: not the 1844×1240 sheet with the template.
@@ -64,7 +65,8 @@ test.describe('offline photo download (DESIGN §17)', () => {
     const file = html.match(/\/e\/[A-Za-z0-9_-]{22}\/f\/(\d{2}-\d{2}-\d{2}(?:-\d+)?\.jpg)\/1/)?.[1]
     expect(file).toBeTruthy()
     expect(html).toContain('3 fotos.')
-    expect(html).toContain('Baixar foto 3')
+    expect(html).toContain('Abrir foto 3')
+    expect(html).toContain('Baixar arquivo da foto 3')
     const photo = await fetch(`${url}/f/${file}/2`)
     expect(photo.headers.get('content-type')).toBe('image/jpeg')
     const meta = await sharp(Buffer.from(await photo.arrayBuffer())).metadata()
