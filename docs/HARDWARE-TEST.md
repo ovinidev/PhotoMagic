@@ -58,7 +58,7 @@ Write down pass or fail, and what you saw, for each one.
 | 13 | Unplug the TV HDMI mid-event, plug it back | Laptop says the TV was disconnected. The TV window comes back on the TV by itself, round kept |
 | 14 | Hold two fingers still on the TV for 2 s | Hint `Continue segurando com dois dedos para fechar a tela`, then the TV window hides. Laptop `Tela da TV fechada` → `Abrir TV` brings it back |
 | 15 | Delete `Desktop\Teste 2` during the event, then print a round | Printed, and the folder is recreated with the JPG (fixed on this branch, [REVIEW.md](REVIEW.md) §2) |
-| 16 | With Wi-Fi on and no event, restart the app | Starts normally. If a newer release exists, the header shows `Baixando atualização …`, then `… pronta: será instalada ao fechar o app` |
+| 16 | With Wi-Fi on and no event, restart the app | Starts normally. If a newer release exists, the header shows `Baixando atualização …`, then `Atualização …: reiniciando para instalar…`; the app closes, installs and opens again by itself on the new version |
 | 17 | With Wi-Fi off, restart the app | Starts without waiting. No error on screen |
 
 ## 4. What to send back

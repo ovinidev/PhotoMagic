@@ -25,7 +25,8 @@ export type AppVersion = z.infer<typeof appVersionSchema>
 export const updateStatusSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('idle') }),
   z.strictObject({ kind: z.literal('downloading'), version: z.string().min(1), percent: z.number().min(0).max(100) }),
-  z.strictObject({ kind: z.literal('ready'), version: z.string().min(1) }),
+  /** `restarting`: the app is about to close, install it and open again by itself (DESIGN §11). */
+  z.strictObject({ kind: z.literal('ready'), version: z.string().min(1), restarting: z.boolean().optional() }),
 ])
 
 export type UpdateStatus = z.infer<typeof updateStatusSchema>

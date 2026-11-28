@@ -21,7 +21,7 @@ function VersionLabel({ state }: { state: AppVersionState }) {
   }
 }
 
-/** Discreet line next to the version (RNF09): nothing unless an update is downloading or waiting for quit. */
+/** Discreet line next to the version (RNF09): nothing unless an update is downloading, waiting for the event to end or restarting. */
 function UpdateLabel({ status }: { status: UpdateStatus }) {
   switch (status.kind) {
     case 'idle':
@@ -35,7 +35,9 @@ function UpdateLabel({ status }: { status: UpdateStatus }) {
     case 'ready':
       return (
         <span data-testid="update-status">
-          Atualização {status.version} pronta: será instalada ao fechar o app
+          {status.restarting
+            ? `Atualização ${status.version}: reiniciando para instalar…`
+            : `Atualização ${status.version} pronta: o app reinicia sozinho para instalar quando nenhum evento estiver aberto`}
         </span>
       )
   }

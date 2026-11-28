@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextUpdateStatus, shouldCheckForUpdates } from './policy'
+import { nextUpdateStatus, shouldCheckForUpdates, shouldRestartToInstall } from './policy'
 
 const installed = { packaged: true, e2e: false, eventOpen: false, online: true }
 
@@ -47,3 +47,15 @@ describe('nextUpdateStatus', () => {
     expect(nextUpdateStatus(ready, { kind: 'error' })).toBe(ready)
   })
 })
+
+describe('shouldRestartToInstall (DESIGN §11)', () => {
+  const ready = { kind: 'ready' as const, version: '0.3.0' }
+  it('restarts to install only a ready update, with no event open and no restart under way', () => {
+    expect(shouldRestartToInstall({ status: ready, eventOpen: false, restarting: false })).toBe(true)
+    expect(shouldRestartToInstall({ status: ready, eventOpen: true, restarting: false })).toBe(false)
+    expect(shouldRestartToInstall({ status: ready, eventOpen: false, restarting: true })).toBe(false)
+    expect(shouldRestartToInstall({ status: { kind: 'downloading', version: '0.3.0', percent: 50 }, eventOpen: false, restarting: false })).toBe(false)
+    expect(shouldRestartToInstall({ status: { kind: 'idle' }, eventOpen: false, restarting: false })).toBe(false)
+  })
+})
+
