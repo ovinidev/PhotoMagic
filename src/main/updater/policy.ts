@@ -35,3 +35,12 @@ export function nextUpdateStatus(current: UpdateStatus, event: UpdaterEvent): Up
       return { kind: 'idle' }
   }
 }
+
+/**
+ * Whether a downloaded update may restart the app now to install (DESIGN §11): only when it is
+ * ready, no event is open (the night's photos come first) and a restart is not already under way.
+ */
+export function shouldRestartToInstall(state: { status: UpdateStatus; eventOpen: boolean; restarting: boolean }): boolean {
+  return state.status.kind === 'ready' && !state.eventOpen && !state.restarting
+}
+

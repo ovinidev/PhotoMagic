@@ -36,7 +36,9 @@ describe('OperatorApp', () => {
     expect(screen.getByTestId('update-status')).toHaveTextContent('Baixando atualização 0.2.0 (42%)')
 
     act(() => pushUpdate({ kind: 'ready', version: '0.2.0' }))
-    expect(screen.getByTestId('update-status')).toHaveTextContent('Atualização 0.2.0 pronta: será instalada ao fechar o app')
+    expect(screen.getByTestId('update-status')).toHaveTextContent('Atualização 0.2.0 pronta: o app reinicia sozinho para instalar quando nenhum evento estiver aberto')
+    act(() => pushUpdate({ kind: 'ready', version: '0.2.0', restarting: true }))
+    expect(screen.getByTestId('update-status')).toHaveTextContent('Atualização 0.2.0: reiniciando para instalar…')
 
     act(() => pushUpdate({ kind: 'idle' }))
     expect(screen.queryByTestId('update-status')).toBeNull()
