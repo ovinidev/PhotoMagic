@@ -16,6 +16,7 @@ import {
   type Framing,
   type GuideBox,
   type PrintMode,
+  type PhotoSlot,
   type Slot,
 } from '@shared/layout'
 import { LAYOUT_COPY } from '@renderer/features/layout'
@@ -29,8 +30,8 @@ import { useRoundPhotos, type RoundPhoto } from '../hooks/useRoundPhotos'
 type Point = { x: number; y: number }
 export type FramingSurface = 'laptop' | 'tv'
 type Gesture =
-  | { kind: 'pan' | 'rotate'; slot: Slot; origin: Framing; start: Point; pointerId: number }
-  | { kind: 'pinch'; slot: Slot; origin: Framing; start: readonly [Point, Point]; pointerIds: readonly [number, number] }
+  | { kind: 'pan' | 'rotate'; slot: PhotoSlot; origin: Framing; start: Point; pointerId: number }
+  | { kind: 'pinch'; slot: PhotoSlot; origin: Framing; start: readonly [Point, Point]; pointerIds: readonly [number, number] }
 
 /** Framing is allowed on a filled slot until the montage is written (main refuses it after). */
 export function canFrame(session: EventSession): boolean {
@@ -64,7 +65,7 @@ function cornerRadius(slot: Slot): string | undefined {
  * `photoPlacement`), drawn inside a box the size of the slot, turned by its angle and clipped to its
  * rounded corners. Positioned in percent of the fixed `box` it sits in.
  */
-function PlacedPhoto({ slot, box, photo, framing, testId }: { slot: Slot; box: GuideBox; photo: RoundPhoto; framing: Framing; testId: string }) {
+function PlacedPhoto({ slot, box, photo, framing, testId }: { slot: PhotoSlot; box: GuideBox; photo: RoundPhoto; framing: Framing; testId: string }) {
   const css = photoPlacementCss(photoPlacement(planSlot(slot, photo, framing)), slot)
   return (
     <span

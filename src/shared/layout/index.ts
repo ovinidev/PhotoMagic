@@ -29,6 +29,7 @@ export {
   type Framing,
   type PhotoPlacement,
   type Rect,
+  type PhotoSlot,
   type SlotPlan,
 } from './geometry'
 export {

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { ONE_STRIP_SEED, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
+import { ONE_STRIP_SEED, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoInBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
 import { PREVIEW_WIDTH, composeSheet, renderSheet } from './renderSheet'
 
 type Rgb = [number, number, number]
@@ -12,7 +12,7 @@ const BAR: Rgb = [255, 255, 255]
 /** Each photo's body color, so the test sees which capture landed in which slot. */
 const BODY: Record<PhotoIndex, Rgb> = { 1: [200, 0, 0], 2: [0, 160, 0], 3: [0, 0, 200] }
 const PHOTO = { width: 360, height: 640 }
-/** The light bar covers the top 40% of the portrait: enough to survive the center crop of a horizontal slot. */
+/** The light bar covers the top 40% of the portrait to mark the head end. */
 const BAR_FRACTION = 0.4
 
 /** A portrait capture: light bar on top, the photo's color below (RF08 fixture frame). */
@@ -53,8 +53,7 @@ async function allPhotos() {
 
 /**
  * 2 tiras with the bottom cards at Angle 0, as before 2026-11-28. The seed's bottom cards stand at
- * Angle 270 now, but the photo is planned on the fixed box and the person stays upright, so the sheet
- * is the same (checked below); the geometry these tests probe is the lying card's.
+ * Angle 270 in the seed. Angle 0 lets the tests use the same rectangles as the fixed boxes.
  */
 const LANDSCAPE_BOTTOM: Slot[] = TWO_STRIPS_SEED.map((slot) => (slot.id.startsWith('bottom-') ? { ...slot, angle: 0 } : slot))
 
@@ -86,9 +85,9 @@ describe('renderSheet (RF08, RF12)', () => {
   })
 
   it.each([
-    ['two-strips', LANDSCAPE_BOTTOM],
+    ['two-strips', LANDSCAPE_BOTTOM.slice(0, 3)],
     ['one-strip', ONE_STRIP_SEED],
-  ] as const)('puts each photo upright in its slots, bar on top, in %s', async (mode, slots) => {
+  ] as const)('keeps the vertical sheet slots upright, bar on top, in %s', async (mode, slots) => {
     const jpeg = await renderSheet({ mode, template: await template(), slots, photos: await allPhotos() }, { kind: 'montage' })
     const at = await pixels(jpeg)
     for (const slot of slots) {
@@ -105,18 +104,14 @@ describe('renderSheet (RF08, RF12)', () => {
     }
   })
 
-  it('crops the center of the portrait in a horizontal slot: bar only in the top part', async () => {
-    const jpeg = await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos() }, { kind: 'montage' })
+  it('prints both bottom photos head-left so they stand upright on the cut strip', async () => {
+    const jpeg = await renderSheet({ mode: 'two-strips', template: await template(), slots: TWO_STRIPS_SEED, photos: await allPhotos() }, { kind: 'montage' })
     const at = await pixels(jpeg)
-    const bottom1 = LANDSCAPE_BOTTOM[3]!
-    // Cover fit: the portrait is scaled to the slot width, so the slot shows a centered band of it.
-    const shown = bottom1.height / ((PHOTO.height * bottom1.width) / PHOTO.width)
-    const hidden = (1 - shown) / 2
-    expect(hidden).toBeGreaterThan(0)
-    // The bar (top 40% of the portrait) fills only the top part of the slot.
-    const barRows = bottom1.height * ((BAR_FRACTION - hidden) / shown)
-    expect(near(at(bottom1.left + 250, bottom1.top + barRows - 12), BAR)).toBe(true)
-    expect(near(at(bottom1.left + 250, bottom1.top + barRows + 12), BODY[1])).toBe(true)
+    for (const { rect: box, id } of guideBoxes('two-strips').slice(3)) {
+      const y = box.top + box.height / 2
+      expect(near(at(box.left + box.width * 0.05, y), BAR), id + ' head').toBe(true)
+      expect(near(at(box.left + box.width * 0.95, y), BODY[id === 'bottom-1' ? 1 : 2]), id + ' feet').toBe(true)
+    }
   })
 
   it('leaves the template visible where a photo is still missing', async () => {
@@ -125,7 +120,7 @@ describe('renderSheet (RF08, RF12)', () => {
     const top3 = visible(LANDSCAPE_BOTTOM[2]!)
     expect(near(at(top3.left + top3.width / 2, top3.top + top3.height / 2), GRAY)).toBe(true)
     const bottom1 = LANDSCAPE_BOTTOM[3]!
-    expect(near(at(bottom1.left + 250, bottom1.top + 250), BODY[1])).toBe(true)
+    expect(near(at(bottom1.left + 500, bottom1.top + 250), BODY[1])).toBe(true)
   })
 
   it('leaves a slot set to Nenhuma empty, showing the template', async () => {
@@ -145,10 +140,14 @@ describe('renderSheet (RF08, RF12)', () => {
   it('frames one slot without moving it or the other slot of the same capture (RF09)', async () => {
     const photos = await allPhotos()
     const bottom1 = LANDSCAPE_BOTTOM[3]!
-    // Pan to the top of the portrait: the bar now fills Baixo 1 down to its middle.
-    const framings = { 'bottom-1': { zoom: 1, panX: 0, panY: -1, rotation: 0 } }
+    // Pan toward the head: the bar extends farther right in Baixo 1.
+    const framings = { 'bottom-1': { zoom: 1, panX: -1, panY: 0, rotation: 0 } }
     const at = await pixels(await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos, framings }, { kind: 'montage' }))
-    expect(near(at(bottom1.left + 250, bottom1.top + 140), BAR)).toBe(true)
+    const baseline = await pixels(await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos }, { kind: 'montage' }))
+    const x = bottom1.left + 270
+    const y = bottom1.top + bottom1.height / 2
+    expect(near(baseline(x, y), BODY[1])).toBe(true)
+    expect(near(at(x, y), BAR)).toBe(true)
     // Cima 1 uses the same capture and keeps its default framing: bar on top, body below.
     const top1 = visible(LANDSCAPE_BOTTOM[0]!)
     expect(near(at(top1.left + top1.width / 2, top1.top - top1.hiddenTop + top1.fullHeight * 0.8), BODY[1])).toBe(true)
@@ -324,8 +323,9 @@ describe('renderSheet keeps each photo inside its slot (RF09, DESIGN §8)', PIXE
   it('draws each photo exactly where the shared placement (the laptop CSS transform) puts it', async () => {
     const photo = await gradient()
     const at = await pixels(await renderSheet({ mode: 'two-strips', template: await stripes(), slots: LANDSCAPE_BOTTOM, photos: { 1: photo, 2: photo, 3: photo }, framings: moved }, { kind: 'montage' }))
-    for (const slot of LANDSCAPE_BOTTOM) {
-      const placement = photoPlacement(planSlot(slot, GRADIENT, moved[slot.id]))
+    for (const [index, card] of LANDSCAPE_BOTTOM.entries()) {
+      const { slot, framing } = photoInBox('two-strips', card, index, moved[card.id]!)!
+      const placement = photoPlacement(planSlot(slot, GRADIENT, framing))
       const radians = (-placement.rotation * Math.PI) / 180
       const center = slotCenter(slot)
       for (const [fx, fy] of [[0, 0], [-0.3, -0.3], [0.3, -0.25], [0.25, 0.3], [-0.3, 0.2]] as const) {

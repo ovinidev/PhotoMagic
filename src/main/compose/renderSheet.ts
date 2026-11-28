@@ -1,6 +1,6 @@
 import sharp, { type OverlayOptions, type Sharp } from 'sharp'
 import { SHEET } from '@shared/constants'
-import { DEFAULT_FRAMING, clipToSheet, photoInBox, planSlot, type Framing, type GuideBox, type PhotoIndex, type PrintMode, type Slot, type SlotPlan } from '@shared/layout'
+import { DEFAULT_FRAMING, clipToSheet, photoInBox, planSlot, type Framing, type GuideBox, type PhotoIndex, type PhotoSlot, type PrintMode, type Slot, type SlotPlan } from '@shared/layout'
 
 /** JPEG quality of the montage file (DESIGN §6). */
 export const MONTAGE_JPEG_QUALITY = 95
@@ -50,7 +50,7 @@ export async function renderSheet(input: SheetInput, output: SheetOutput): Promi
 const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 }
 
 /** A slot or box scaled about the sheet origin. Framing pan and zoom are relative, so the plan scales with it. */
-const scaleSlot = (slot: Slot, s: number): Slot => ({
+const scaleSlot = (slot: PhotoSlot, s: number): PhotoSlot => ({
   ...slot,
   left: slot.left * s,
   top: slot.top * s,

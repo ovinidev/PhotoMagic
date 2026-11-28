@@ -103,7 +103,7 @@ describe('useFramingEditor (RF09)', () => {
       expect(mask).toHaveClass('overflow-hidden')
     }
     const baixo = document.querySelector('[data-mask-for="bottom-1"] [data-testid="framing-photo"]') as HTMLImageElement
-    expect(baixo.style.transform).toMatch(/^translate\(-50%, -50%\) translate\(-?[\d.]+%, -?[\d.]+%\) rotate\(0deg\)$/)
+    expect(baixo.style.transform).toMatch(/^translate\(-50%, -50%\) translate\(-?[\d.]+%, -?[\d.]+%\) rotate\(270deg\)$/)
     vi.unstubAllGlobals()
   })
 
