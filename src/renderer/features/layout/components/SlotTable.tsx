@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react'
 import { MIN_SLOT_SIZE, PHOTO_INDEXES, roundSlot, type PhotoIndex, type Slot } from '@shared/layout'
 import { cn } from '@renderer/shared/utils/cn'
 import { LAYOUT_COPY } from '../copy'
-import { NUMBER_FIELDS, fieldKey, paintSlot, type LiveRegistry, type NumberField } from '../utils/livePaint'
+import { BOX_FIELDS, NUMBER_FIELDS, fieldKey, fieldValue, paintSlot, type LiveRegistry, type NumberField } from '../utils/livePaint'
 import { boxSlotId } from '../utils/boxes'
 import { photoColor } from '../utils/slotColors'
 
-/** The fixed gray boxes never turn: their table has no Image and no Angle column. */
-const BOX_FIELDS = NUMBER_FIELDS.filter((field) => field !== 'angle')
+/** The largest corner radius the editor takes, in sheet pixels (the saved schema allows 500). */
+const MAX_RADIUS = 500
 
 /** A typed number for a field, or `null` while the text is not a valid value yet. */
 function parseField(field: NumberField, text: string): number | null {
@@ -15,6 +15,7 @@ function parseField(field: NumberField, text: string): number | null {
   const value = Number(text)
   if (!Number.isFinite(value)) return null
   if ((field === 'width' || field === 'height') && value < MIN_SLOT_SIZE) return null
+  if (field === 'radius' && (value < 0 || value > MAX_RADIUS)) return null
   return value
 }
 
@@ -37,7 +38,7 @@ function SlotNumber({
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const key = fieldKey(slot.id, field)
-  const value = slot[field]
+  const value = fieldValue(slot, field)
   const label = LAYOUT_COPY.fieldLabel(LAYOUT_COPY.columns[field], LAYOUT_COPY.itemLabel(slot.id))
 
   useEffect(() => {
@@ -109,7 +110,7 @@ function SlotNumber({
 /**
  * The numbers panel, one row per slot, in the current app's order: Image, Left, Top, Width, Height,
  * Angle (Figure 5). Image picks photo 1, 2, 3 or `Nenhuma`. `variant="boxes"` is the same table for
- * the fixed gray boxes: Left, Top, Width and Height only.
+ * the fixed gray boxes: Left, Top, Width, Height and Radius (the photos' rounded corners).
  */
 export function SlotTable({
   slots,
@@ -128,7 +129,7 @@ export function SlotTable({
 }) {
   const { columns } = LAYOUT_COPY
   const cards = variant === 'cards'
-  const fields = cards ? NUMBER_FIELDS : BOX_FIELDS
+  const fields: readonly NumberField[] = cards ? NUMBER_FIELDS : BOX_FIELDS
   return (
     <table className="w-full table-fixed border-separate border-spacing-x-1 border-spacing-y-1 text-[13px]" data-testid={cards ? 'slot-table' : 'box-table'}>
       <colgroup>

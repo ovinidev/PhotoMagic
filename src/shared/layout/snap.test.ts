@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { slotBounds } from './geometry'
 import { resizeSlot } from './gesture'
-import { snapAngle, snapMove, snapResize } from './snap'
+import { alignmentGuides, snapAngle, snapMove, snapResize } from './snap'
 import type { Slot } from './types'
 
 // A 500×281 upright slot far from every target, used as the moving one.
@@ -105,3 +105,25 @@ describe('snapAngle', () => {
     expect(snapAngle(3, { alt: true })).toBe(3)
   })
 })
+
+describe('alignmentGuides (editor, Canva-like)', () => {
+  const other: Slot = { id: 'b', photo: 2, left: 1000, top: 300, width: 400, height: 281, angle: 0 }
+
+  it('draws a line where an edge or the center sits on a target, and none elsewhere', () => {
+    // Same top, bottom and center as the other slot: three horizontal lines, no vertical one.
+    expect(alignmentGuides(free, [other], two)).toEqual({ x: [], y: [300, 440.5, 581] })
+    // Centered on the sheet horizontally (x 922): one vertical line there.
+    const centered = { ...free, left: 922 - 250 }
+    expect(alignmentGuides(centered, [], two).x).toEqual([922])
+  })
+
+  it('follows snapMove: a slot snapped next to another shows the shared edge', () => {
+    const snapped = snapMove({ ...free, left: 1000 - 500 - 3 }, [other], two)
+    expect(alignmentGuides(snapped, [other], two).x).toContain(1000)
+  })
+
+  it('shows nothing with Alt held', () => {
+    expect(alignmentGuides(free, [other], { ...two, alt: true })).toEqual({ x: [], y: [] })
+  })
+})
+

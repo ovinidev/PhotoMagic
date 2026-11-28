@@ -43,5 +43,5 @@ export {
   roundSlot,
   type ResizeHandle,
 } from './gesture'
-export { ANGLE_SNAP_TOLERANCE, SNAP_TOLERANCE, snapAngle, snapMove, snapResize, snapTargets, type SnapOptions, type SnapTargets } from './snap'
+export { ANGLE_SNAP_TOLERANCE, SNAP_TOLERANCE, alignmentGuides, snapAngle, snapMove, snapResize, snapTargets, type AlignmentGuides, type SnapOptions, type SnapTargets } from './snap'
 export { ASSUMED_PHOTO, FRAMING_ROTATION_SNAP, panFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'

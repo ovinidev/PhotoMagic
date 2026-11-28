@@ -118,3 +118,24 @@ export function snapAngle(angle: number, options: Pick<SnapOptions, 'alt'>): num
   const quarter = Math.round(folded / 90) * 90
   return Math.abs(folded - quarter) <= ANGLE_SNAP_TOLERANCE ? quarter % 360 : folded
 }
+
+/** Lines on the sheet, in sheet pixels: vertical ones at `x`, horizontal ones at `y`. */
+export type AlignmentGuides = { x: number[]; y: number[] }
+
+/**
+ * The alignment guides to draw for a slot (editor, like Canva's pink lines): every target line its
+ * edges or its center sit on, with the same pairs `snapMove` snaps to (edges to edges, center to
+ * centers). Empty with Alt held, since nothing snaps then.
+ */
+export function alignmentGuides(slot: Slot, others: readonly Slot[], options: SnapOptions): AlignmentGuides {
+  if (options.alt) return { x: [], y: [] }
+  const t = snapTargets(options.mode, others)
+  const b = slotBounds(slot)
+  const on = (values: number[], targets: number[]) => targets.filter((target) => values.some((value) => Math.abs(target - value) < 0.5))
+  const unique = (lines: number[]) => [...new Set(lines.map((line) => Math.round(line * 2) / 2))].sort((a, c) => a - c)
+  return {
+    x: unique([...on([b.left, b.left + b.width], t.edgesX), ...on([b.left + b.width / 2], t.centersX)]),
+    y: unique([...on([b.top, b.top + b.height], t.edgesY), ...on([b.top + b.height / 2], t.centersY)]),
+  }
+}
+

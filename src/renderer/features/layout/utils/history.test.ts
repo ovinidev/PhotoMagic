@@ -38,3 +38,12 @@ describe('editor history', () => {
     expect(h.past).toHaveLength(HISTORY_LIMIT)
   })
 })
+
+describe('radius changes', () => {
+  it('a new corner radius is a step of its own', () => {
+    const start = startHistory(TWO_STRIPS_SEED)
+    const rounder = replaceSlot(TWO_STRIPS_SEED, { ...TWO_STRIPS_SEED[0]!, radius: 60 })
+    expect(canUndo(commit(start, rounder))).toBe(true)
+  })
+})
+
