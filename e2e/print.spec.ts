@@ -289,6 +289,10 @@ test.describe('print: client 2 tiras artwork', () => {
     const left = editor.getByLabel('Left de Quadro cinza Baixo 2')
     await left.fill('1150')
     await left.press('Enter')
+    // A rounder corner for Baixo 2: the print must follow it.
+    const radius = editor.getByLabel('Radius de Quadro cinza Baixo 2')
+    await radius.fill('150')
+    await radius.press('Enter')
     await expect(editor.getByTestId('layout-save-state')).toHaveText('Salvo')
     await closeLayoutEditor(operatorWindow)
     // The home preview draws the box where the operator left it.
@@ -307,6 +311,10 @@ test.describe('print: client 2 tiras artwork', () => {
     // Baixo 2 now fills 1150–1752: its photo is there, and its old place (from 709) is white sheet.
     expect(white(1700, 934), 'photo in the moved box').toBe(false)
     expect(white(1000, 934), 'old place of the box').toBe(true)
+    // Radius 150: 20 px in from the box's top-left corner is outside the arc, so white sheet; with the
+    // default radius 30 it would be photo. Just inside the arc, on the diagonal, it is photo.
+    expect(white(1150 + 20, 733 + 20), 'outside the 150 px corner').toBe(true)
+    expect(white(1150 + 60, 733 + 60), 'inside the 150 px corner').toBe(false)
     // Baixo 1 did not move.
     expect(white(360, 934), 'Baixo 1 photo').toBe(false)
   })

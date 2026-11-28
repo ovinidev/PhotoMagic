@@ -235,6 +235,15 @@ describe('LayoutEditor (RF03)', () => {
     expect(field('Radius de Quadro cinza Cima 1').value).toBe('30')
   })
 
+  it('brings a radius past half the box side down to that half, the corner the print gets', async () => {
+    await open()
+    const radius = field('Radius de Quadro cinza Baixo 1')
+    await userEvent.clear(radius)
+    await userEvent.type(radius, '500{Enter}')
+    // Baixo 1's box is 602 × 402: half the shorter side is 201.
+    expect(field('Radius de Quadro cinza Baixo 1').value).toBe('201')
+  })
+
   it('draws pink alignment guides while dragging onto a shared edge, and clears them on release', async () => {
     await open()
     await userEvent.click(screen.getByRole('radio', { name: 'Quadros cinza' }))
