@@ -4,6 +4,7 @@ import type { EventSession } from '@shared/ipc'
 import {
   DEFAULT_FRAMING,
   panFraming,
+  pinchFraming,
   photoInBox,
   photoPlacement,
   photoPlacementCss,
@@ -27,7 +28,9 @@ import { useRoundPhotos, type RoundPhoto } from '../hooks/useRoundPhotos'
 
 type Point = { x: number; y: number }
 export type FramingSurface = 'laptop' | 'tv'
-type Gesture = { kind: 'pan' | 'rotate'; slot: Slot; origin: Framing; start: Point; pointerId: number }
+type Gesture =
+  | { kind: 'pan' | 'rotate'; slot: Slot; origin: Framing; start: Point; pointerId: number }
+  | { kind: 'pinch'; slot: Slot; origin: Framing; start: readonly [Point, Point]; pointerIds: readonly [number, number] }
 
 /** Framing is allowed on a filled slot until the montage is written (main refuses it after). */
 export function canFrame(session: EventSession): boolean {
@@ -123,13 +126,15 @@ function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMod
  * the montage image) and the controls (under it), which share the selection.
  *
  * The TV print screen uses the same editor (`surface: 'tv'`) on its sheet preview, with touch-size
- * controls on glass: tap a photo, drag to move it, the white handle turns it, the buttons zoom and
- * turn. Both windows send to main, so a change on one shows on the other.
+ * controls on glass: tap a photo, drag to move it, pinch to zoom and twist two fingers to turn it
+ * (or the white handle and the buttons). Both windows send to main, so a change on one shows on the other.
  */
 export function useFramingEditor(session: EventSession, surface: FramingSurface = 'laptop'): { overlay: ReactNode; controls: ReactNode } {
   const tv = surface === 'tv'
   const overlayRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
+  /** Where each pointer of the running gesture is now, in sheet px: a second finger turns a drag into a pinch. */
+  const pointers = useRef(new Map<number, Point>())
   const send = useFramingSender()
   const photos = useRoundPhotos(session.taken)
   const [selected, setSelected] = useState<string | null>(null)
@@ -202,21 +207,41 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     return { x: ((event.clientX - rect.left) / rect.width) * SHEET.width, y: ((event.clientY - rect.top) / rect.height) * SHEET.height }
   }
 
-  const begin = (kind: Gesture['kind'], slot: Slot) => (event: ReactPointerEvent<HTMLElement>) => {
+  const begin = (kind: 'pan' | 'rotate', slot: Slot) => (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return
     event.stopPropagation()
     setSelected(slot.id)
     event.currentTarget.setPointerCapture?.(event.pointerId)
+    const point = toSheet(event)
+    const running = gesture.current
+    // A second finger on the photo being dragged: pinch to zoom, twist to turn, both move it.
+    if (kind === 'pan' && running?.kind === 'pan' && running.slot.id === slot.id && running.pointerId !== event.pointerId) {
+      const first = pointers.current.get(running.pointerId) ?? running.start
+      pointers.current.set(event.pointerId, point)
+      gesture.current = { kind: 'pinch', slot: running.slot, origin: framingOf(slot.id), start: [first, point], pointerIds: [running.pointerId, event.pointerId] }
+      return
+    }
+    pointers.current.clear()
+    pointers.current.set(event.pointerId, point)
     // Pan and turn on the slot the photo is planned on (its box), so a drag moves the photo 1:1.
     const index = session.slots.findIndex((each) => each.id === slot.id)
     const onBox = photoInBox(session.mode, slot, index, DEFAULT_FRAMING, session.boxes)?.slot ?? slot
-    gesture.current = { kind, slot: onBox, origin: framingOf(slot.id), start: toSheet(event), pointerId: event.pointerId }
+    gesture.current = { kind, slot: onBox, origin: framingOf(slot.id), start: point, pointerId: event.pointerId }
   }
 
   const move = (event: ReactPointerEvent<HTMLElement>) => {
     const active = gesture.current
-    if (!active || active.pointerId !== event.pointerId) return
+    if (!active) return
     const point = toSheet(event)
+    if (active.kind === 'pinch') {
+      if (!active.pointerIds.includes(event.pointerId)) return
+      pointers.current.set(event.pointerId, point)
+      const [a, b] = active.pointerIds.map((id, at) => pointers.current.get(id) ?? active.start[at]!)
+      apply(active.slot.id, pinchFraming(active.origin, active.slot, active.start, [a!, b!]))
+      return
+    }
+    if (active.pointerId !== event.pointerId) return
+    pointers.current.set(event.pointerId, point)
     const next =
       active.kind === 'pan'
         ? panFraming(active.origin, active.slot, { x: point.x - active.start.x, y: point.y - active.start.y })
@@ -226,8 +251,11 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
 
   const end = (event: ReactPointerEvent<HTMLElement>) => {
     const active = gesture.current
-    if (active?.pointerId !== event.pointerId) return
+    if (!active) return
+    if (active.kind === 'pinch' ? !active.pointerIds.includes(event.pointerId) : active.pointerId !== event.pointerId) return
+    // Lifting one finger of a pinch ends it; the other finger does nothing until it lifts too.
     gesture.current = null
+    pointers.current.clear()
     // The last framing of the gesture goes to main now, not after the throttle.
     apply(active.slot.id, framingOf(active.slot.id), true)
   }
@@ -238,7 +266,7 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
   }
 
   const overlay = (
-      <div ref={overlayRef} data-testid="framing-overlay" className="absolute inset-0">
+      <div ref={overlayRef} data-testid="framing-overlay" data-close-hold-ignore="" className="absolute inset-0">
         {filled.map((slot) => {
           const photo = slot.photo === null ? undefined : photos[slot.photo]
           const index = session.slots.findIndex((each) => each.id === slot.id)

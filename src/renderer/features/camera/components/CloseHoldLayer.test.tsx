@@ -25,6 +25,21 @@ describe('CloseHoldLayer (TV two-finger hold)', () => {
     expect(screen.queryByTestId('close-hold-hint')).not.toBeInTheDocument()
   })
 
+  it('ignores fingers held on the framing photos, so a pinch never closes the TV', () => {
+    const bridge = stubBridge()
+    render(
+      <>
+        <div data-close-hold-ignore="" data-testid="photos" />
+        <CloseHoldLayer />
+      </>,
+    )
+    const photos = screen.getByTestId('photos')
+    act(() => void fireEvent.touchStart(window, { touches: [{ ...finger(100, 500), target: photos }, { ...finger(300, 500), target: photos }] }))
+    advance(3 * CLOSE_HOLD.ms)
+    expect(screen.queryByTestId('close-hold-hint')).not.toBeInTheDocument()
+    expect(bridge.api.display.hideTv).not.toHaveBeenCalled()
+  })
+
   it('does nothing for one finger or a quick two-finger tap', () => {
     const bridge = stubBridge()
     render(<CloseHoldLayer />)

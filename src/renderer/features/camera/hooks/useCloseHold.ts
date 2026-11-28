@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { IDLE, holdProgress, nextHold, type HoldInput, type Point } from '@shared/closeHold'
 
-const points = (touches: TouchList): Point[] => Array.from(touches, (touch) => ({ x: touch.clientX, y: touch.clientY }))
+/** Touches on the framing photos are a pinch or a drag, never a close hold. */
+const counts = (touch: Touch) => !(touch.target instanceof Element && touch.target.closest('[data-close-hold-ignore]'))
+const points = (touches: TouchList): Point[] => Array.from(touches).filter(counts).map((touch) => ({ x: touch.clientX, y: touch.clientY }))
 
 /**
  * TV side of the two-finger close hold (DESIGN §3). Listens to touches on the whole window, so it
  * works over the camera and the print screen alike, without stopping them from reaching the UI.
+ * Fingers that land on the framing photos (`data-close-hold-ignore`) do not count.
  * Returns the hint progress (0..1) or `null`; `onFire` should be stable (a hold restarts if it changes).
  */
 export function useCloseHold(onFire: () => void): number | null {

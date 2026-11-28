@@ -64,3 +64,20 @@ export function turnFraming(origin: Framing, degrees: number, { alt = false }: {
   const rotation = !alt && Math.abs(next.rotation) <= FRAMING_ROTATION_SNAP ? 0 : Math.round(next.rotation * 10) / 10
   return { ...next, rotation }
 }
+
+/**
+ * The framing after a two-finger gesture on the photo (touch screen): the fingers moved from
+ * `start` to `now`. Spreading them zooms by the ratio of the distances, twisting turns by the angle
+ * the line between them swept (snaps to 0° within 3°), and moving both drags by their midpoint.
+ */
+export function pinchFraming(origin: Framing, slot: Slot, start: readonly [Point, Point], now: readonly [Point, Point]): Framing {
+  const span = (pair: readonly [Point, Point]) => Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y)
+  const angle = (pair: readonly [Point, Point]) => Math.atan2(pair[1].y - pair[0].y, pair[1].x - pair[0].x)
+  const mid = (pair: readonly [Point, Point]) => ({ x: (pair[0].x + pair[1].x) / 2, y: (pair[0].y + pair[1].y) / 2 })
+  const from = span(start)
+  const zoomed = from > 0 ? zoomFraming(origin, span(now) / from) : origin
+  const turned = turnFraming(zoomed, ((angle(now) - angle(start)) * 180) / Math.PI)
+  const a = mid(start)
+  const b = mid(now)
+  return panFraming(turned, slot, { x: b.x - a.x, y: b.y - a.y })
+}

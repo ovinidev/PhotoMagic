@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FRAMING } from './geometry'
-import { panFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'
+import { panFraming, pinchFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'
 import { TWO_STRIPS_SEED } from './seed'
 
 /** A lying slot at Angle 0 (Baixo 1 as it was before its card stood up). */
@@ -50,5 +50,33 @@ describe('zoomFraming and turnFraming (RF09)', () => {
     // From straight below to straight left of the center: a quarter turn clockwise.
     const next = rotateFraming(DEFAULT_FRAMING, bottom1, start, { x: center.x - 100, y: center.y })
     expect(next.rotation).toBe(90)
+  })
+})
+
+describe('pinchFraming (RF09, touch)', () => {
+  const a = { x: 400, y: 900 }
+  const b = { x: 600, y: 900 }
+
+  it('zooms by how far the fingers spread, and holds still fingers', () => {
+    expect(pinchFraming(DEFAULT_FRAMING, top1, [a, b], [a, b])).toEqual(DEFAULT_FRAMING)
+    const spread = pinchFraming(DEFAULT_FRAMING, top1, [a, b], [{ x: 350, y: 900 }, { x: 650, y: 900 }])
+    expect(spread.zoom).toBeCloseTo(1.5)
+    expect(spread.rotation).toBe(0)
+    expect(pinchFraming({ ...DEFAULT_FRAMING, zoom: 2 }, top1, [a, b], [{ x: 450, y: 900 }, { x: 550, y: 900 }]).zoom).toBeCloseTo(1)
+  })
+
+  it('turns by the twist of the fingers, snapping near 0°', () => {
+    const twist = (degrees: number) => {
+      const r = (degrees * Math.PI) / 180
+      return [{ x: 500 - 100 * Math.cos(r), y: 900 - 100 * Math.sin(r) }, { x: 500 + 100 * Math.cos(r), y: 900 + 100 * Math.sin(r) }] as const
+    }
+    expect(pinchFraming(DEFAULT_FRAMING, top1, [a, b], twist(20)).rotation).toBeCloseTo(20)
+    expect(pinchFraming(DEFAULT_FRAMING, top1, [a, b], twist(2)).rotation).toBe(0)
+  })
+
+  it('drags by the midpoint of the fingers once zoomed', () => {
+    const origin = { ...DEFAULT_FRAMING, zoom: 2 }
+    const moved = pinchFraming(origin, bottom1, [a, b], [{ x: 450, y: 900 }, { x: 650, y: 900 }])
+    expect(moved).toEqual(panFraming(origin, bottom1, { x: 50, y: 0 }))
   })
 })

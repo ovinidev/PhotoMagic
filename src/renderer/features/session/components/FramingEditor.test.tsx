@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { EventSession } from '@shared/ipc'
@@ -46,6 +46,23 @@ describe('useFramingEditor (RF09)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Girar para a esquerda' }))
     expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: -5 } })
     expect(screen.getByTestId('framing-rotate-handle')).toBeInTheDocument()
+  })
+
+  it('zooms a photo with a two-finger pinch on the TV', () => {
+    const { api } = stubBridge()
+    render(<Harness surface="tv" session={eventState({ taken: 3, phase: { kind: 'review' } })} />)
+    // The overlay as wide as the sheet, so a screen px is a sheet px.
+    vi.spyOn(screen.getByTestId('framing-overlay'), 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1844, height: 1240 } as DOMRect)
+    const photo = screen.getByRole('button', { name: 'Enquadrar Baixo 1' })
+    const at = (pointerId: number, x: number) => ({ pointerId, button: 0, clientX: x, clientY: 900 })
+    fireEvent.pointerDown(photo, at(1, 300))
+    fireEvent.pointerDown(photo, at(2, 400))
+    fireEvent.pointerMove(photo, at(1, 250))
+    fireEvent.pointerMove(photo, at(2, 450))
+    fireEvent.pointerUp(photo, at(2, 450))
+    // The local draft follows the fingers at once; sends to main are throttled (DESIGN §8).
+    expect(screen.getByTestId('framing-readout')).toHaveTextContent('Baixo 1: zoom 2× · giro 0°')
+    expect(api.session.setFraming).toHaveBeenCalledWith(expect.objectContaining({ slotId: 'bottom-1' }))
   })
 
   it('follows main when the other window changes a photo it framed here', async () => {
