@@ -255,7 +255,9 @@ function Invoke-Print($request) {
     $previous = $null
     $saved = $false
     try {
+      # No per-user ticket yet: the queue's default is what other programs print with, so restore that.
       $previous = $queue.UserPrintTicket
+      if (-not $previous) { $previous = $queue.DefaultPrintTicket }
       $queue.UserPrintTicket = $ticket
       $queue.Commit()
       $saved = $true
