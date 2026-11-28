@@ -70,8 +70,7 @@ export function slotBounds(slot: Slot): Rect {
 
 /**
  * The steps that put one photo into one slot, in order:
- * 1. rotate the upright photo clockwise by `preRotate`, so that step 4 stands it up again: the
- *    slot's angle turns the frame (Angle 270 makes a 500×281 slot tall) but the person stays upright;
+ * 1. rotate the upright photo by `preRotate` to set its orientation after the slot turns;
  * 2. resize to `resize`, which covers the unrotated `width × height` box at the framing's zoom (with a
  *    framing rotation, it covers the bounds of the box turned by that rotation, so no corner shows);
  * 3. extract `extract` (that box, moved by the framing's pan; pan 0 crops the center in equal parts);
@@ -93,10 +92,12 @@ export type SlotPlan = {
   center: { x: number; y: number }
 }
 
-export function planSlot(slot: Slot, photo: Size, framing: Framing = DEFAULT_FRAMING): SlotPlan {
+export type PhotoSlot = Slot & { photoAngle?: QuarterTurn }
+
+export function planSlot(slot: PhotoSlot, photo: Size, framing: Framing = DEFAULT_FRAMING): SlotPlan {
   const { zoom, panX, panY, rotation } = clampFraming(framing)
   const turn = nearestQuarterTurn(slot.angle)
-  const preRotate = normalizeRotation((360 - turn) % 360)
+  const preRotate = normalizeRotation((slot.photoAngle ?? 0) - turn)
   const turned = preRotate === 90 || preRotate === 270 ? { width: photo.height, height: photo.width } : photo
   const box = { width: Math.round(slot.width), height: Math.round(slot.height) }
   const need = rotation === 0 ? box : rotatedCover(box, rotation)

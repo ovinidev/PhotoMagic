@@ -1,4 +1,4 @@
-import { clampFraming, nearestQuarterTurn, normalizeAngle, type Framing, type Rect } from './geometry'
+import { clampFraming, nearestQuarterTurn, normalizeAngle, type Framing, type PhotoSlot, type Rect } from './geometry'
 import { SEED_BOXES, SEED_LAYOUTS } from './seed'
 import type { PrintMode, Slot } from './types'
 
@@ -74,9 +74,10 @@ export function slotOnBox(seedSlot: Slot, box: GuideBox): Slot {
  * Where one slot's photo is drawn (DESIGN §6): exactly one photo per fixed box. The photo is planned
  * on the box itself (`slot`: the seed slot moved onto the box, `slotOnBox`), never on the card, so it
  * always covers the whole box and its zoom does not depend on how large the card was drawn. The card
- * only decides how the photo is turned: its nearest quarter turn orients the photo, and whatever is
- * left of its angle is added to the framing rotation (`planSlot` grows the photo to keep the box
- * covered). `null` when the slot has no box. The montage and the laptop framing preview both use it.
+ * sets the box axes through its nearest quarter turn. The bottom strip orients the photo
+ * counterclockwise on the sheet. The rest of the card angle adds to the framing rotation.
+ * `planSlot` grows the photo to keep the box covered. `null` when the slot has no box.
+ * The montage and both framing previews use this placement.
  */
 export function photoInBox(
   mode: PrintMode,
@@ -84,12 +85,13 @@ export function photoInBox(
   index: number,
   framing: Framing,
   boxes?: readonly GuideBox[] | null,
-): { box: GuideBox; slot: Slot; framing: Framing } | null {
+): { box: GuideBox; slot: PhotoSlot; framing: Framing } | null {
   const fixed = fixedBox(mode, card.id, index, boxes)
   if (!fixed) return null
   const quarter = nearestQuarterTurn(card.angle)
   const slot = slotOnBox({ ...fixed.seedSlot, id: card.id, photo: card.photo, angle: quarter }, fixed.box)
   const rest = normalizeAngle(card.angle - quarter)
   const residual = rest > 180 ? rest - 360 : rest
-  return { box: fixed.box, slot, framing: residual === 0 ? framing : clampFraming({ ...framing, rotation: framing.rotation + residual }) }
+  const photoAngle = mode === 'two-strips' && fixed.box.id.startsWith('bottom-') ? 270 : 0
+  return { box: fixed.box, slot: { ...slot, photoAngle }, framing: residual === 0 ? framing : clampFraming({ ...framing, rotation: framing.rotation + residual }) }
 }

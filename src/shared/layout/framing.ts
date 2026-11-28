@@ -1,5 +1,5 @@
 import type { Size } from '../capture'
-import { clampFraming, planSlot, slotCenter, type Framing } from './geometry'
+import { clampFraming, planSlot, slotCenter, type Framing, type PhotoSlot } from './geometry'
 import { rotateVector } from './gesture'
 import type { Slot } from './types'
 
@@ -25,7 +25,7 @@ export const FRAMING_ROTATION_SNAP = 3
  * drag to the right moves the photo to the right at any angle. Pan stays in -1..1, so the slot stays
  * covered; an axis with no spare photo does not move.
  */
-export function panFraming(origin: Framing, slot: Slot, delta: Point, photo: Size = ASSUMED_PHOTO): Framing {
+export function panFraming(origin: Framing, slot: PhotoSlot, delta: Point, photo: Size = ASSUMED_PHOTO): Framing {
   const plan = planSlot(slot, photo, origin)
   const local = rotateVector(delta, -(slot.angle + origin.rotation))
   const spareX = (plan.resize.width - plan.extract.width) / 2
@@ -70,7 +70,7 @@ export function turnFraming(origin: Framing, degrees: number, { alt = false }: {
  * `start` to `now`. Spreading them zooms by the ratio of the distances, twisting turns by the angle
  * the line between them swept (snaps to 0° within 3°), and moving both drags by their midpoint.
  */
-export function pinchFraming(origin: Framing, slot: Slot, start: readonly [Point, Point], now: readonly [Point, Point]): Framing {
+export function pinchFraming(origin: Framing, slot: PhotoSlot, start: readonly [Point, Point], now: readonly [Point, Point]): Framing {
   const span = (pair: readonly [Point, Point]) => Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y)
   const angle = (pair: readonly [Point, Point]) => Math.atan2(pair[1].y - pair[0].y, pair[1].x - pair[0].x)
   const mid = (pair: readonly [Point, Point]) => ({ x: (pair[0].x + pair[1].x) / 2, y: (pair[0].y + pair[1].y) / 2 })

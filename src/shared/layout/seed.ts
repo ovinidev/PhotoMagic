@@ -27,8 +27,8 @@ export const CLIENT_BOX_BLEED = 1
  * box is 532 × 358 around the same center: Left = 121 + 178 − 266 = 33, Top = 44 + 266 − 179 = 131
  * (and 445, 856 for the next two). The bottom slots turn by 270° as well, so all five cards stand
  * upright like the top ones (client, 2026-11-28): the card is 602 × 402 unrotated around the box's
- * center, so it shows 402 wide and 602 tall over the lying box. The photo still fills the box (it is
- * planned on the fixed box, DESIGN §6) and the person stays upright, so the print does not change.
+ * center, so it shows 402 wide and 602 tall over the lying box. The bottom photos fill the boxes
+ * head-left on the sheet, so they stand upright on the cut strip (DESIGN §6).
  * The cut line y = 620 falls in the 576–733 gap. The
  * photos are clipped to the boxes' rounded corners (`radius`, see `CLIENT_BOX_RADIUS`).
  */

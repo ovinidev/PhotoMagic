@@ -227,8 +227,8 @@ The geometry is pure and unit-tested without sharp; the sharp shell is tested wi
 For each slot, in this order:
 
 1. The capture of the indicated photo (1, 2 or 3), already upright and mirrored
-2. Pre-rotation of the photo by minus the quarter turn nearest to the slot's `angle` (Angle 270 turns the photo 90° clockwise first). Step 4 turns it back, so the person stays upright while the slot's frame turns: a 500×281 slot at Angle 270 shows a tall, upright portrait
-3. `cover` fit into the unrotated rectangle (`width` × `height`), with that slot's pan (-1 to 1 on each axis) and zoom (1 to 3). Zoom 1 and pan 0 crop the center: in a horizontal slot, the portrait loses top and bottom in equal parts. With a framing rotation, the photo covers the bounds of the box turned by that rotation (plus 2 px), is turned clockwise by it, and the centered `width` × `height` is kept, so no corner of the slot ever shows the template (RF09)
+2. Pre-rotate the portrait before fitting it by the desired sheet orientation minus the nearest quarter turn of the slot. The top row and 1-strip photos are upright on the sheet. The bottom row in 2-strip mode turns 90 degrees counterclockwise, with the head at the left edge.
+3. `cover` fit into the unrotated rectangle (`width` × `height`), with that slot's pan (-1 to 1 on each axis) and zoom (1 to 3). At zoom 1 and pan 0, the fit crops around the center of the oriented portrait. With a framing rotation, the photo covers the bounds of the box turned by that rotation (plus 2 px), is turned clockwise by it, and the centered `width` × `height` is kept, so no corner of the slot ever shows the template (RF09)
 4. If the slot has a `radius`, the tile is clipped to a rounded rectangle of that radius (a `dest-in` SVG mask), in the box's own axes; a rounded rectangle turns into itself, so this works at any angle. Then rotation of the result by the slot's `angle`, clockwise around the center
 5. Exactly one photo per **fixed box** (`photoInBox`, `src/shared/layout/guides.ts`): the tile is planned on the box itself, never on the card, so it always covers the whole box, centered on it and clipped to its rounded corners, then composed over that mode's template (or, with none imported, a plain white 1844×1240 sheet). The card only turns the photo: its nearest quarter turn orients it and the rest of its angle is added to the framing rotation. Its size and position are ignored, so no gap, seam or second copy can appear inside a box. A box sticking out of the sheet is cut there (the client seed sits fully inside)
 
@@ -238,7 +238,7 @@ The plan is pure (`planSlot`, `clipToSheet` in `src/shared/layout/geometry.ts`) 
 
 The chosen mode only changes which layout and which template are used. Both fill the 1844×1240. The 1 tira mode does not paint half of it white.
 
-The golden test does not depend on guessing the pivot: a frame with a light bar at the top must show that bar at the top of each slot. In 2 tiras mode, the top three are vertical and the bottom two horizontal. In 1 tira mode, the three seed slots are vertical and the sheet has no empty half. If an angle of 270 lays the person down, the sign of the slot rotation is wrong and the test fails.
+The montage test expects the light bar at the top of the upright photos and at the left of the two bottom photos in 2-strip mode. After cutting, the two bottom photos are upright when that strip is held vertically.
 
 After the mode's slots, `sharp` writes a quality-95 JPEG, density 300, 1844×1240. This is the `HH-mm-ss.jpg` file.
 
