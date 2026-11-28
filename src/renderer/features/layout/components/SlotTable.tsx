@@ -9,13 +9,20 @@ import { photoColor } from '../utils/slotColors'
 /** The largest corner radius the editor takes, in sheet pixels (the saved schema allows 500). */
 const MAX_RADIUS = 500
 
-/** A typed number for a field, or `null` while the text is not a valid value yet. */
-function parseField(field: NumberField, text: string): number | null {
+/**
+ * A typed number for a field, or `null` while the text is not a valid value yet. A radius past half
+ * the box's shorter side draws no rounder (the corner would just stop growing), so it is brought
+ * down to that half: the field always shows the corner the print gets.
+ */
+function parseField(field: NumberField, text: string, slot: Slot): number | null {
   if (!/^-?\d+$/.test(text.trim())) return null
   const value = Number(text)
   if (!Number.isFinite(value)) return null
   if ((field === 'width' || field === 'height') && value < MIN_SLOT_SIZE) return null
-  if (field === 'radius' && (value < 0 || value > MAX_RADIUS)) return null
+  if (field === 'radius') {
+    if (value < 0 || value > MAX_RADIUS) return null
+    return Math.min(value, Math.floor(Math.min(slot.width, slot.height) / 2))
+  }
   return value
 }
 
@@ -57,14 +64,17 @@ function SlotNumber({
   }, [value])
 
   const draft = (): Slot | null => {
-    const parsed = parseField(field, ref.current?.value ?? '')
+    const parsed = parseField(field, ref.current?.value ?? '', slot)
     return parsed === null ? null : roundSlot({ ...slot, [field]: parsed })
   }
 
   const commit = () => {
     const next = draft()
-    if (next) onCommit(next)
-    else {
+    if (next) {
+      onCommit(next)
+      // A value brought into range (a radius past half the side) shows as it was saved.
+      if (ref.current) ref.current.value = String(fieldValue(next, field))
+    } else {
       paintSlot(registry, slot)
       if (ref.current) ref.current.value = String(value)
     }
@@ -97,8 +107,8 @@ function SlotNumber({
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
           event.preventDefault()
           const step = (event.shiftKey ? 10 : 1) * (event.key === 'ArrowUp' ? 1 : -1)
-          const base = parseField(field, ref.current?.value ?? '') ?? value
-          const next = parseField(field, String(base + step))
+          const base = parseField(field, ref.current?.value ?? '', slot) ?? value
+          const next = parseField(field, String(base + step), slot)
           if (next !== null) onCommit(roundSlot({ ...slot, [field]: next }))
         }
       }}
