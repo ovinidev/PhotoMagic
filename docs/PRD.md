@@ -400,7 +400,7 @@ Capture asks for 1920×1080 as an ideal and accepts whatever mode the camera del
 
 ### RNF06 — Interface
 
-The laptop UI scales with the window and has an app-wide zoom (Ctrl +/-/0, Ctrl+wheel and on-screen +/-), persisted between runs. The TV has no zoom. The laptop window is light mode, with the DESIGN tokens, bundled Inter typography (works offline) and the logo from section 10. The TV uses the iPhone camera's frosted glass, not the laptop's light form. There is no settings screen in the format of figure 12.
+The laptop UI scales with the window and has an app-wide zoom (Ctrl +/-/0, Ctrl+wheel and on-screen +/-), persisted between runs. The TV has no zoom. The laptop window is light mode, with the DESIGN tokens, bundled Inter typography (works offline) and the logo from section 10. The TV uses the iPhone camera's frosted glass, not the laptop's light form. There is no settings screen in the format of figure 12; the only settings panels are the photo download (DESIGN §17) and, since 2026-11-28, the printer screen (the 2" cut per mode and the Windows printing preferences, DESIGN §10).
 
 ### RNF07 — Touch on the TV
 
@@ -435,7 +435,7 @@ The icon of the installer, shortcut, taskbar and window is the symbol (M, double
 ## 9. Out of scope
 
 - Video, portrait mode and front camera
-- The current app's settings screen (choosing the camera in a wizard, resolution, audio, manual rotation). The app already starts with 90° rotation, no audio and with the MX Brio when it is present. If there is more than one camera and none with "MX Brio" in the name, create-event shows the list only in that case
+- The current app's settings screen (choosing the camera in a wizard, resolution, audio, manual rotation). The printer screen for the 2" cut and the Windows printing preferences is in scope since 2026-11-28 (DESIGN §10). The app already starts with 90° rotation, no audio and with the MX Brio when it is present. If there is more than one camera and none with "MX Brio" in the name, create-event shows the list only in that case
 - Saving the original photos outside the event folder (since 2026-11-28 the round's three captures are kept in `Originais/` inside it, for the guests' download; DESIGN §17)
 - User account, cloud, payment, animated frame, sharing
 - Webcam hue, gamma and "enable color"
