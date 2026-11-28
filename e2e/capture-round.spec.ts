@@ -62,30 +62,19 @@ test.describe('capture round', () => {
     expect(await mask.evaluate((node) => getComputedStyle(node).overflow)).toBe('hidden')
     expect(parseFloat(await mask.evaluate((node) => getComputedStyle(node).borderTopLeftRadius))).toBeGreaterThan(0)
 
-    const revision = async () => {
-      const current = await operatorWindow.evaluate(() => window.fotomagica.session.getState())
-      return current.kind === 'event' ? current.previewRevision : 0
-    }
-    /** Waits until main has composed the latest framing and the laptop shows it. */
-    const settle = async () => {
-      await app.evaluate(() => new Promise((done) => setTimeout(done, 300)))
-      const target = await revision()
-      await expect.poll(revision).toBeGreaterThanOrEqual(target)
-      await expect(operatorWindow.getByTestId('montage-preview')).toBeVisible()
-      await operatorWindow.waitForTimeout(300)
-    }
     const shot = async () => {
       // The pointer off the sheet: a hover outline on a neighbouring slot is not a framing change.
       await operatorWindow.mouse.move(1, 1)
-      const { data, info } = await sharp(await overlay.screenshot()).raw().toBuffer({ resolveWithObject: true })
+      // The live JPEG and its loading message sit behind the overlay and are updated asynchronously.
+      const style = ':has(> [data-testid="framing-overlay"]) > :not([data-testid="framing-overlay"]) { visibility: hidden }'
+      const { data, info } = await sharp(await overlay.screenshot({ style })).raw().toBuffer({ resolveWithObject: true })
       return { data, info }
     }
 
     await bottom1.click()
-    await settle()
     const before = await shot()
     const area = (await overlay.boundingBox())!
-    const slot = (await bottom1.boundingBox())!
+    const slot = (await mask.boundingBox())!
 
     // Zoom far in, then drag hard: the photo element grows past the slot, the mask clips it.
     for (let step = 0; step < 5; step += 1) await operatorWindow.getByRole('button', { name: 'Aproximar' }).click()
@@ -96,7 +85,6 @@ test.describe('capture round', () => {
     await operatorWindow.mouse.up()
     const drawn = (await photo.boundingBox())!
     expect(drawn.width).toBeGreaterThan(slot.width * 1.5)
-    await settle()
     const after = await shot()
 
     // Every pixel outside Baixo 1 (plus a few px of anti-aliasing and the selection border) is unchanged.
