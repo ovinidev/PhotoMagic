@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EventSession } from '@shared/ipc'
 import { TWO_STRIPS_SEED } from '@shared/layout'
 import { eventState, stubBridge } from '@renderer/test/bridge'
-import { useFramingEditor } from './FramingEditor'
+import { useFramingEditor, type FramingSurface } from './FramingEditor'
 
-function Harness({ session }: { session: EventSession }) {
-  const { overlay, controls } = useFramingEditor(session)
+function Harness({ session, surface }: { session: EventSession; surface?: FramingSurface }) {
+  const { overlay, controls } = useFramingEditor(session, surface)
   return (
     <div>
       {overlay}
@@ -32,6 +32,32 @@ describe('useFramingEditor (RF09)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Girar para a direita' }))
     expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: 5 } })
     expect(api.session.setFraming.mock.calls.every(([input]) => input.slotId === 'bottom-1')).toBe(true)
+  })
+
+  it('frames each photo on the TV too, with touch-size buttons only once a photo is picked', async () => {
+    const { api } = stubBridge()
+    render(<Harness surface="tv" session={eventState({ taken: 3, phase: { kind: 'review' } })} />)
+    expect(screen.getByTestId('framing-readout')).toHaveTextContent('Toque numa foto para ajustar')
+    expect(screen.queryByRole('button', { name: 'Aproximar' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enquadrar Baixo 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Aproximar' }))
+    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: 0 } })
+    await userEvent.click(screen.getByRole('button', { name: 'Girar para a esquerda' }))
+    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: -5 } })
+    expect(screen.getByTestId('framing-rotate-handle')).toBeInTheDocument()
+  })
+
+  it('follows main when the other window changes a photo it framed here', async () => {
+    stubBridge()
+    const session = eventState({ taken: 3, phase: { kind: 'review' } })
+    const { rerender } = render(<Harness session={session} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Enquadrar Cima 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Aproximar' }))
+    // Main echoes this window's change, then the TV changes the same photo.
+    rerender(<Harness session={{ ...session, framings: { 'top-1': { zoom: 1.25, panX: 0, panY: 0, rotation: 0 } } }} />)
+    rerender(<Harness session={{ ...session, framings: { 'top-1': { zoom: 3, panX: 0, panY: 0, rotation: 20 } } }} />)
+    expect(screen.getByTestId('framing-readout')).toHaveTextContent('Cima 1: zoom 3× · giro 20°')
   })
 
   it('shows the framing main already has', async () => {

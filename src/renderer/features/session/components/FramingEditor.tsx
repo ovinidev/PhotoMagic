@@ -20,11 +20,13 @@ import {
 import { LAYOUT_COPY } from '@renderer/features/layout'
 import { Button } from '@renderer/shared/components/ui/button'
 import { cn } from '@renderer/shared/utils/cn'
+import { GLASS } from '@renderer/shared/utils/glass'
 import { SESSION_COPY } from '../copy'
 import { useFramingSender } from '../hooks/useFramingSender'
 import { useRoundPhotos, type RoundPhoto } from '../hooks/useRoundPhotos'
 
 type Point = { x: number; y: number }
+export type FramingSurface = 'laptop' | 'tv'
 type Gesture = { kind: 'pan' | 'rotate'; slot: Slot; origin: Framing; start: Point; pointerId: number }
 
 /** Framing is allowed on a filled slot until the montage is written (main refuses it after). */
@@ -37,6 +39,9 @@ export function canFrame(session: EventSession): boolean {
 function filledSlots(session: EventSession): Slot[] {
   return session.slots.filter((slot) => slot.photo !== null && slot.photo <= session.taken)
 }
+
+const sameFraming = (a: Framing | undefined, b: Framing | undefined) =>
+  a === b || (a !== undefined && b !== undefined && a.zoom === b.zoom && a.rotation === b.rotation && a.panX === b.panX && a.panY === b.panY)
 
 const pct = (value: number, total: number) => `${(value / total) * 100}%`
 
@@ -116,8 +121,13 @@ function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMod
  * The buttons do the same in steps. Each slot has its own framing, also when two share a capture.
  * Changes go to main, which recomposes the preview the TV shows. Returns the overlay (drawn over
  * the montage image) and the controls (under it), which share the selection.
+ *
+ * The TV print screen uses the same editor (`surface: 'tv'`) on its sheet preview, with touch-size
+ * controls on glass: tap a photo, drag to move it, the white handle turns it, the buttons zoom and
+ * turn. Both windows send to main, so a change on one shows on the other.
  */
-export function useFramingEditor(session: EventSession): { overlay: ReactNode; controls: ReactNode } {
+export function useFramingEditor(session: EventSession, surface: FramingSurface = 'laptop'): { overlay: ReactNode; controls: ReactNode } {
+  const tv = surface === 'tv'
   const overlayRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const send = useFramingSender()
@@ -138,6 +148,26 @@ export function useFramingEditor(session: EventSession): { overlay: ReactNode; c
       setSelected(null)
     }
   }
+
+  // A draft only bridges the wait for main. Once main sends a new framing for a slot (this window's
+  // own change coming back, or a change from the other window), that slot follows main again, unless
+  // a drag on it is still running here.
+  const seen = useRef(session.framings)
+  useEffect(() => {
+    const previous = seen.current
+    seen.current = session.framings
+    setDrafts((current) => {
+      const active = gesture.current?.slot.id
+      const kept = Object.fromEntries(
+        Object.entries(current).filter(([slotId, draft]) => {
+          if (slotId === active) return true
+          const now = session.framings[slotId]
+          return !(sameFraming(now, draft) || !sameFraming(now, previous[slotId]))
+        }),
+      )
+      return Object.keys(kept).length === Object.keys(current).length ? current : kept
+    })
+  }, [session.framings])
 
   const framingOf = (slotId: string): Framing => drafts[slotId] ?? session.framings[slotId] ?? DEFAULT_FRAMING
   const apply = (slotId: string, framing: Framing, final = false) => {
@@ -241,7 +271,13 @@ export function useFramingEditor(session: EventSession): { overlay: ReactNode; c
                 aria-hidden
                 className={cn(
                   'pointer-events-none absolute inset-0',
-                  isSelected ? 'border-2 border-ink' : 'border border-white/70 group-hover:border-ink/70',
+                  tv
+                    ? isSelected
+                      ? 'border-4 border-white'
+                      : 'border-2 border-white/60'
+                    : isSelected
+                      ? 'border-2 border-ink'
+                      : 'border border-white/70 group-hover:border-ink/70',
                 )}
                 style={{ borderRadius: cornerRadius(slot) }}
               />
@@ -253,7 +289,10 @@ export function useFramingEditor(session: EventSession): { overlay: ReactNode; c
                   onPointerMove={move}
                   onPointerUp={end}
                   onPointerCancel={end}
-                  className="absolute top-full left-1/2 mt-3 size-5 -translate-x-1/2 cursor-grab rounded-full border-2 border-white bg-ink shadow"
+                  className={cn(
+                    'absolute top-full left-1/2 -translate-x-1/2 cursor-grab touch-none rounded-full shadow',
+                    tv ? 'mt-4 size-12 border-4 border-ink bg-white' : 'mt-3 size-5 border-2 border-white bg-ink',
+                  )}
                 />
               ) : null}
             </button>
@@ -262,14 +301,55 @@ export function useFramingEditor(session: EventSession): { overlay: ReactNode; c
       </div>
   )
 
+  const readout =
+    selectedSlot && current
+      ? SESSION_COPY.framing.readout(LAYOUT_COPY.slotLabel(selectedSlot.id), current.zoom, current.rotation)
+      : filled.length > 0
+        ? tv
+          ? SESSION_COPY.framing.tvHint
+          : SESSION_COPY.framing.hint
+        : SESSION_COPY.framing.empty
+  const actions: Array<{ label: string; icon: string; change: (framing: Framing) => Framing }> = [
+    { label: SESSION_COPY.framing.zoomIn, icon: '+', change: (framing) => zoomFraming(framing, 1.25) },
+    { label: SESSION_COPY.framing.zoomOut, icon: '−', change: (framing) => zoomFraming(framing, 0.8) },
+    { label: SESSION_COPY.framing.turnLeft, icon: '↺', change: (framing) => turnFraming(framing, -5, { alt: true }) },
+    { label: SESSION_COPY.framing.turnRight, icon: '↻', change: (framing) => turnFraming(framing, 5, { alt: true }) },
+    { label: SESSION_COPY.framing.reset, icon: '⟲', change: () => DEFAULT_FRAMING },
+  ]
+
+  if (tv) {
+    const tvControls = enabled ? (
+      <div data-testid="framing-controls" className="flex w-full flex-col items-center gap-5">
+        <p data-testid="framing-readout" role="status" className="text-center text-3xl text-white/85 tabular-nums">
+          {readout}
+        </p>
+        {current ? (
+          <div className="flex items-center justify-center gap-6">
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                aria-label={action.label}
+                onClick={() => step(action.change)}
+                className={cn(
+                  'flex size-24 cursor-pointer items-center justify-center rounded-full text-5xl leading-none text-white focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white active:bg-white/25',
+                  GLASS,
+                )}
+              >
+                <span aria-hidden>{action.icon}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    ) : null
+    return { overlay: enabled ? overlay : null, controls: tvControls }
+  }
+
   const controls = enabled ? (
     <div data-testid="framing-controls" className="flex flex-col gap-3">
       <p data-testid="framing-readout" role="status" className="text-sm text-ink-soft tabular-nums">
-        {selectedSlot && current
-          ? SESSION_COPY.framing.readout(LAYOUT_COPY.slotLabel(selectedSlot.id), current.zoom, current.rotation)
-          : filled.length > 0
-            ? SESSION_COPY.framing.hint
-            : SESSION_COPY.framing.empty}
+        {readout}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" disabled={!current} onClick={() => step((framing) => zoomFraming(framing, 1.25))}>

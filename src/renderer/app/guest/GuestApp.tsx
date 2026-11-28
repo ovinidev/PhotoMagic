@@ -1,8 +1,16 @@
 import { AttractScreen } from '@renderer/features/attract'
 import { CameraView, CloseHoldLayer } from '@renderer/features/camera'
 import { PrintScreen } from '@renderer/features/print'
+import { useFramingEditor } from '@renderer/features/session'
+import type { EventSession } from '@shared/ipc'
 import { useSessionState } from '@renderer/shared/hooks/useSessionState'
 import { guestScreen } from './screens'
+
+/** The print screen with the per-photo framing on its preview, like the laptop's (RF09). */
+function TvPrintScreen({ session }: { session: EventSession }) {
+  const framing = useFramingEditor(session, 'tv')
+  return <PrintScreen session={session} framing={framing} />
+}
 
 /**
  * TV window shell, 1080×1920 logical portrait. Main only creates this window when the event starts,
@@ -22,7 +30,7 @@ export function GuestApp() {
       <CameraView session={session} />
       {screen === 'print' && session ? (
         <div data-testid="guest-screen" className="absolute inset-0">
-          <PrintScreen session={session} />
+          <TvPrintScreen session={session} />
         </div>
       ) : null}
       <AttractScreen active={screen === 'camera' && session !== null && session.taken === 0} />
