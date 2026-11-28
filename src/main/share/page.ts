@@ -79,7 +79,7 @@ export function sharePage(token: string, fileName: string, indexes: readonly Ori
 <img class="original" src="${src}" alt="Foto ${index}" loading="${index === indexes[0] ? 'eager' : 'lazy'}">
 <figcaption class="round-actions">
 <span>Foto ${index}</span>
-<a class="dl" href="${src}" download="foto-magica-${base}-${index}.jpg" aria-label="Baixar arquivo da foto ${index}">Baixar JPG</a>
+<a class="dl" href="${src}" download="foto-magica-${base}-${index}.jpg" aria-label="Baixar JPG da foto ${index}">Baixar JPG</a>
 </figcaption>
 </figure>`
     })
@@ -121,7 +121,7 @@ ${cells}
   return phonePage({
     heading: `Fotos da festa ${title}`,
     title: `Fotos: ${title}`,
-    subtitle: `${photoCount(photos)}. Atualize a página para ver as novas.`,
+    subtitle: `${photoCount(photos)}. Rede local da festa, sem internet. Atualize a página para ver as novas.`,
     content: `${photos ? saveHint(true) : ''}${body}`,
   })
 }

@@ -41,8 +41,8 @@ describe('local photo server over localhost (DESIGN §17)', () => {
     expect(page.status).toBe(200)
     const html = await page.text()
     expect(html).toContain('Toque e segure a imagem e escolha a opção de salvar no app Fotos')
-    expect(html).toContain('Baixar arquivo da foto 1')
-    expect(html).toContain('Baixar arquivo da foto 2')
+    expect(html).toContain('Baixar JPG da foto 1')
+    expect(html).toContain('Baixar JPG da foto 2')
     expect(html).toContain(`/p/${token}/foto-1.jpg`)
     expect(html).not.toContain('foto-3.jpg')
 
