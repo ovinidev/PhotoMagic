@@ -23,7 +23,7 @@ function CameraMessage({ title, detail, children }: { title: string; detail?: st
 
 /**
  * The TV camera surface, 1080×1920 logical: the live image fills the window edge to edge, already
- * rotated and mirrored, with no logo over it. Loading and error states float on glass, in pt-BR.
+ * rotated and mirrored, with no logo over the image (the capture chrome adds the small corner mark). Loading and error states float on glass, in pt-BR.
  * With an event capturing, the shutter, counter and timer float over it. The camera stays open
  * during the print screen, so the next round starts at once.
  */

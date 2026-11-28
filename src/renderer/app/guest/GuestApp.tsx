@@ -14,7 +14,7 @@ function TvPrintScreen({ session }: { session: EventSession }) {
 
 /**
  * TV window shell, 1080×1920 logical portrait. Main only creates this window when the event starts,
- * so the camera opens right away (DESIGN §14: dark glass over the image, no logo on it). After the
+ * so the camera opens right away (DESIGN §14: dark glass over the image; only the small corner mark, which takes the photo). After the
  * third photo the print screen sits over the darkened camera, which stays open for the next round.
  * Screen changes are instant. A fresh round left untouched brings up the attract screen over the
  * camera; a tap hides it and the round goes on (DESIGN §14, Attract screen). Two fingers held for

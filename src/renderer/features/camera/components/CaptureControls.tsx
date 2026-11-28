@@ -1,3 +1,4 @@
+import markUrl from '@brand/mark.png'
 import type { EventSession, Timer } from '@shared/ipc'
 import { PHOTOS_PER_ROUND } from '@shared/layout'
 import { TIMER_OPTIONS } from '@shared/round'
@@ -11,7 +12,8 @@ import { BAR, GLASS } from '@renderer/shared/utils/glass'
  * TV capture chrome over the live image (DESIGN §14), in the iPhone camera look: the countdown right
  * under the webcam, so the guests posing at a distance look at the lens and not down at the number, and a dark translucent bottom bar with the `1/3` counter pill above a 240 px white shutter
  * in a ring, the gallery thumbnail to its left and the timer (off, 5 s, 10 s) to its right. The
- * shutter shrinks and dims while pressed. Every target is at least 64 px.
+ * shutter shrinks and dims while pressed. The brand symbol in the top-right corner takes the photo too.
+ * Every target is at least 64 px.
  */
 export function CaptureControls({ session, shutter, disabled }: { session: EventSession; shutter: ShutterState; disabled: boolean }) {
   const current = Math.min(session.taken + 1, PHOTOS_PER_ROUND)
@@ -33,6 +35,21 @@ export function CaptureControls({ session, shutter, disabled }: { session: Event
           {CAPTURE_COPY.captureError}
         </p>
       ) : null}
+
+      {/*
+        The brand symbol in the top-right corner, where the print screen shows it too, is a second
+        shutter. The tap area is the corner square as tall as the top bar, larger than the 48 px symbol.
+      */}
+      <button
+        type="button"
+        data-testid="corner-shutter"
+        aria-label={CAPTURE_COPY.cornerShutter}
+        disabled={disabled || shutter.busy}
+        onClick={shutter.trigger}
+        className="absolute top-0 right-0 z-10 size-40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-white"
+      >
+        <img src={markUrl} alt="" aria-hidden data-testid="capture-mark" className="absolute top-12 right-12 size-12 invert" draggable={false} />
+      </button>
 
       <div data-testid="tv-bottom-bar" className={cn('absolute inset-x-0 bottom-0 flex flex-col items-center gap-8 pt-8 pb-16', BAR)}>
         <p data-testid="photo-counter" className="rounded-full bg-black/40 px-8 py-2 text-5xl font-semibold text-white tabular-nums">
