@@ -130,7 +130,7 @@ Tests of pure rules sit next to the file (`snap.test.ts`).
 
 ## What not to do
 
-- Do not create an account, backend, cloud gallery or save the three loose photos
+- Do not create an account, backend or cloud gallery, and do not save the three loose photos outside the event folder (they go only to `Originais/` inside it, DESIGN §17)
 - Do not reopen the print dialog "just this once"
 - Do not hardcode the monitor index. The TV is chosen by the `screen` API
 - Do not treat the demo numbers, or the 1-strip seed, as the measurement of an approved artwork
