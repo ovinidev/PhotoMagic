@@ -56,7 +56,8 @@ Write down pass or fail, and what you saw, for each one.
 | 11 | Pause the queue in Windows, then `Imprimir` | `A fila da impressora está pausada no Windows`, nothing stuck in the queue. Resume it |
 | 12 | Unplug the MX Brio mid-round, plug it back | The round stays. The TV still responds to touch |
 | 13 | Unplug the TV HDMI mid-event, plug it back | Laptop says the TV was disconnected. The TV window comes back on the TV by itself, round kept |
-| 14 | Hold two fingers still on the TV for 2 s | Hint `Continue segurando com dois dedos para fechar a tela`, then the TV window hides. Laptop `Tela da TV fechada` → `Abrir TV` brings it back |
+| 14 | Hold two fingers still on the TV for 2 s, outside the sheet preview (fingers on the photos are a pinch and never close the TV) | Hint `Continue segurando com dois dedos para fechar a tela`, then the TV window hides. Laptop `Tela da TV fechada` → `Abrir TV` brings it back |
+| 14b | During a round, tap the small mark at the top right of the camera screen; then, on the TV print screen, pinch, twist and drag one photo with two fingers | The mark takes the photo like the white shutter (not while the webcam panel is open). The photo zooms, turns and moves in its box, the laptop preview follows, the TV does not close |
 | 15 | Delete `Desktop\Teste 2` during the event, then print a round | Printed, and the folder is recreated with the JPG (fixed on this branch, [REVIEW.md](REVIEW.md) §2) |
 | 16 | With Wi-Fi on and no event, restart the app | Starts normally. If a newer release exists, the header shows `Baixando atualização …`, then `Atualização …: reiniciando para instalar…`; the app closes, installs and opens again by itself on the new version |
 | 17 | With Wi-Fi off, restart the app | Starts without waiting. No error on screen |
