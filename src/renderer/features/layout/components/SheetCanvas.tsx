@@ -3,6 +3,7 @@ import { PRINT_MARGIN, SHEET } from '@shared/constants'
 import {
   CUT_LINE_Y,
   RESIZE_HANDLES,
+  alignmentGuides,
   angleTowards,
   moveSlot,
   resizeSlot,
@@ -16,7 +17,7 @@ import {
 } from '@shared/layout'
 import { cn } from '@renderer/shared/utils/cn'
 import { LAYOUT_COPY } from '../copy'
-import { paintSlot, slotStyle, type LiveRegistry } from '../utils/livePaint'
+import { boxRadius, paintGuides, paintSlot, slotStyle, type LiveRegistry } from '../utils/livePaint'
 import { photoColor } from '../utils/slotColors'
 import { boxSlotId, isBoxId } from '../utils/boxes'
 
@@ -66,6 +67,7 @@ export function SheetCanvas({
 }) {
   const sheetRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
+  const guidesRef = useRef<HTMLDivElement>(null)
 
   /** Pointer position in sheet pixels. */
   const toSheet = (event: { clientX: number; clientY: number }) => {
@@ -100,6 +102,8 @@ export function SheetCanvas({
     else draft = { ...current.origin, angle: snapAngle(angleTowards(current.origin, point), options) }
     current.draft = roundSlot(draft)
     paintSlot(registry, current.draft)
+    // Canva-like guides: the lines the dragged item's edges or center now sit on.
+    if (guidesRef.current) paintGuides(guidesRef.current, current.kind === 'rotate' ? { x: [], y: [] } : alignmentGuides(current.draft, others, options))
   }
 
   const end = (event: ReactPointerEvent, cancelled: boolean) => {
@@ -107,6 +111,7 @@ export function SheetCanvas({
     if (!current || event.pointerId !== current.pointerId) return
     gesture.current = null
     sheetRef.current?.releasePointerCapture?.(event.pointerId)
+    if (guidesRef.current) paintGuides(guidesRef.current, { x: [], y: [] })
     if (cancelled) paintSlot(registry, current.origin)
     else onCommit(current.draft)
   }
@@ -188,10 +193,12 @@ export function SheetCanvas({
             aria-pressed={selected}
             data-testid={`fixed-box-${boxSlotId(box.id)}`}
             className={cn(
-              'absolute cursor-move border-[3px] border-dashed outline-none select-none',
-              selected ? 'z-30 border-selection' : editingBoxes ? 'z-20 border-ink-soft/70' : 'z-0 border-ink-soft/55',
+              'absolute cursor-move border-[3px] outline-none select-none',
+              // Light gray with a solid edge while the boxes are being edited, so it shows on any template.
+              selected ? 'z-30 border-solid border-selection' : editingBoxes ? 'z-20 border-solid border-white/80' : 'z-0 border-dashed border-ink-soft/55',
             )}
-            style={{ ...slotStyle(box), backgroundColor: 'rgb(120 113 108 / 0.28)', borderRadius: `${((box.radius ?? 0) / SHEET.width) * 100}cqw` }}
+            data-fixed-box
+            style={{ ...slotStyle(box), backgroundColor: editingBoxes ? 'rgb(214 211 209 / 0.72)' : 'rgb(120 113 108 / 0.28)', borderRadius: boxRadius(box.radius) }}
             onPointerDown={(event) => begin(event, box, 'move')}
             onFocus={() => onSelect(box.id)}
           >
@@ -256,6 +263,8 @@ export function SheetCanvas({
           </div>
         )
       })}
+      {/* Alignment guides (pink lines), drawn during a gesture by `paintGuides`. */}
+      <div ref={guidesRef} aria-hidden data-testid="alignment-guides" className="pointer-events-none absolute inset-0 z-40" />
     </div>
   )
 }

@@ -22,7 +22,7 @@ export const LAYOUT_COPY = {
   redo: 'Refazer',
   reset: 'Restaurar padrão',
   done: 'Concluir',
-  columns: { slot: 'Quadro', photo: 'Imagem', left: 'Left', top: 'Top', width: 'Width', height: 'Height', angle: 'Angle' },
+  columns: { slot: 'Quadro', photo: 'Imagem', left: 'Left', top: 'Top', width: 'Width', height: 'Height', angle: 'Angle', radius: 'Radius' },
   photoNone: 'Nenhuma',
   slotLabel: (id: string) => SLOT_LABELS[id] ?? id,
   /** A card's label, or `Quadro cinza Cima 1` for a fixed box (`box:top-1`). */

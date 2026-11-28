@@ -221,6 +221,40 @@ describe('LayoutEditor (RF03)', () => {
     await waitFor(() => expect(api.layout.saveBoxes).toHaveBeenCalledTimes(4))
   })
 
+  it('changes the photos rounded corners from the Radius of a gray box, live, and saves it (client, 2026-11-28)', async () => {
+    const { api } = await open()
+    const radius = field('Radius de Quadro cinza Cima 1')
+    expect(radius.value).toBe('30')
+    await userEvent.clear(radius)
+    await userEvent.type(radius, '80')
+    expect(percent(screen.getByTestId('fixed-box-top-1').style.borderRadius)).toBeCloseTo((80 / 1844) * 100, 3)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(api.layout.saveBoxes).toHaveBeenCalledTimes(1))
+    expect(api.layout.saveBoxes.mock.calls[0]![0].boxes.find((box) => box.id === 'top-1')?.radius).toBe(80)
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    expect(field('Radius de Quadro cinza Cima 1').value).toBe('30')
+  })
+
+  it('draws pink alignment guides while dragging onto a shared edge, and clears them on release', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('radio', { name: 'Quadros cinza' }))
+    const sheet = screen.getByTestId('layout-sheet')
+    const guides = screen.getByTestId('alignment-guides')
+    // Cima 1's box (top 44) dragged by 0 vertically keeps its top on Cima 2's top: a horizontal guide.
+    pointer('pointerDown', screen.getByTestId('fixed-box-top-1'), 300, 300)
+    pointer('pointerMove', sheet, 330, 300)
+    expect(guides.querySelectorAll('[data-guide="y"]').length).toBeGreaterThan(0)
+    pointer('pointerUp', sheet, 330, 300)
+    expect(guides.children).toHaveLength(0)
+  })
+
+  it('shows the gray boxes light and solid while they are being edited', async () => {
+    await open()
+    expect(screen.getByTestId('fixed-box-top-2').style.backgroundColor).toBe('rgba(120, 113, 108, 0.28)')
+    await userEvent.click(screen.getByRole('radio', { name: 'Quadros cinza' }))
+    expect(screen.getByTestId('fixed-box-top-2').style.backgroundColor).toBe('rgba(214, 211, 209, 0.72)')
+  })
+
   it('closes on Concluir and on Escape', async () => {
     stubBridge()
     const onClose = vi.fn()

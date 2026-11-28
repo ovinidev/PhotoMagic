@@ -50,7 +50,8 @@ export function sameSlots(a: readonly Slot[], b: readonly Slot[]): boolean {
         slot.top === other.top &&
         slot.width === other.width &&
         slot.height === other.height &&
-        slot.angle === other.angle
+        slot.angle === other.angle &&
+        (slot.radius ?? 0) === (other.radius ?? 0)
       )
     })
   )

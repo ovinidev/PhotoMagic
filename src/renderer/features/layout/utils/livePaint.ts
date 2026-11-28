@@ -8,8 +8,18 @@ import type { Slot } from '@shared/layout'
  * the same frame. React state (and `layout:save`) only change on release.
  */
 
+/** The cards' numbers (Figure 5): position, size and angle. */
 export const NUMBER_FIELDS = ['left', 'top', 'width', 'height', 'angle'] as const
-export type NumberField = (typeof NUMBER_FIELDS)[number]
+/** The fixed gray boxes never turn; their corner radius is the photos' rounded corners. */
+export const BOX_FIELDS = ['left', 'top', 'width', 'height', 'radius'] as const
+export type NumberField = (typeof NUMBER_FIELDS)[number] | (typeof BOX_FIELDS)[number]
+const ALL_FIELDS: readonly NumberField[] = ['left', 'top', 'width', 'height', 'angle', 'radius']
+
+/** A field's value on a slot; a missing radius is a square corner. */
+export const fieldValue = (slot: Slot, field: NumberField): number => (field === 'radius' ? (slot.radius ?? 0) : slot[field])
+
+/** A box's corner radius on the sheet, in container units, so it scales with the zoom. */
+export const boxRadius = (radius: number | undefined) => `${((radius ?? 0) / SHEET.width) * 100}cqw`
 
 export type LiveRegistry = {
   cards: Map<string, HTMLElement>
@@ -40,9 +50,36 @@ export function paintSlot(registry: LiveRegistry, slot: Slot): void {
     // The number turns back by the card's angle, so it stays upright during a rotation too.
     const number = card.querySelector<HTMLElement>('[data-slot-number]')
     if (number) number.style.transform = `rotate(${-slot.angle}deg)`
+    if (card.dataset.fixedBox !== undefined) card.style.borderRadius = boxRadius(slot.radius)
   }
-  for (const field of NUMBER_FIELDS) {
+  for (const field of ALL_FIELDS) {
     const input = registry.fields.get(fieldKey(slot.id, field))
-    if (input && input !== document.activeElement) input.value = String(slot[field])
+    if (input && input !== document.activeElement) input.value = String(fieldValue(slot, field))
   }
 }
+
+/** Canva's pink, for the alignment guides. */
+const GUIDE_COLOR = '#ff2fa6'
+
+/**
+ * Draws the alignment guides into their layer straight in the DOM, during a gesture, like
+ * `paintSlot`: one thin line across the sheet per guide. Empty guides clear the layer.
+ */
+export function paintGuides(layer: HTMLElement, guides: { x: readonly number[]; y: readonly number[] }): void {
+  layer.replaceChildren(
+    ...guides.x.map((x) => guideLine('x', percent(x, SHEET.width))),
+    ...guides.y.map((y) => guideLine('y', percent(y, SHEET.height))),
+  )
+}
+
+function guideLine(axis: 'x' | 'y', at: string): HTMLElement {
+  const line = document.createElement('div')
+  line.dataset.guide = axis
+  Object.assign(line.style, {
+    position: 'absolute',
+    background: GUIDE_COLOR,
+    ...(axis === 'x' ? { left: at, top: '0', bottom: '0', width: '2px', marginLeft: '-1px' } : { top: at, left: '0', right: '0', height: '2px', marginTop: '-1px' }),
+  })
+  return line
+}
+
