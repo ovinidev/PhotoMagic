@@ -118,12 +118,12 @@ A cheap travel router works with no internet uplink. Its DHCP is enough.
 | P1 | Save the settings with the hotspot or router on | `Ativo em http://<address>:8787` |
 | P2 | Print a round | The TV shows `1. Conecte-se ao Wi-Fi` and `2. Escaneie para baixar` with two QR codes |
 | P3 | Scan the first QR with an iPhone and an Android phone | The phone joins the Wi-Fi without typing the password |
-| P4 | Scan the second QR | A page `Sua Foto Mágica` with the montage. `Baixar foto` saves it (on iPhone, press and hold → Save to Photos) |
+| P4 | Scan the second QR on an iPhone, then touch and hold an original | `Suas Fotos Mágicas` shows the originals and the save instructions. Choose `Salvar Imagem` or `Adicionar a Fotos` and check that the original appears in Photos |
 | P5 | `Nova rodada` | The QR codes leave the TV. The old link still opens on the phone |
 | P6 | `Encerrar evento`, then reload the page on the phone | `Não encontrado` |
 | P7 | Turn the hotspot off and save again | `Sem rede local. Ligue o hotspot ou conecte ao roteador`, and no QR on the TV or the laptop |
 | P8 | With an event open, look at the bottom of the laptop | `Galeria do evento no celular` and `Wi-Fi da festa` QR codes, fully visible at 1280×800 |
-| P9 | Scan the gallery QR after two prints | `Fotos da festa <name>`, `2 fotos`, a thumbnail and `Baixar foto das HH:mm:ss` for each; each download saves the montage |
+| P9 | Scan the gallery QR after two prints and tap `Abrir foto` | `Fotos da festa <name>` lists the available originals by round. The link opens the full-size original. On iPhone, touch and hold it to save it to Photos. `Baixar arquivo` downloads the JPEG |
 | P10 | `Encerrar evento`, then reload the gallery on the phone | `Não encontrado`; a new event shows a different gallery QR |
 
 If phones join but the page never loads, the cause is almost always the firewall (Public profile) or a wrong address. Check `ipconfig` and the status line.

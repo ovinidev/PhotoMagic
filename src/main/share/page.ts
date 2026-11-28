@@ -4,6 +4,8 @@ import { photoFile } from '@shared/share'
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] as string)
 
+const saveToPhotos = 'Toque e segure a imagem e escolha Salvar Imagem ou Adicionar a Fotos.'
+
 /**
  * The guest's phone page: the round's original photos, as the camera took them (no template), each
  * with its own big download button. pt-BR, no script, no external asset.
@@ -15,7 +17,7 @@ export function sharePage(token: string, fileName: string, indexes: readonly Ori
       const src = `/p/${token}/${photoFile(index)}`
       return `<figure>
 <img src="${src}" alt="Foto ${index}">
-<a href="${src}" download="foto-magica-${base}-${index}.jpg">Baixar foto ${index}</a>
+<a href="${src}" download="foto-magica-${base}-${index}.jpg">Baixar arquivo da foto ${index}</a>
 </figure>`
     })
     .join('\n')
@@ -36,8 +38,8 @@ export function sharePage(token: string, fileName: string, indexes: readonly Ori
 </head>
 <body>
 <h1>Suas Fotos Mágicas</h1>
+${items ? `<p><strong>No iPhone:</strong> ${saveToPhotos}</p>` : ''}
 ${items || '<p>As fotos desta rodada não estão disponíveis.</p>'}
-<p>Se o botão não funcionar, toque e segure a foto e escolha salvar.</p>
 </body>
 </html>`
 }
@@ -58,8 +60,8 @@ export function galleryPage(token: string, eventName: string, rounds: readonly {
       const cells = indexes
         .map(
           (index) => `<li>
-<a class="thumb" href="/e/${token}/f/${name}/${index}"><img src="/e/${token}/t/${name}/${index}" alt="Foto ${index} das ${label}" loading="lazy"></a>
-<a class="dl" href="/e/${token}/f/${name}/${index}" download="foto-magica-${base}-${index}.jpg">Baixar foto ${index}</a>
+<a class="thumb" href="/e/${token}/f/${name}/${index}" aria-label="Abrir foto ${index} das ${label}"><img src="/e/${token}/t/${name}/${index}" alt="" loading="lazy">Abrir foto ${index}</a>
+<a class="dl" href="/e/${token}/f/${name}/${index}" download="foto-magica-${base}-${index}.jpg" aria-label="Baixar arquivo da foto ${index} das ${label}">Baixar arquivo</a>
 </li>`,
         )
         .join('\n')
@@ -85,6 +87,7 @@ ${cells}
   .sub { margin: 0 0 8px; color: #bbb; font-size: 14px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   li { display: flex; flex-direction: column; gap: 6px; }
+  .thumb { display: block; color: #fff; text-align: center; font-size: 14px; font-weight: 700; }
   .thumb img { display: block; width: 100%; height: auto; border-radius: 8px; background: #222; }
   .dl { display: block; box-sizing: border-box; padding: 10px 4px; border-radius: 999px; background: #fff; color: #111; font-size: 14px; font-weight: 700; text-align: center; text-decoration: none; }
   .empty { color: #bbb; font-size: 16px; }
@@ -93,6 +96,7 @@ ${cells}
 <body>
 <h1>Fotos da festa ${title}</h1>
 <p class="sub">${photos === 1 ? '1 foto' : `${photos} fotos`}. Rede local da festa, sem internet. Atualize a página para ver as novas.</p>
+${photos ? `<p class="sub"><strong>No iPhone:</strong> abra a foto. ${saveToPhotos}</p>` : ''}
 ${body}
 </body>
 </html>`
