@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApplyWebcam } from '@renderer/features/webcam'
 import type { EventSession } from '@shared/ipc'
 import { CAMERA_COPY } from '../copy'
@@ -35,6 +35,8 @@ export function CameraView({ session = null }: { session?: EventSession | null }
   const track = useMemo(() => stream?.getVideoTracks()[0] ?? null, [stream])
   useApplyWebcam(track)
   const capturing = session !== null && session.phase.kind === 'capturing'
+  // The webcam adjustments panel is open: the corner shutter under it must not fire by accident.
+  const [adjusting, setAdjusting] = useState(false)
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black" data-testid="camera-view" data-camera-state={state.kind}>
@@ -51,8 +53,8 @@ export function CameraView({ session = null }: { session?: EventSession | null }
           </button>
         </CameraMessage>
       ) : null}
-      {session ? <TvTopBar /> : null}
-      {capturing ? <CaptureControls session={session} shutter={shutter} disabled={state.kind !== 'live'} /> : null}
+      {session ? <TvTopBar adjusting={adjusting} setAdjusting={setAdjusting} /> : null}
+      {capturing ? <CaptureControls session={session} shutter={shutter} disabled={state.kind !== 'live'} cornerDisabled={adjusting} /> : null}
     </div>
   )
 }

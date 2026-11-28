@@ -36,6 +36,12 @@ describe('CaptureControls', () => {
     expect(screen.getByRole('button', { name: 'Disparar pela logo' })).toBeDisabled()
   })
 
+  it('keeps the corner shutter off while the webcam adjustments are open', () => {
+    render(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter()} disabled={false} cornerDisabled />)
+    expect(screen.getByRole('button', { name: 'Disparar pela logo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeEnabled()
+  })
+
   it('shows the countdown and disables the shutter while it runs', () => {
     render(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter({ busy: true, countdown: 3 })} disabled={false} />)
     expect(screen.getByTestId('countdown')).toHaveTextContent('3')
@@ -45,7 +51,7 @@ describe('CaptureControls', () => {
 
 describe('TvTopBar', () => {
   it('has the adjustments icon and no grid toggle', () => {
-    render(<TvTopBar />)
+    render(<TvTopBar adjusting={false} setAdjusting={() => {}} />)
     expect(screen.getByRole('button', { name: /ajust/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Grade de terços' })).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(1)

@@ -639,7 +639,7 @@ After `Imprimir` (or `Imprimir novamente`) the sheet preview gives way to one li
 | `printed` | `Sua foto está pronta!` |
 | `print-failed` | the plain preview with the existing failure copy and `Tentar novamente` |
 
-A logo mark, the symbol only, may sit in the corner of the print screen, outside the sheet preview, no taller than 48 px. The capture screen shows the same mark at the same spot (top-right, 48 px), and there it is a second shutter: the 160×160 px corner square around it (`Disparar pela logo`) fires the same shot as the main shutter, disabled with it. The countdown and the sheet preview carry no logo.
+A logo mark, the symbol only, may sit in the corner of the print screen, outside the sheet preview, no taller than 48 px. The capture screen shows the same mark at the same spot (top-right, 48 px), and there it is a second shutter: the 160×160 px corner square around it (`Disparar pela logo`) fires the same shot as the main shutter, disabled with it and while the webcam adjustments panel is open. The countdown and the sheet preview carry no logo.
 
 ### Attract screen
 

@@ -15,7 +15,7 @@ import { BAR, GLASS } from '@renderer/shared/utils/glass'
  * shutter shrinks and dims while pressed. The brand symbol in the top-right corner takes the photo too.
  * Every target is at least 64 px.
  */
-export function CaptureControls({ session, shutter, disabled }: { session: EventSession; shutter: ShutterState; disabled: boolean }) {
+export function CaptureControls({ session, shutter, disabled, cornerDisabled = false }: { session: EventSession; shutter: ShutterState; disabled: boolean; cornerDisabled?: boolean }) {
   const current = Math.min(session.taken + 1, PHOTOS_PER_ROUND)
   const setTimer = (timer: Timer) => void window.fotomagica.session.setTimer(timer).catch(() => {})
 
@@ -44,7 +44,7 @@ export function CaptureControls({ session, shutter, disabled }: { session: Event
         type="button"
         data-testid="corner-shutter"
         aria-label={CAPTURE_COPY.cornerShutter}
-        disabled={disabled || shutter.busy}
+        disabled={disabled || cornerDisabled || shutter.busy}
         onClick={shutter.trigger}
         className="absolute top-0 right-0 z-10 size-40 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-white"
       >
