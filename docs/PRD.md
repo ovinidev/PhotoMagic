@@ -436,7 +436,7 @@ The icon of the installer, shortcut, taskbar and window is the symbol (M, double
 
 - Video, portrait mode and front camera
 - The current app's settings screen (choosing the camera in a wizard, resolution, audio, manual rotation). The app already starts with 90° rotation, no audio and with the MX Brio when it is present. If there is more than one camera and none with "MX Brio" in the name, create-event shows the list only in that case
-- Saving the original photos
+- Saving the original photos outside the event folder (since 2026-11-28 the round's three captures are kept in `Originais/` inside it, for the guests' download; DESIGN §17)
 - User account, cloud, payment, animated frame, sharing
 - Webcam hue, gamma and "enable color"
 - Listing or reopening old events on the home screen. The JPGs stay in the Desktop folder and the Windows file system serves that purpose
