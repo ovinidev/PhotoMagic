@@ -320,7 +320,7 @@ The fixed gray box is the mask: the photo never draws outside it and always cove
 
 In 2 tiras mode, Cima 1 and Baixo 1 use the same capture and keep independent framings. Adjusting one does not move the other. In 1 tira mode each photo has only one slot.
 
-The TV updates the print preview with that framing.
+The TV updates the print preview with that framing. On the TV print screen, before printing, the same framing is offered on the sheet preview: tap a photo, drag to move it, pinch two fingers to zoom and twist them to turn it; the white handle and large buttons do the same. Fingers on the photos never trigger the two-finger hold that closes the TV. A change on either screen shows on the other.
 
 ### RF10 — Print screen
 
@@ -430,7 +430,7 @@ Layout, webcam adjustments and the chosen printer survive closing and opening th
 
 ### RNF12 — Identity
 
-The icon of the installer, shortcut, taskbar and window is the symbol (M, double frame and camera), without the phrase, at sizes 16, 32, 48 and 256. The full logo appears at startup, on the create-event screen and in the laptop header. The live image carries no logo. The print screen may carry a small mark outside the sheet preview.
+The icon of the installer, shortcut, taskbar and window is the symbol (M, double frame and camera), without the phrase, at sizes 16, 32, 48 and 256. The full logo appears at startup, on the create-event screen and in the laptop header. The live image carries no logo. The print screen may carry a small mark outside the sheet preview. On the capture screen the same small mark sits in the top-right corner and takes the photo when tapped, like the shutter.
 
 ## 9. Out of scope
 

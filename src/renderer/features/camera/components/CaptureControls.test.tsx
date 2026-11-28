@@ -24,6 +24,24 @@ describe('CaptureControls', () => {
     expect(state.trigger).toHaveBeenCalledTimes(1)
   })
 
+  it('takes the photo from the brand symbol in the top-right corner too, and not while a shot runs', async () => {
+    const state = shutter()
+    const { rerender } = render(<CaptureControls session={eventState({ taken: 0 })} shutter={state} disabled={false} />)
+    const corner = screen.getByRole('button', { name: 'Disparar pela logo' })
+    expect(screen.getByTestId('capture-mark')).toHaveClass('top-12', 'right-12', 'size-12')
+    expect(corner).toHaveClass('absolute', 'top-0', 'right-0', 'size-40')
+    await userEvent.click(corner)
+    expect(state.trigger).toHaveBeenCalledTimes(1)
+    rerender(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter({ busy: true, countdown: 3 })} disabled={false} />)
+    expect(screen.getByRole('button', { name: 'Disparar pela logo' })).toBeDisabled()
+  })
+
+  it('keeps the corner shutter off while the webcam adjustments are open', () => {
+    render(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter()} disabled={false} cornerDisabled />)
+    expect(screen.getByRole('button', { name: 'Disparar pela logo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeEnabled()
+  })
+
   it('shows the countdown and disables the shutter while it runs', () => {
     render(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter({ busy: true, countdown: 3 })} disabled={false} />)
     expect(screen.getByTestId('countdown')).toHaveTextContent('3')
@@ -33,7 +51,7 @@ describe('CaptureControls', () => {
 
 describe('TvTopBar', () => {
   it('has the adjustments icon and no grid toggle', () => {
-    render(<TvTopBar />)
+    render(<TvTopBar adjusting={false} setAdjusting={() => {}} />)
     expect(screen.getByRole('button', { name: /ajust/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Grade de terços' })).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(1)

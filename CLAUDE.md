@@ -137,7 +137,7 @@ Tests of pure rules sit next to the file (`snap.test.ts`).
 - Do not call the driver from a React component
 - Do not add ESLint next to oxlint
 - Do not make a phone layout. The laptop is the main window; the TV is 1080×1920 in portrait
-- Do not put the logo over the live image
+- Do not put the logo over the live image. The one exception is the small brand mark in the capture screen's top-right corner, on the top bar's glass, which is a second shutter (DESIGN §14)
 - Do not let the TV see the file system
 - Do not implement video, portrait mode, front camera or the current app's settings screen (camera wizard, resolution, audio, rotation). The printer screen (DESIGN §10) is the one settings panel the client asked for
 - Do not write the round to disk "for safety" before print. Until print, the round is memory. If the process dies before that, the round is lost; that is the rule

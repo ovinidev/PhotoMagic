@@ -35,9 +35,10 @@ function TvAction({ label, icon, onClick, disabled, primary }: { label: string; 
  * shutter was: `Menos`, the copies and `Mais`, then the main action and the secondary one. Before a
  * print `Imprimir` leads; after it `Nova rodada` leads and `Imprimir novamente` is secondary; a
  * failure keeps the round and leads with `Tentar novamente`. Every action is an invoke; main owns the
- * round.
+ * round. `framing` (from the TV shell) lays the per-photo framing over the sheet preview and its
+ * buttons under it, while the round can still be framed.
  */
-export function PrintScreen({ session }: { session: EventSession }) {
+export function PrintScreen({ session, framing }: { session: EventSession; framing?: { overlay: ReactNode; controls: ReactNode } }) {
   const preview = useMontagePreview(session.previewRevision)
   const printer = usePrinterStatus()
   const [share] = useShareState()
@@ -90,9 +91,12 @@ export function PrintScreen({ session }: { session: EventSession }) {
             ) : (
               <p className="text-3xl text-white/80">{preview.status === 'error' ? PRINT_COPY.previewError : PRINT_COPY.previewLoading}</p>
             )}
+            {preview.status === 'ready' && preview.url ? framing?.overlay : null}
           </div>
         )}
         </div>
+
+        {progress.kind === 'job' ? null : framing?.controls}
 
         {/* Offline photo download (DESIGN §17): shown once the montage is saved and the local server is up. */}
         <ShareQrPanel state={share} />

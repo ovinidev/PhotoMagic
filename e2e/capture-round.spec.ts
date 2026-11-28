@@ -122,13 +122,26 @@ test.describe('capture round', () => {
     await expect(operatorWindow.getByTestId('round-status')).toHaveText('Foto 1/3')
     await takePhotos(tv, 2)
     await expect(operatorWindow.getByTestId('round-status')).toHaveText('Foto 3/3')
-    await tv.getByRole('button', { name: 'Tirar foto' }).click()
+    // The brand symbol in the top-right corner is a second shutter.
+    await tv.getByRole('button', { name: 'Disparar pela logo' }).click()
     // The third capture, then the montage preview: same headroom as `takePhotos`.
     await expect(tv.getByTestId('print-screen')).toBeVisible({ timeout: PHOTO_TIMEOUT })
     // The fourth tap has nothing to hit: the shutter is gone behind the print screen.
     await expect(tv.getByRole('button', { name: 'Tirar foto' })).toHaveCount(0)
     await expect(operatorWindow.getByTestId('round-status')).toHaveText('As 3 fotos estão prontas. Imprima ou cancele na TV.')
     await expect(operatorWindow.getByTestId('montage-preview')).toBeVisible()
+  })
+
+  test('RF09 frames a photo on the TV print screen and the laptop follows', async ({ app, operatorWindow }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
+    await takePhotos(tv, 3)
+    await expect(tv.getByTestId('print-preview')).toBeVisible()
+    await tv.getByRole('button', { name: 'Enquadrar Cima 2' }).click()
+    await tv.getByRole('button', { name: 'Aproximar' }).click()
+    await tv.getByRole('button', { name: 'Girar para a direita' }).click()
+    await expect(tv.getByTestId('framing-readout')).toHaveText('Cima 2: zoom 1,25× · giro 5°')
+    await operatorWindow.getByRole('button', { name: 'Enquadrar Cima 2' }).click()
+    await expect(operatorWindow.getByTestId('framing-readout')).toHaveText('Cima 2: zoom 1,25× · giro 5°')
   })
 
   test('RF06 laptop shutter triggers the same capture as the TV button', async ({ app, operatorWindow }) => {

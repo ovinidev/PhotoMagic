@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { WEBCAM_COPY, WebcamPanel } from '@renderer/features/webcam'
 import { cn } from '@renderer/shared/utils/cn'
 import { BAR } from '@renderer/shared/utils/glass'
@@ -21,10 +20,10 @@ function AdjustIcon() {
 /**
  * The TV top bar (PRD §6.4, DESIGN §14): a dark translucent strip with the webcam adjustments icon
  * centered where the iPhone has the flash. No grid toggle and no flip-camera icon. The panel floats
- * on strong glass under the bar.
+ * on strong glass under the bar. The camera view owns whether it is open, so the corner shutter can
+ * stand down while the operator adjusts.
  */
-export function TvTopBar() {
-  const [adjusting, setAdjusting] = useState(false)
+export function TvTopBar({ adjusting, setAdjusting }: { adjusting: boolean; setAdjusting: (open: boolean | ((open: boolean) => boolean)) => void }) {
   return (
     <>
       <div data-testid="tv-top-bar" className={cn('absolute inset-x-0 top-0 flex h-40 items-center justify-center', BAR)}>

@@ -19,6 +19,7 @@ export const SESSION_COPY = {
   framing: {
     slot: (label: string) => `Enquadrar ${label}`,
     hint: 'Clique numa foto da montagem para enquadrar. Arraste para mover, use a roda do mouse para o zoom e a alça para girar.',
+    tvHint: 'Toque numa foto para ajustar. Arraste para mover, faça pinça para o zoom e gire com dois dedos.',
     empty: 'As fotos aparecem aqui para enquadrar assim que forem tiradas.',
     readout: (label: string, zoom: number, rotation: number) =>
       `${label}: zoom ${zoom.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}× · giro ${rotation.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}°`,
