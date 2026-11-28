@@ -118,7 +118,7 @@ A cheap travel router works with no internet uplink. Its DHCP is enough.
 | P1 | Save the settings with the hotspot or router on | `Ativo em http://<address>:8787` |
 | P2 | Print a round | The TV shows `1. Conecte-se ao Wi-Fi` and `2. Escaneie para baixar` with two QR codes |
 | P3 | Scan the first QR with an iPhone and an Android phone | The phone joins the Wi-Fi without typing the password |
-| P4 | Scan the second QR on an iPhone, then touch and hold an original | `Suas Fotos Mágicas` shows the originals and the save instructions. Choose `Salvar Imagem` or `Adicionar a Fotos` and check that the original appears in Photos |
+| P4 | Scan the second QR on an iPhone, then touch and hold an original | `Fotos da rodada` shows only that round's originals and the save instructions. Use the image menu to save to Photos and check that the original appears in the app |
 | P5 | `Nova rodada` | The QR codes leave the TV. The old link still opens on the phone |
 | P6 | `Encerrar evento`, then reload the page on the phone | `Não encontrado` |
 | P7 | Turn the hotspot off and save again | `Sem rede local. Ligue o hotspot ou conecte ao roteador`, and no QR on the TV or the laptop |

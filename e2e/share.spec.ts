@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, test } from './fixtures'
@@ -6,7 +6,7 @@ import { PRINT_TIMEOUT, startEvent, takePhotos } from './event'
 import { E2E_SHARE_PORT, enableShare } from './share'
 
 test.describe('offline photo download (DESIGN §17)', () => {
-  test('after Imprimir the TV shows the Wi-Fi and photo QR codes, and the link serves the 3 original photos, not the montage', async ({ app, operatorWindow, dirs }) => {
+  test('each TV QR serves only the original photos from its own round', async ({ app, operatorWindow, dirs }) => {
     await enableShare(operatorWindow, { ssid: 'Festa;1', password: 'a:b' })
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 3)
@@ -24,9 +24,10 @@ test.describe('offline photo download (DESIGN §17)', () => {
     const page = await fetch(url!)
     expect(page.status).toBe(200)
     const html = await page.text()
-    expect(html).toContain('Toque e segure a imagem e escolha Salvar Imagem')
+    expect(html).toContain('<h1>Fotos da rodada</h1>')
+    expect(html).toContain('escolha a opção de salvar no app Fotos')
     for (const n of [1, 2, 3]) {
-      expect(html).toContain(`Baixar arquivo da foto ${n}`)
+      expect(html).toContain(`Baixar JPG da foto ${n}`)
       const photo = await fetch(`${url}/foto-${n}.jpg`)
       expect(photo.headers.get('content-type')).toBe('image/jpeg')
       // The capture as the camera took it: not the 1844×1240 sheet with the template.
@@ -35,13 +36,39 @@ test.describe('offline photo download (DESIGN §17)', () => {
     }
     expect((await fetch(`${url}/foto.jpg`)).status).toBe(404)
     // The originals are kept next to the montage, in Originais/.
-    expect(readdirSync(join(dirs.desktop, 'Festa', 'Originais')).sort()).toEqual(expect.arrayContaining([expect.stringMatching(/_1\.jpg$/), expect.stringMatching(/_3\.jpg$/)]))
+    const originals = join(dirs.desktop, 'Festa', 'Originais')
+    const firstFiles = readdirSync(originals)
+    expect(firstFiles).toHaveLength(3)
     expect((await fetch(`http://127.0.0.1:${E2E_SHARE_PORT}/`)).status).toBe(404)
 
     // A new round takes the link off the TV; the phone that has it can still download.
     await tv.getByRole('button', { name: 'Nova rodada' }).click()
     await expect(tv.getByTestId('share-qr')).toHaveCount(0)
-    expect((await fetch(url!)).status).toBe(200)
+    await takePhotos(tv, 3)
+    await tv.getByRole('button', { name: 'Imprimir' }).click()
+    await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
+    const nextUrl = await tv.getByTestId('share-qr-link').getAttribute('data-qr-text')
+    expect(nextUrl).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${E2E_SHARE_PORT}/p/[A-Za-z0-9_-]{22}$`))
+    expect(nextUrl).not.toBe(url)
+    const nextFiles = readdirSync(originals).filter((name) => !firstFiles.includes(name))
+    expect(nextFiles).toHaveLength(3)
+
+    // Reopen both links after the second print and match every resource with its saved original.
+    for (const [link, files] of [[url!, firstFiles], [nextUrl!, nextFiles]] as const) {
+      const response = await fetch(link)
+      expect(response.status).toBe(200)
+      const markup = await response.text()
+      const images = [...markup.matchAll(/<img [^>]*src="([^"]+)"/g)].map((match) => match[1])
+      expect(images).toEqual([1, 2, 3].map((n) => `${new URL(link).pathname}/foto-${n}.jpg`))
+      expect(markup).not.toContain('/e/')
+      for (const n of [1, 2, 3]) {
+        const file = files.find((name) => name.endsWith(`_${n}.jpg`))!
+        const photo = await fetch(`${link}/foto-${n}.jpg`)
+        expect(photo.status).toBe(200)
+        expect(photo.headers.get('content-disposition')).toBe(`inline; filename="foto-magica-${file.replace(/_(\d\.jpg)$/, '-$1')}"`)
+        expect(Buffer.from(await photo.arrayBuffer()).equals(readFileSync(join(originals, file)))).toBe(true)
+      }
+    }
   })
   test('during an event the laptop shows the event gallery QR, and the gallery lists the montage until Encerrar evento', async ({ app, operatorWindow }) => {
     await enableShare(operatorWindow, { ssid: 'Festa', password: 'festa2026' })
@@ -64,7 +91,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
     const html = await (await fetch(url!)).text()
     const file = html.match(/\/e\/[A-Za-z0-9_-]{22}\/f\/(\d{2}-\d{2}-\d{2}(?:-\d+)?\.jpg)\/1/)?.[1]
     expect(file).toBeTruthy()
-    expect(html).toContain('3 fotos.')
+    expect(html).toContain('3 fotos. Rede local da festa, sem internet.')
     expect(html).toContain('Abrir foto 3')
     expect(html).toContain('Baixar arquivo da foto 3')
     const photo = await fetch(`${url}/f/${file}/2`)
