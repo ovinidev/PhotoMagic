@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApplyWebcam } from '@renderer/features/webcam'
 import type { EventSession } from '@shared/ipc'
 import { CAMERA_COPY } from '../copy'
@@ -27,7 +27,7 @@ function CameraMessage({ title, detail, children }: { title: string; detail?: st
  * With an event capturing, the shutter, counter and timer float over it. The camera stays open
  * during the print screen, so the next round starts at once.
  */
-export function CameraView({ session = null }: { session?: EventSession | null }) {
+export function CameraView({ session = null, onOverlayChange }: { session?: EventSession | null; onOverlayChange?: ((open: boolean) => void) | undefined }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const shutter = useShutter({ session, videoRef })
   const { state, retry } = useCamera(undefined, shutter.busy)
@@ -37,6 +37,13 @@ export function CameraView({ session = null }: { session?: EventSession | null }
   const capturing = session !== null && session.phase.kind === 'capturing'
   // The webcam adjustments panel is open: the corner shutter under it must not fire by accident.
   const [adjusting, setAdjusting] = useState(false)
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const overlayOpen = adjusting || galleryOpen
+
+  useEffect(() => {
+    onOverlayChange?.(overlayOpen)
+    return () => onOverlayChange?.(false)
+  }, [onOverlayChange, overlayOpen])
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black" data-testid="camera-view" data-camera-state={state.kind}>
@@ -54,7 +61,7 @@ export function CameraView({ session = null }: { session?: EventSession | null }
         </CameraMessage>
       ) : null}
       {session ? <TvTopBar adjusting={adjusting} setAdjusting={setAdjusting} /> : null}
-      {capturing ? <CaptureControls session={session} shutter={shutter} disabled={state.kind !== 'live'} cornerDisabled={adjusting} /> : null}
+      {capturing ? <CaptureControls session={session} shutter={shutter} disabled={state.kind !== 'live'} cornerDisabled={adjusting} onGalleryOpenChange={setGalleryOpen} /> : null}
     </div>
   )
 }

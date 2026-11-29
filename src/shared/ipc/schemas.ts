@@ -448,10 +448,10 @@ export const galleryImageSchema = z.strictObject({ jpeg: bytesSchema(40 * 1024 *
 
 export const galleryReprintInputSchema = z.strictObject({ fileName: montageFileNameSchema })
 
-/** `gallery:reprint` output: sent, or why not (a print failure, or `missing` when the file is gone or no event is open). */
+/** `gallery:reprint` output: sent, or why not (a print failure, `missing` when the file is gone or no event is open, or `busy` while another print is in flight). */
 export const galleryReprintResultSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true) }),
-  z.strictObject({ ok: z.literal(false), reason: z.union([printFailureReasonSchema, z.literal('missing')]), detail: z.string().max(1000) }),
+  z.strictObject({ ok: z.literal(false), reason: z.union([printFailureReasonSchema, z.literal('missing'), z.literal('busy')]), detail: z.string().max(1000) }),
 ])
 
 /** `gallery:changed`, main → both windows, after a montage is written. */

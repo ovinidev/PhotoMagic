@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@renderer/shared/utils/cn'
 import { GLASS } from '@renderer/shared/utils/glass'
@@ -14,7 +14,7 @@ import { montageTime } from '../utils/montageTime'
  * The overlays go to `document.body`: the glass bar's `backdrop-filter` would otherwise make
  * `position: fixed` relative to the bar instead of the screen.
  */
-export function TvGallery({ disabled = false }: { disabled?: boolean }) {
+export function TvGallery({ disabled = false, onOpenChange }: { disabled?: boolean; onOpenChange?: ((open: boolean) => void) | undefined }) {
   const gallery = useGallery()
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
@@ -24,6 +24,12 @@ export function TvGallery({ disabled = false }: { disabled?: boolean }) {
   // Close the gallery if a countdown or remote shutter starts while it is open.
   if (disabled && open) setOpen(false)
   if (disabled && viewing !== null) setViewing(null)
+
+  const overlayOpen = open || viewing !== null
+  useEffect(() => {
+    onOpenChange?.(overlayOpen)
+    return () => onOpenChange?.(false)
+  }, [onOpenChange, overlayOpen])
 
   return (
     <>

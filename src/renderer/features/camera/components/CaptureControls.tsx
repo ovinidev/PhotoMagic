@@ -15,7 +15,19 @@ import { BAR, GLASS } from '@renderer/shared/utils/glass'
  * shutter shrinks and dims while pressed. The brand symbol in the top-right corner takes the photo too.
  * Every target is at least 64 px.
  */
-export function CaptureControls({ session, shutter, disabled, cornerDisabled = false }: { session: EventSession; shutter: ShutterState; disabled: boolean; cornerDisabled?: boolean }) {
+export function CaptureControls({
+  session,
+  shutter,
+  disabled,
+  cornerDisabled = false,
+  onGalleryOpenChange,
+}: {
+  session: EventSession
+  shutter: ShutterState
+  disabled: boolean
+  cornerDisabled?: boolean
+  onGalleryOpenChange?: ((open: boolean) => void) | undefined
+}) {
   const current = Math.min(session.taken + 1, PHOTOS_PER_ROUND)
   const setTimer = (timer: Timer) => void window.fotomagica.session.setTimer(timer).catch(() => {})
 
@@ -57,7 +69,7 @@ export function CaptureControls({ session, shutter, disabled, cornerDisabled = f
         </p>
         <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-12">
           <div className="flex justify-start">
-            <TvGallery disabled={shutter.busy} />
+            <TvGallery disabled={shutter.busy} onOpenChange={onGalleryOpenChange} />
           </div>
           <button
             type="button"
