@@ -63,4 +63,13 @@ describe('AttractScreen', () => {
     await goIdle()
     expect(screen.getByTestId('attract-screen')).toBeInTheDocument()
   })
+
+  it('dismisses immediately when the laptop requests a shutter', async () => {
+    const { pushShutter } = stubBridge()
+    render(<AttractScreen active />)
+    await goIdle()
+    expect(screen.getByTestId('attract-screen')).toBeInTheDocument()
+    act(() => pushShutter())
+    expect(screen.queryByTestId('attract-screen')).toBeNull()
+  })
 })
