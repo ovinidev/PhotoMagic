@@ -45,6 +45,8 @@ describe('local photo server over localhost (DESIGN §17)', () => {
     expect(html).toContain('Baixar JPG da foto 2')
     expect(html).toContain(`/p/${token}/foto-1.jpg`)
     expect(html).not.toContain('foto-3.jpg')
+    expect(html).toContain('<footer class="credit">Feito por @ovinidev</footer>')
+    expect(html).not.toMatch(/https?:\/\//)
 
     const photo = await fetch(`${base}/p/${token}/foto-1.jpg`)
     expect(photo.status).toBe(200)

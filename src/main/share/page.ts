@@ -6,7 +6,7 @@ const escapeHtml = (value: string) =>
 
 const saveToPhotos = 'Toque e segure a imagem e escolha a opção de salvar no app Fotos.'
 
-function phonePage({ heading, title = heading, subtitle, content }: { heading: string; title?: string; subtitle: string; content: string }): string {
+function phonePage({ heading, title = heading, subtitle, content, footer }: { heading: string; title?: string; subtitle: string; content: string; footer?: string }): string {
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -18,7 +18,7 @@ function phonePage({ heading, title = heading, subtitle, content }: { heading: s
   :root { color-scheme: light; background: #f7f4ef; color: #211e1a; font-family: system-ui, sans-serif; }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 28px 18px 40px; }
-  main { max-width: 1040px; margin-inline: auto; }
+  main, footer { max-width: 1040px; margin-inline: auto; }
   header { border-bottom: 1px solid #d8cfc3; padding-bottom: 20px; margin-bottom: 16px; }
   h1, h2, p, figure, ul { margin: 0; }
   h1, h2 { font-family: Georgia, serif; font-weight: 400; }
@@ -42,6 +42,7 @@ function phonePage({ heading, title = heading, subtitle, content }: { heading: s
   .dl { border-radius: 9px; background: #211e1a; color: #fffdf9; padding: 8px 13px; font-size: 14px; text-decoration: none; }
   .thumb { flex-direction: column; gap: 4px; font-size: 14px; padding-bottom: 6px; }
   .gallery-grid .dl { font-size: 13px; padding-inline: 3px; }
+  .credit { margin-top: 28px; padding-top: 16px; border-top: 1px solid #d8cfc3; color: #574e44; font-size: 12px; line-height: 1.5; text-align: center; }
   @media (min-width: 720px) {
     body { padding: 42px 26px; }
     .round-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -57,7 +58,7 @@ function phonePage({ heading, title = heading, subtitle, content }: { heading: s
 ${subtitle ? `<p class="sub">${subtitle}</p>` : ''}
 </header>
 ${content}
-</main>
+</main>${footer ? `\n<footer class="credit">${escapeHtml(footer)}</footer>` : ''}
 </body>
 </html>`
 }
@@ -85,7 +86,7 @@ export function sharePage(token: string, fileName: string, indexes: readonly Ori
     })
     .join('\n')
   const content = items ? `${saveHint()}<div class="round-grid">${items}</div>` : '<p class="empty">As fotos desta rodada não estão disponíveis.</p>'
-  return phonePage({ heading: 'Fotos da rodada', subtitle: items ? photoCount(indexes.length) : '', content })
+  return phonePage({ heading: 'Fotos da rodada', subtitle: items ? photoCount(indexes.length) : '', content, footer: 'Feito por @ovinidev' })
 }
 
 /**
