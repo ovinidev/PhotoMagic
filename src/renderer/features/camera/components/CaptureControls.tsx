@@ -57,7 +57,7 @@ export function CaptureControls({ session, shutter, disabled, cornerDisabled = f
         </p>
         <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-12">
           <div className="flex justify-start">
-            <TvGallery />
+            <TvGallery disabled={shutter.busy} />
           </div>
           <button
             type="button"
