@@ -22,6 +22,7 @@ test.describe('resilience', () => {
     await expect(tv.getByTestId('photo-counter')).toHaveText('3/3')
     await expect(operatorWindow.getByTestId('round-status')).toHaveText('Foto 3/3')
     await expect(tv.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+    await expect(operatorWindow.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
     await tv.getByRole('radio', { name: '5 s' }).click()
     await expect(operatorWindow.getByLabel('Timer')).toHaveValue('5')
     await tv.getByRole('radio', { name: 'Sem timer' }).click()
@@ -112,6 +113,7 @@ test.describe('resilience: TV monitor and camera', () => {
       await expect(tv.getByText('Nenhuma câmera encontrada')).toBeVisible()
       await expect(operatorWindow.getByTestId('camera-status')).toContainText('Nenhuma câmera encontrada')
       await expect(tv.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+      await expect(operatorWindow.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
 
       // The TV still accepts touch: retrying goes through the loading state and back to the error.
       await tv.getByRole('button', { name: 'Tentar novamente' }).click()

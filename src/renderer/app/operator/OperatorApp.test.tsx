@@ -64,14 +64,16 @@ describe('OperatorApp', () => {
   })
 
   it('switches to the event screen when main opens an event, and back on Encerrar evento', async () => {
-    const { pushSession, api } = stubBridge()
+    const { pushSession, api } = stubBridge({
+      camera: { getStatus: () => Promise.resolve({ kind: 'live', label: 'Cam', width: 1920, height: 1080 }) },
+    })
     render(<OperatorApp />)
     expect(await screen.findByRole('heading', { name: 'Novo evento' })).toBeInTheDocument()
 
     act(() => pushSession(eventState({ taken: 1 })))
     expect(await screen.findByTestId('event-title')).toHaveTextContent('Aniversário AJ')
     expect(screen.getByTestId('round-status')).toHaveTextContent('Foto 2/3')
-    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Tirar foto' })).toBeEnabled()
 
     screen.getByRole('button', { name: 'Encerrar evento' }).click()
     expect(api.event.end).toHaveBeenCalled()

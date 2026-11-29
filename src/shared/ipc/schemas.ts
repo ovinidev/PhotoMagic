@@ -132,6 +132,8 @@ export const cameraStatusSchema = z.discriminatedUnion('kind', [
     /** 0 when the track does not report its size. */
     width: z.number().int().nonnegative(),
     height: z.number().int().nonnegative(),
+    /** True while the TV shutter is running a countdown or capture. */
+    busy: z.boolean().optional(),
   }),
   z.strictObject({ kind: z.literal('error'), reason: cameraErrorReasonSchema }),
 ])

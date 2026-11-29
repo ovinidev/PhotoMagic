@@ -1,13 +1,16 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { eventState, stubBridge } from '@renderer/test/bridge'
 import { RoundControls } from './RoundControls'
 
+const LIVE_CAMERA = { kind: 'live' as const, label: 'Logitech', width: 1920, height: 1080 }
+
 describe('RoundControls', () => {
   it('asks the TV for a photo and changes the shared timer and copies (RF06, RF07, RF10)', async () => {
-    const { api } = stubBridge()
+    const { api } = stubBridge({ camera: { getStatus: () => Promise.resolve(LIVE_CAMERA) } })
     render(<RoundControls session={eventState({ copies: 1 })} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeEnabled())
     await userEvent.click(screen.getByRole('button', { name: 'Tirar foto' }))
     expect(api.session.requestShutter).toHaveBeenCalled()
     await userEvent.selectOptions(screen.getByLabelText('Timer'), '10 s')
@@ -15,6 +18,21 @@ describe('RoundControls', () => {
     expect(screen.getByRole('button', { name: 'Menos' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Mais' }))
     expect(api.session.setCopies).toHaveBeenCalledWith(2)
+  })
+
+  it('disables Tirar foto without a live camera and disables both shutter and timer while counting down', async () => {
+    const { pushCamera } = stubBridge({ camera: { getStatus: () => Promise.resolve({ kind: 'error', reason: 'not-found' }) } })
+    render(<RoundControls session={eventState()} />)
+    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+    expect(screen.getByLabelText('Timer')).toBeEnabled()
+
+    act(() => pushCamera({ ...LIVE_CAMERA, busy: true }))
+    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+    expect(screen.getByLabelText('Timer')).toBeDisabled()
+
+    act(() => pushCamera(LIVE_CAMERA))
+    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeEnabled()
+    expect(screen.getByLabelText('Timer')).toBeEnabled()
   })
 
   it('stops Mais at 10 and disables the shutter outside capturing', () => {

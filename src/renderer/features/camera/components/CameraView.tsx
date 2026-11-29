@@ -28,9 +28,9 @@ function CameraMessage({ title, detail, children }: { title: string; detail?: st
  * during the print screen, so the next round starts at once.
  */
 export function CameraView({ session = null }: { session?: EventSession | null }) {
-  const { state, retry } = useCamera()
   const videoRef = useRef<HTMLVideoElement>(null)
   const shutter = useShutter({ session, videoRef })
+  const { state, retry } = useCamera(undefined, shutter.busy)
   const stream = state.kind === 'live' ? state.stream : null
   const track = useMemo(() => stream?.getVideoTracks()[0] ?? null, [stream])
   useApplyWebcam(track)
