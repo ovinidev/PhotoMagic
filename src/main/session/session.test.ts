@@ -230,4 +230,45 @@ describe('session', () => {
     expect(session.isOpen()).toBe(false)
     expect(states.at(-1)).toEqual({ kind: 'idle' })
   })
+
+  it('ignores a stale print completion after Encerrar evento and starting a new event', async () => {
+    let finishPrint!: (result: { ok: true }) => void
+    const { session, print } = setup()
+    print.mockImplementationOnce(() => new Promise((resolve) => (finishPrint = resolve)))
+
+    session.start({ ...EVENT, name: 'Event A' })
+    capture3(session)
+    const pendingPrint = session.print()
+    // Let render and saveMontage settle so printer.print is in flight.
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+
+    session.end()
+    session.start({ ...EVENT, name: 'Event B' })
+
+    finishPrint({ ok: true })
+    await pendingPrint
+
+    expect(session.state()).toMatchObject({ kind: 'event', name: 'Event B', taken: 0, phase: { kind: 'capturing' } })
+    expect(session.setCopies(2)).toMatchObject({ name: 'Event B', copies: 2, phase: { kind: 'capturing' } })
+    expect(session.addPhoto(1, jpeg(1))).toMatchObject({ name: 'Event B', taken: 1, phase: { kind: 'capturing' } })
+  })
+
+  it('ignores a stale print failure after Encerrar evento and starting a new event', async () => {
+    let failPrint!: (error: Error) => void
+    const { session, print } = setup()
+    print.mockImplementationOnce(() => new Promise((_, reject) => (failPrint = reject)))
+
+    session.start({ ...EVENT, name: 'Event A' })
+    capture3(session)
+    const pendingPrint = session.print()
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+
+    session.end()
+    session.start({ ...EVENT, name: 'Event B' })
+
+    failPrint(new Error('spooler down'))
+    await pendingPrint
+
+    expect(session.state()).toMatchObject({ kind: 'event', name: 'Event B', taken: 0, phase: { kind: 'capturing' } })
+  })
 })
