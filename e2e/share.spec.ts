@@ -26,6 +26,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
     const html = await page.text()
     expect(html).toContain('<h1>Fotos da rodada</h1>')
     expect(html).toContain('escolha a opção de salvar no app Fotos')
+    expect(html).toContain('<footer class="credit">Feito por @ovinidev</footer>')
     for (const n of [1, 2, 3]) {
       expect(html).toContain(`Baixar JPG da foto ${n}`)
       const photo = await fetch(`${url}/foto-${n}.jpg`)
