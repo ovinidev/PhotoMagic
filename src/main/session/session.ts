@@ -139,21 +139,23 @@ export function createSession(deps: SessionDeps): Session {
     schedulePreview()
   }
 
-  const fail = (reason: PrintFailureReason, detail: string): void => {
-    round.phase = { kind: 'print-failed', reason, detail, fileName: round.saved?.fileName ?? null }
+  const fail = (current: Round, reason: PrintFailureReason, detail: string): void => {
+    current.phase = { kind: 'print-failed', reason, detail, fileName: current.saved?.fileName ?? null }
   }
 
-  /** Sends the saved montage; leaves the phase at `printed` or `print-failed`. */
-  const send = async (open: OpenEvent, saved: { fileName: string; path: string }) => {
+  /** Sends the saved montage; leaves the captured round at `printed` or `print-failed`. */
+  const send = async (open: OpenEvent, current: Round, saved: { fileName: string; path: string }) => {
     // The montage is on disk; from here the job is in the printer's hands (DESIGN §10, §14).
-    round.phase = { kind: 'printing', step: 'sending' }
+    current.phase = { kind: 'printing', step: 'sending' }
     notify()
     try {
       const result = await deps.printer.print(ticketFor(saved.path, copies, open.mode))
-      if (result.ok) round.phase = { kind: 'printed', fileName: saved.fileName }
-      else fail(result.reason, result.detail)
+      if (round !== current) return
+      if (result.ok) current.phase = { kind: 'printed', fileName: saved.fileName }
+      else fail(current, result.reason, result.detail)
     } catch (error) {
-      fail('failed', error instanceof Error ? error.message : String(error))
+      if (round !== current) return
+      fail(current, 'failed', error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -233,12 +235,13 @@ export function createSession(deps: SessionDeps): Session {
           current.saved = await deps.saveMontage(open.folder, jpeg, originals)
         } catch (error) {
           // Nothing was written, so nothing is announced as printed (DESIGN §10).
-          if (round === current) fail('save-failed', error instanceof Error ? error.message : String(error))
+          if (round !== current) return state()
+          fail(current, 'save-failed', error instanceof Error ? error.message : String(error))
           return notify()
         }
       }
       if (round !== current) return state()
-      await send(open, current.saved)
+      await send(open, current, current.saved)
       return round === current ? notify() : state()
     },
 
@@ -246,7 +249,7 @@ export function createSession(deps: SessionDeps): Session {
       const open = event
       const current = round
       if (!open || current.phase.kind !== 'printed' || !current.saved) return state()
-      await send(open, current.saved)
+      await send(open, current, current.saved)
       return round === current ? notify() : state()
     },
 

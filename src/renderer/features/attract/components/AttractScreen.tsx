@@ -55,6 +55,11 @@ function AttractBrand() {
  */
 export function AttractScreen({ active }: { active: boolean }) {
   const { showing, dismiss } = useAttractIdle(active)
+  // Laptop shutter triggers capture on the TV: dismiss attract so countdown/capture is not hidden.
+  useEffect(() => {
+    if (!active) return
+    return window.fotomagica.session.onShutter(dismiss)
+  }, [active, dismiss])
   if (!showing) return null
   return <AttractLayer onStart={dismiss} />
 }

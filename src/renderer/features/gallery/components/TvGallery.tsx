@@ -14,12 +14,16 @@ import { montageTime } from '../utils/montageTime'
  * The overlays go to `document.body`: the glass bar's `backdrop-filter` would otherwise make
  * `position: fixed` relative to the bar instead of the screen.
  */
-export function TvGallery() {
+export function TvGallery({ disabled = false }: { disabled?: boolean }) {
   const gallery = useGallery()
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const fileNames = gallery.status === 'ready' ? gallery.fileNames : []
   const last = fileNames[0] ?? null
+
+  // Close the gallery if a countdown or remote shutter starts while it is open.
+  if (disabled && open) setOpen(false)
+  if (disabled && viewing !== null) setViewing(null)
 
   return (
     <>
@@ -29,8 +33,9 @@ export function TvGallery() {
         type="button"
         aria-label={GALLERY_COPY.open}
         data-testid="tv-gallery-thumb"
+        disabled={disabled}
         onClick={() => setOpen(true)}
-        className="flex size-32 cursor-pointer items-center justify-center overflow-hidden rounded-full border-4 border-white/80 bg-white/10 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
+        className="flex size-32 cursor-pointer items-center justify-center overflow-hidden rounded-full border-4 border-white/80 bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
       >
         <GalleryImage key={last} fileName={last} size="thumb" dark className="size-full object-cover" />
       </button>

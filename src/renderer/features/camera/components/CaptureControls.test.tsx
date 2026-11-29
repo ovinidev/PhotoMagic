@@ -47,6 +47,19 @@ describe('CaptureControls', () => {
     expect(screen.getByTestId('countdown')).toHaveTextContent('3')
     expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
   })
+
+  it('disables the TV gallery during countdown and closes it if a countdown starts while open', async () => {
+    stubBridge({ gallery: { list: () => Promise.resolve({ fileNames: ['20-00-00.jpg'] }) } })
+    const { rerender } = render(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter()} disabled={false} />)
+    const galleryButton = await screen.findByRole('button', { name: 'Abrir a galeria' })
+    expect(galleryButton).toBeEnabled()
+    await userEvent.click(galleryButton)
+    expect(screen.getByRole('dialog', { name: 'Galeria' })).toBeInTheDocument()
+
+    rerender(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter({ busy: true, countdown: 3 })} disabled={false} />)
+    expect(screen.queryByRole('dialog', { name: 'Galeria' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Abrir a galeria' })).toBeDisabled()
+  })
 })
 
 describe('TvTopBar', () => {

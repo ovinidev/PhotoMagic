@@ -8,9 +8,9 @@ export type CameraState =
   | { kind: 'live'; stream: MediaStream; label: string; width: number; height: number }
   | { kind: 'error'; reason: CameraErrorReason }
 
-export function toCameraStatus(state: CameraState): CameraStatus {
+export function toCameraStatus(state: CameraState, busy = false): CameraStatus {
   if (state.kind === 'live') {
-    return { kind: 'live', label: state.label.slice(0, 256), width: state.width, height: state.height }
+    return { kind: 'live', label: state.label.slice(0, 256), width: state.width, height: state.height, ...(busy ? { busy: true } : {}) }
   }
   return state
 }
@@ -20,7 +20,10 @@ export function toCameraStatus(state: CameraState): CameraStatus {
  * reports every state change to main, turns an unplugged camera into `disconnected`, and reopens on
  * its own when a device is plugged in while in error, so a dropped webcam comes back without a tap.
  */
-export function useCamera(media: MediaDevicesLike & EventTarget = navigator.mediaDevices): {
+export function useCamera(
+  media: MediaDevicesLike & EventTarget = navigator.mediaDevices,
+  busy = false,
+): {
   state: CameraState
   retry: () => void
 } {
@@ -71,8 +74,8 @@ export function useCamera(media: MediaDevicesLike & EventTarget = navigator.medi
   }, [media, retry, inError])
 
   useEffect(() => {
-    window.fotomagica.camera.report(toCameraStatus(state))
-  }, [state])
+    window.fotomagica.camera.report(toCameraStatus(state, busy))
+  }, [state, busy])
 
   return { state, retry }
 }

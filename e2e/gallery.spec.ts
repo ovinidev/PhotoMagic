@@ -40,9 +40,11 @@ test.describe('gallery', () => {
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
     await expect(laptop.getByRole('button', { name: /Abrir a montagem/ })).toHaveCount(3)
     await tv.getByRole('button', { name: 'Nova rodada' }).click()
-    // Back at the camera first: a click while the print screen is leaving can miss the gallery button.
+    // Back at the camera first: wait for the gallery thumb to render before tapping it.
     await expect(tv.getByTestId('photo-counter')).toHaveText('1/3')
+    await expect(tv.getByTestId('tv-gallery-thumb').getByTestId('gallery-thumb')).toBeVisible()
     await tv.getByRole('button', { name: 'Abrir a galeria' }).click()
+    await expect(tv.getByRole('dialog', { name: 'Galeria' })).toBeVisible()
     await expect(tv.getByRole('dialog', { name: 'Galeria' }).getByRole('button', { name: /Abrir a montagem/ })).toHaveCount(3)
   })
 

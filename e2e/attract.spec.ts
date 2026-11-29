@@ -56,4 +56,18 @@ test.describe('attract screen', () => {
     await goIdle(tv)
     await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
   })
+
+  test('laptop Tirar foto dismisses the attract screen before countdown and capture', async ({ app, operatorWindow }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa', template: null })
+    await operatorWindow.getByLabel('Timer').selectOption('5')
+    await fakeIdleClock(tv)
+    await goIdle(tv)
+    await expect(tv.getByTestId('attract-screen')).toBeVisible()
+
+    await operatorWindow.getByRole('button', { name: 'Tirar foto' }).click()
+    await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
+    await expect(tv.getByTestId('countdown')).toHaveText('5')
+    await expect(operatorWindow.getByLabel('Timer')).toBeDisabled()
+    await expect(operatorWindow.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+  })
 })

@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { useCameraStatus } from '@renderer/features/camera'
 import { COPIES } from '@shared/constants'
 import type { EventSession, SessionState, Timer } from '@shared/ipc'
 import { PHOTOS_PER_ROUND } from '@shared/layout'
@@ -31,6 +32,9 @@ export function RoundControls({ session }: { session: EventSession }) {
   const timerId = useId()
   const api = window.fotomagica.session
   const run = (action: () => Promise<SessionState>) => void action().catch(() => {})
+  const camera = useCameraStatus()
+  const cameraLive = camera.status === 'ready' && camera.value.kind === 'live'
+  const shutterBusy = camera.status === 'ready' && camera.value.kind === 'live' && camera.value.busy === true
   const line = phaseLine(session)
   const capturing = session.phase.kind === 'capturing'
   const busy = session.phase.kind === 'printing'
@@ -48,7 +52,7 @@ export function RoundControls({ session }: { session: EventSession }) {
         ) : null}
       </div>
       <div className="flex flex-wrap items-end gap-4">
-        <Button disabled={!capturing} onClick={() => api.requestShutter()}>
+        <Button disabled={!capturing || !cameraLive || shutterBusy} onClick={() => api.requestShutter()}>
           {SESSION_COPY.shutter}
         </Button>
         <div className="flex flex-col gap-1">
@@ -58,8 +62,9 @@ export function RoundControls({ session }: { session: EventSession }) {
           <select
             id={timerId}
             value={session.timer}
+            disabled={shutterBusy}
             onChange={(event) => run(() => api.setTimer(Number(event.target.value) as Timer))}
-            className="min-h-11 cursor-pointer rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="min-h-11 cursor-pointer rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {TIMER_OPTIONS.map((option) => (
               <option key={option} value={option}>
