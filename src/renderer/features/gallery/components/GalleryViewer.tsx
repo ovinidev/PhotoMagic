@@ -12,7 +12,9 @@ type Sending = { status: 'idle' } | { status: 'sending' } | { status: 'done'; re
 
 function resultText(result: GalleryReprintResult): string {
   if (result.ok) return GALLERY_COPY.sent
-  return result.reason === 'missing' ? GALLERY_COPY.missing : PRINT_COPY.failures[result.reason]
+  if (result.reason === 'missing') return GALLERY_COPY.missing
+  if (result.reason === 'busy') return GALLERY_COPY.busy
+  return PRINT_COPY.failures[result.reason]
 }
 
 /**
@@ -24,8 +26,10 @@ export function GalleryViewer({ fileName, surface, onClose }: { fileName: string
   const [menuOpen, setMenuOpen] = useState(false)
   const [sending, setSending] = useState<Sending>({ status: 'idle' })
   const tv = surface === 'tv'
+  const isSending = sending.status === 'sending'
 
   const reprint = () => {
+    if (isSending) return
     setMenuOpen(false)
     setSending({ status: 'sending' })
     window.fotomagica.gallery
@@ -52,17 +56,26 @@ export function GalleryViewer({ fileName, surface, onClose }: { fileName: string
         </button>
         <p className={cn('font-semibold tabular-nums', tv ? 'text-4xl text-white' : 'text-ink')}>{montageTime(fileName)}</p>
         <div className="relative">
-          <button type="button" aria-label={GALLERY_COPY.menu} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className={cn(button, tv && GLASS)}>
+          <button
+            type="button"
+            aria-label={GALLERY_COPY.menu}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen && !isSending}
+            disabled={isSending}
+            onClick={() => setMenuOpen((open) => !open)}
+            className={cn(button, tv && GLASS, 'disabled:cursor-not-allowed disabled:opacity-50')}
+          >
             <span aria-hidden>⋯</span>
           </button>
-          {menuOpen ? (
+          {menuOpen && !isSending ? (
             <div role="menu" className={cn('absolute right-0 z-10 mt-3 flex flex-col overflow-hidden', tv ? cn('rounded-[32px] p-3', GLASS) : 'rounded-[var(--radius-card)] border border-line bg-bg-raised p-1 shadow-lg')}>
               <button
                 type="button"
                 role="menuitem"
+                disabled={isSending}
                 onClick={reprint}
                 className={cn(
-                  'cursor-pointer text-left whitespace-nowrap',
+                  'cursor-pointer text-left whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50',
                   tv ? 'min-h-16 px-8 text-3xl font-semibold text-white' : 'min-h-11 rounded-[var(--radius-field)] px-4 text-sm text-ink hover:bg-bg',
                 )}
               >

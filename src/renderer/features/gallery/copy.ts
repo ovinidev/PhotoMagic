@@ -13,6 +13,7 @@ export const GALLERY_COPY = {
   sending: 'Enviando para a impressora…',
   sent: 'Montagem enviada para a impressora',
   missing: 'Esta montagem não está mais na pasta do evento.',
+  busy: 'Já existe uma impressão em andamento.',
   thumbAlt: (fileName: string) => `Montagem ${fileName}`,
   openItem: (fileName: string) => `Abrir a montagem ${fileName}`,
 } as const

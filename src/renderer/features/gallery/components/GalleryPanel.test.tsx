@@ -2,7 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { stubBridge } from '@renderer/test/bridge'
+import type { GalleryReprintResult } from '@shared/ipc'
 import { GalleryPanel } from './GalleryPanel'
+import { GalleryViewer } from './GalleryViewer'
 
 describe('GalleryPanel (RF14)', () => {
   it('shows the empty state', async () => {
@@ -41,5 +43,43 @@ describe('GalleryPanel (RF14)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mais opções' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Imprimir novamente' }))
     await waitFor(() => expect(screen.getByTestId('gallery-reprint-status')).toHaveTextContent('Impressora sem papel'))
+  })
+
+  it.each(['laptop', 'tv'] as const)('disables reprint controls on %s while a reprint is in flight', async (surface) => {
+    let finishReprint!: (result: GalleryReprintResult) => void
+    const { api } = stubBridge({
+      gallery: {
+        reprint: () =>
+          new Promise<GalleryReprintResult>((resolve) => {
+            finishReprint = resolve
+          }),
+      },
+    })
+    render(<GalleryViewer fileName="21-45-08.jpg" surface={surface} onClose={() => {}} />)
+
+    const menuButton = screen.getByRole('button', { name: 'Mais opções' })
+    await userEvent.click(menuButton)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Imprimir novamente' }))
+
+    expect(api.gallery.reprint).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('gallery-reprint-status')).toHaveTextContent('Enviando para a impressora…')
+    expect(menuButton).toBeDisabled()
+    expect(screen.queryByRole('menuitem', { name: 'Imprimir novamente' })).toBeNull()
+
+    finishReprint({ ok: true })
+    await waitFor(() => expect(screen.getByTestId('gallery-reprint-status')).toHaveTextContent('Montagem enviada para a impressora'))
+    expect(menuButton).toBeEnabled()
+  })
+
+  it('shows the busy message when another print is already in flight', async () => {
+    stubBridge({
+      gallery: {
+        reprint: () => Promise.resolve({ ok: false as const, reason: 'busy' as const, detail: '' }),
+      },
+    })
+    render(<GalleryViewer fileName="21-45-08.jpg" surface="tv" onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Mais opções' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Imprimir novamente' }))
+    await waitFor(() => expect(screen.getByTestId('gallery-reprint-status')).toHaveTextContent('Já existe uma impressão em andamento.'))
   })
 })

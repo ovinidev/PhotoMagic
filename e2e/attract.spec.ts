@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import sharp from 'sharp'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { PRINT_TIMEOUT, startEvent, takePhotos } from './event'
@@ -69,5 +72,50 @@ test.describe('attract screen', () => {
     await expect(tv.getByTestId('countdown')).toHaveText('5')
     await expect(operatorWindow.getByLabel('Timer')).toBeDisabled()
     await expect(operatorWindow.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+  })
+
+  test('pauses the attract idle timer while any TV overlay is open and resumes once closed', async ({ app, operatorWindow, dirs }) => {
+    const folder = join(dirs.desktop, 'Festa')
+    mkdirSync(folder, { recursive: true })
+    const jpeg = await sharp({ create: { width: 1844, height: 1240, channels: 3, background: '#335577' } }).jpeg().toBuffer()
+    writeFileSync(join(folder, '20-00-00.jpg'), jpeg)
+
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa', template: null })
+    await expect(tv.getByTestId('tv-gallery-thumb').getByTestId('gallery-thumb')).toBeVisible()
+    await fakeIdleClock(tv)
+
+    // 1. WebcamPanel overlay open: attract must not activate after idle.
+    await tv.getByRole('button', { name: 'Ajustes da webcam' }).click()
+    await expect(tv.getByRole('dialog', { name: 'Ajustes da webcam' })).toBeVisible()
+    await goIdle(tv)
+    await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
+    await tv.getByRole('dialog', { name: 'Ajustes da webcam' }).getByRole('button', { name: 'Fechar' }).click()
+    await expect(tv.getByRole('dialog', { name: 'Ajustes da webcam' })).toHaveCount(0)
+
+    // 2. TvGallery overlay open: attract must not activate after idle.
+    await tv.getByRole('button', { name: 'Abrir a galeria' }).click()
+    const tvGallery = tv.getByRole('dialog', { name: 'Galeria' })
+    await expect(tvGallery).toBeVisible()
+    await goIdle(tv)
+    await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
+
+    // 3. GalleryViewer overlay open: attract must not activate after idle.
+    await tvGallery.getByRole('button', { name: 'Abrir a montagem 20-00-00.jpg' }).click()
+    const viewer = tv.getByRole('dialog', { name: '20-00-00.jpg' })
+    await expect(viewer).toBeVisible()
+    await goIdle(tv)
+    await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
+
+    // Closing GalleryViewer returns to TvGallery: attract stays paused.
+    await viewer.getByRole('button', { name: 'Voltar' }).click()
+    await expect(viewer).toHaveCount(0)
+    await goIdle(tv)
+    await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
+
+    // Closing TvGallery returns to live camera: attract resumes and shows after a fresh idle stretch.
+    await tvGallery.getByRole('button', { name: 'Fechar' }).click()
+    await expect(tvGallery).toHaveCount(0)
+    await goIdle(tv)
+    await expect(tv.getByTestId('attract-screen')).toBeVisible()
   })
 })

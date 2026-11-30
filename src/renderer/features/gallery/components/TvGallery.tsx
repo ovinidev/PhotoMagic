@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@renderer/shared/utils/cn'
 import { GLASS } from '@renderer/shared/utils/glass'
@@ -14,7 +14,7 @@ import { montageTime } from '../utils/montageTime'
  * The overlays go to `document.body`: the glass bar's `backdrop-filter` would otherwise make
  * `position: fixed` relative to the bar instead of the screen.
  */
-export function TvGallery({ disabled = false }: { disabled?: boolean }) {
+export function TvGallery({ disabled = false, onOpenChange }: { disabled?: boolean; onOpenChange?: ((open: boolean) => void) | undefined }) {
   const gallery = useGallery()
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
@@ -25,6 +25,12 @@ export function TvGallery({ disabled = false }: { disabled?: boolean }) {
   if (disabled && open) setOpen(false)
   if (disabled && viewing !== null) setViewing(null)
 
+  const overlayOpen = open || viewing !== null
+  useEffect(() => {
+    onOpenChange?.(overlayOpen)
+    return () => onOpenChange?.(false)
+  }, [onOpenChange, overlayOpen])
+
   return (
     <>
       {/* No montage yet: no empty ring next to the shutter; the slot keeps its place in the bar. */}
@@ -34,7 +40,10 @@ export function TvGallery({ disabled = false }: { disabled?: boolean }) {
         aria-label={GALLERY_COPY.open}
         data-testid="tv-gallery-thumb"
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true)
+          onOpenChange?.(true)
+        }}
         className="flex size-32 cursor-pointer items-center justify-center overflow-hidden rounded-full border-4 border-white/80 bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
       >
         <GalleryImage key={last} fileName={last} size="thumb" dark className="size-full object-cover" />
@@ -49,7 +58,10 @@ export function TvGallery({ disabled = false }: { disabled?: boolean }) {
             <p className="text-5xl font-semibold text-white">{GALLERY_COPY.title}</p>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false)
+                if (viewing === null) onOpenChange?.(false)
+              }}
               className={cn('min-h-16 min-w-16 cursor-pointer rounded-full px-8 text-3xl font-semibold text-white focus-visible:outline-4 focus-visible:outline-white', GLASS)}
             >
               {GALLERY_COPY.close}

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AttractScreen } from '@renderer/features/attract'
 import { CameraView, CloseHoldLayer } from '@renderer/features/camera'
 import { PrintScreen } from '@renderer/features/print'
@@ -22,18 +23,19 @@ function TvPrintScreen({ session }: { session: EventSession }) {
  */
 export function GuestApp() {
   const [view] = useSessionState()
+  const [overlayOpen, setOverlayOpen] = useState(false)
   const session = view.status === 'ready' && view.value.kind === 'event' ? view.value : null
   const screen = guestScreen(session)
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black">
-      <CameraView session={session} />
+      <CameraView session={session} onOverlayChange={setOverlayOpen} />
       {screen === 'print' && session ? (
         <div data-testid="guest-screen" className="absolute inset-0">
           <TvPrintScreen session={session} />
         </div>
       ) : null}
-      <AttractScreen active={screen === 'camera' && session !== null && session.taken === 0} />
+      <AttractScreen active={screen === 'camera' && session !== null && session.taken === 0 && !overlayOpen} />
       <CloseHoldLayer />
     </main>
   )
