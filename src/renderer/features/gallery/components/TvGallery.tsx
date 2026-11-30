@@ -40,7 +40,10 @@ export function TvGallery({ disabled = false, onOpenChange }: { disabled?: boole
         aria-label={GALLERY_COPY.open}
         data-testid="tv-gallery-thumb"
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true)
+          onOpenChange?.(true)
+        }}
         className="flex size-32 cursor-pointer items-center justify-center overflow-hidden rounded-full border-4 border-white/80 bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
       >
         <GalleryImage key={last} fileName={last} size="thumb" dark className="size-full object-cover" />
@@ -55,7 +58,10 @@ export function TvGallery({ disabled = false, onOpenChange }: { disabled?: boole
             <p className="text-5xl font-semibold text-white">{GALLERY_COPY.title}</p>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false)
+                if (viewing === null) onOpenChange?.(false)
+              }}
               className={cn('min-h-16 min-w-16 cursor-pointer rounded-full px-8 text-3xl font-semibold text-white focus-visible:outline-4 focus-visible:outline-white', GLASS)}
             >
               {GALLERY_COPY.close}
