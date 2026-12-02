@@ -40,11 +40,12 @@ export function CreateEventForm({
   // The booth TV always stands upright: only a portrait TV opens the camera (RF04).
   const tvReady = guest === 'portrait'
   // No template is fine: the sheet is plain white with the standard boxes (PRD §6.1). A rejected file
-  // still blocks the start until a valid one is imported (RF01).
-  const canStart = nameCheck.ok && templates.status === 'ready' && imports[mode].status === 'idle' && tvReady && !pending
+  // blocks the start only when no valid template is already loaded; otherwise the valid template stays usable.
+  const rejectedWithoutTemplate = imports[mode].status === 'rejected' && template === null
+  const canStart = nameCheck.ok && templates.status === 'ready' && imports[mode].status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
   const modeLabel = EVENTS_COPY.modes[mode].label
   // Why `Iniciar evento` is disabled, so the operator never faces a grey button without a reason.
-  const blocked = pending || templates.status !== 'ready' || imports[mode].status === 'loading' ? null : !nameCheck.ok ? 'name' : imports[mode].status === 'rejected' ? 'template' : !tvReady ? 'tv' : null
+  const blocked = pending || templates.status !== 'ready' || imports[mode].status === 'loading' ? null : !nameCheck.ok ? 'name' : rejectedWithoutTemplate ? 'template' : !tvReady ? 'tv' : null
 
   const start = async () => {
     if (!canStart) return

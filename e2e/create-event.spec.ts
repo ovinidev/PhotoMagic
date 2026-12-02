@@ -25,6 +25,20 @@ test.describe('create event (RF01, RF02)', () => {
     expect(existsSync(join(dirs.desktop, 'Festa'))).toBe(false)
   })
 
+  test('RF01 preserves a loaded valid template and keeps Iniciar evento enabled after a rejected import', async ({ app, operatorWindow }) => {
+    await fillEvent(operatorWindow, { name: 'Festa', template: await validTemplate() })
+    await expect(operatorWindow.getByAltText('Template do modo 2 tiras')).toBeVisible()
+    const wrong = await writePng('wrong-800x600.png', { width: 800, height: 600 })
+    await operatorWindow.getByTestId('template-input').setInputFiles(wrong)
+    await expect(operatorWindow.getByRole('alert')).toContainText('800 × 600 px')
+    await expect(operatorWindow.getByAltText('Template do modo 2 tiras')).toBeVisible()
+    await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeEnabled()
+    const opened = app.waitForEvent('window')
+    await operatorWindow.getByRole('button', { name: 'Iniciar evento' }).click()
+    await opened
+    await expect(operatorWindow.getByTestId('event-title')).toContainText('Festa')
+  })
+
   test('RF01 keeps Iniciar evento disabled for an empty, reserved or invalid event name', async ({ operatorWindow }) => {
     await fillEvent(operatorWindow, { name: 'Festa' })
     const start = operatorWindow.getByRole('button', { name: 'Iniciar evento' })

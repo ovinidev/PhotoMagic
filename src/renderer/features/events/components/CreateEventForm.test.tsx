@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DisplayState, TemplateInfo, Templates } from '@shared/ipc'
 import { guideBoxes } from '@shared/layout'
-import { stubBridge } from '@renderer/test/bridge'
+import { eventState, stubBridge } from '@renderer/test/bridge'
 import { CreateEventForm } from './CreateEventForm'
 
 const tv = { id: 2, primary: false, x: 1920, y: 0, width: 1080, height: 1920 }
@@ -88,6 +88,47 @@ describe('CreateEventForm (RF01, RF04)', () => {
     expect(await screen.findByText('O arquivo tem 1200 × 1800 px. O template precisa ter 1844 × 1240 px.')).toBeInTheDocument()
     expect(api.template.import).toHaveBeenCalledWith(expect.objectContaining({ mode: 'two-strips', fileName: 'errado.png' }))
     expect(start()).toBeDisabled()
+  })
+
+  it('keeps Iniciar evento enabled and preserves the loaded valid template when a subsequent import has the wrong size', async () => {
+    const { api } = stubBridge({
+      display: { getState: () => Promise.resolve(PORTRAIT) },
+      template: {
+        getAll: () => Promise.resolve(WITH_TWO_STRIPS),
+        import: () => Promise.resolve({ ok: false as const, reason: 'size' as const, width: 800, height: 600 }),
+      },
+      event: { start: () => Promise.resolve({ ok: true as const, session: eventState() }) },
+    })
+    render(<CreateEventForm />)
+    await screen.findByAltText('Template do modo 2 tiras')
+    await userEvent.type(screen.getByLabelText('Nome do evento'), 'Festa')
+    expect(start()).toBeEnabled()
+
+    await userEvent.upload(screen.getByTestId('template-input'), file('pequeno.png'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('O arquivo tem 800 × 600 px. O template precisa ter 1844 × 1240 px.')
+    expect(screen.getByAltText('Template do modo 2 tiras')).toBeInTheDocument()
+    expect(start()).toBeEnabled()
+
+    await userEvent.click(start())
+    expect(api.event.start).toHaveBeenCalledWith({ name: 'Festa', mode: 'two-strips' })
+  })
+
+  it('keeps Iniciar evento enabled when a corrupt file fails to import while a valid template is loaded', async () => {
+    stubBridge({
+      display: { getState: () => Promise.resolve(PORTRAIT) },
+      template: {
+        getAll: () => Promise.resolve(WITH_TWO_STRIPS),
+        import: () => Promise.reject(new Error('corrupt')),
+      },
+    })
+    render(<CreateEventForm />)
+    await screen.findByAltText('Template do modo 2 tiras')
+    await userEvent.type(screen.getByLabelText('Nome do evento'), 'Festa')
+
+    await userEvent.upload(screen.getByTestId('template-input'), file('corrompido.png'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByAltText('Template do modo 2 tiras')).toBeInTheDocument()
+    expect(start()).toBeEnabled()
   })
 
   it('imports into the selected mode only and keeps the other mode template', async () => {
