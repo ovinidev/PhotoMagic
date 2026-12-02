@@ -1,11 +1,14 @@
 import type { GuideBox, Layouts, PhotoIndex, PrintMode } from '../layout'
 import type { PrinterReport, PrinterSettings } from '../printerSettings'
 import type { ShareSettings } from '../share/settings'
+import type { CameraPreference } from '../capture'
 import type { WebcamValues } from '../webcam'
 import type {
   AppVersion,
   BoxesSaveResult,
   FixedBoxes,
+  CameraReportDevices,
+  CameraSelectionState,
   CameraStatus,
   DisplayState,
   EventStartInput,
@@ -55,6 +58,13 @@ export type FotomagicaApi = {
     onStatus: (listener: (status: CameraStatus) => void) => Unsubscribe
     /** TV window only: reports its camera state. Main ignores it from any other window. */
     report: (status: CameraStatus) => void
+    /** Available video inputs reported by the TV, the active camera, and the persisted preference. */
+    getSelection: () => Promise<CameraSelectionState>
+    /** Persists the operator's chosen camera and notifies both windows so the TV switches live. */
+    select: (camera: CameraPreference | null) => Promise<CameraSelectionState>
+    /** TV window only: reports the available video inputs and the currently open deviceId. */
+    reportDevices: (report: CameraReportDevices) => void
+    onSelection: (listener: (state: CameraSelectionState) => void) => Unsubscribe
   }
   template: {
     /** Each mode's stored template, or `null` (PRD §6.1). */

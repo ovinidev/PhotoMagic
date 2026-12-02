@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { WebcamState } from '@shared/ipc'
 import { WEBCAM_CONTROL_IDS, clampToRange, colorTemperatureApplies, type WebcamValues, type WhiteBalanceMode } from '@shared/webcam'
+import { useCameraSelection } from '@renderer/features/camera'
 import { cn } from '@renderer/shared/utils/cn'
 import { WEBCAM_COPY } from '../copy'
 import { useWebcamState } from '../hooks/useWebcamState'
@@ -9,6 +10,85 @@ type Surface = 'tv' | 'laptop'
 
 /** Saving waits for the slider to rest this long, so a drag is one write, not fifty. */
 const SAVE_DELAY_MS = 200
+
+function CameraSelector({ surface }: { surface: Surface }) {
+  const id = useId()
+  const selection = useCameraSelection()
+  const [failed, setFailed] = useState(false)
+  const tv = surface === 'tv'
+
+  if (selection.status !== 'ready') return null
+  const { devices, activeDeviceId, preferred } = selection.value
+  const labelClass = tv ? 'text-2xl font-semibold text-white' : 'text-xs font-medium text-ink-soft'
+
+  if (devices.length >= 2) {
+    const selectedId =
+      (preferred && devices.some((d) => d.deviceId === preferred.deviceId) ? preferred.deviceId : null) ??
+      (activeDeviceId && devices.some((d) => d.deviceId === activeDeviceId) ? activeDeviceId : null) ??
+      devices[0]!.deviceId
+
+    return (
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${id}-camera`} className={labelClass}>
+          {WEBCAM_COPY.camera}
+        </label>
+        <select
+          id={`${id}-camera`}
+          data-testid="camera-select"
+          value={selectedId}
+          onChange={(event) => {
+            const next = devices.find((device) => device.deviceId === event.target.value)
+            if (!next) return
+            window.fotomagica.camera
+              .select({ deviceId: next.deviceId, label: next.label })
+              .then(() => setFailed(false))
+              .catch(() => setFailed(true))
+          }}
+          className={cn(
+            'cursor-pointer',
+            tv ? 'min-h-16 rounded-full bg-white/15 px-6 text-2xl text-white' : 'min-h-11 rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink',
+          )}
+        >
+          {devices.map((device, index) => (
+            <option key={device.deviceId} value={device.deviceId}>
+              {device.label || WEBCAM_COPY.cameraFallback(index + 1)}
+            </option>
+          ))}
+        </select>
+        {failed ? (
+          <p role="alert" className={tv ? 'text-2xl text-white' : 'text-sm text-danger'}>
+            {WEBCAM_COPY.cameraSaveError}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+
+  if (devices.length === 1) {
+    const only = devices[0]!
+    return (
+      <div className="flex flex-col gap-1">
+        <p className={labelClass}>{WEBCAM_COPY.camera}</p>
+        <p data-testid="camera-active" className={tv ? 'text-2xl text-white' : 'text-sm text-ink'}>
+          {only.label || WEBCAM_COPY.cameraFallback(1)}
+        </p>
+      </div>
+    )
+  }
+
+  if (preferred) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className={labelClass}>{WEBCAM_COPY.cameraPreferred}</p>
+        <p data-testid="camera-preferred" className={tv ? 'text-2xl text-white/80' : 'text-sm text-ink-soft'}>
+          {preferred.label || preferred.deviceId}
+        </p>
+      </div>
+    )
+  }
+
+  return null
+}
 
 function Controls({ state, surface }: { state: WebcamState; surface: Surface }) {
   const id = useId()
@@ -111,6 +191,7 @@ export function WebcamPanel({ surface }: { surface: Surface }) {
   const tv = surface === 'tv'
   return (
     <div data-testid={`webcam-panel-${surface}`} className="flex flex-col gap-6">
+      <CameraSelector surface={surface} />
       {view.status === 'loading' ? <p className={tv ? 'text-2xl text-white/80' : 'text-sm text-ink-soft'}>{WEBCAM_COPY.loading}</p> : null}
       {view.status === 'error' ? <p className={tv ? 'text-2xl text-white' : 'text-sm text-danger'}>{WEBCAM_COPY.error}</p> : null}
       {view.status === 'ready' ? (

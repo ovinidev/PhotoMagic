@@ -55,6 +55,10 @@ const api: FotomagicaApi = {
     getStatus: () => invoke(IPC_CHANNELS.cameraGetStatus, undefined),
     onStatus: (listener) => subscribe(IPC_CHANNELS.cameraStatus, listener),
     report: (status) => send(IPC_CHANNELS.cameraReport, status),
+    getSelection: () => invoke(IPC_CHANNELS.cameraGetSelection, undefined),
+    select: (camera) => invoke(IPC_CHANNELS.cameraSelect, { camera }),
+    reportDevices: (report) => send(IPC_CHANNELS.cameraReportDevices, report),
+    onSelection: (listener) => subscribe(IPC_CHANNELS.cameraSelection, listener),
   },
   template: {
     getAll: () => invoke(IPC_CHANNELS.templateGetAll, undefined),

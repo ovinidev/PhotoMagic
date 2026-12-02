@@ -141,6 +141,35 @@ export const cameraStatusSchema = z.discriminatedUnion('kind', [
 export type CameraErrorReason = z.infer<typeof cameraErrorReasonSchema>
 export type CameraStatus = z.infer<typeof cameraStatusSchema>
 
+export const cameraOptionSchema = z.strictObject({
+  deviceId: z.string().min(1).max(256),
+  label: z.string().max(256),
+})
+
+export const cameraPreferenceSchema = z.strictObject({
+  deviceId: z.string().min(1).max(256),
+  label: z.string().max(256),
+})
+
+export const cameraSelectionStateSchema = z.strictObject({
+  devices: z.array(cameraOptionSchema).max(32),
+  activeDeviceId: z.string().min(1).max(256).nullable(),
+  preferred: cameraPreferenceSchema.nullable(),
+})
+
+export const cameraSelectInputSchema = z.strictObject({
+  camera: cameraPreferenceSchema.nullable(),
+})
+
+export const cameraReportDevicesSchema = z.strictObject({
+  devices: z.array(cameraOptionSchema).max(32),
+  activeDeviceId: z.string().min(1).max(256).nullable(),
+})
+
+export type CameraOption = z.infer<typeof cameraOptionSchema>
+export type CameraSelectionState = z.infer<typeof cameraSelectionStateSchema>
+export type CameraReportDevices = z.infer<typeof cameraReportDevicesSchema>
+
 // ── Binary payloads ──────────────────────────────────────────────────────────
 
 /**

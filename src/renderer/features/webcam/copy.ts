@@ -11,6 +11,10 @@ export const WEBCAM_COPY = {
   empty: 'Esta câmera não oferece ajustes de imagem.',
   noneSaved: 'Nenhum ajuste salvo. Os controles aparecem quando a câmera abrir na TV.',
   offline: 'A câmera não está aberta. Os ajustes ficam salvos e são aplicados quando ela abrir.',
+  camera: 'Câmera',
+  cameraPreferred: 'Câmera preferida',
+  cameraFallback: (index: number) => `Câmera ${index}`,
+  cameraSaveError: 'Não foi possível trocar a câmera.',
   whiteBalance: 'Balanço de branco',
   whiteBalanceModes: { continuous: 'Automático', manual: 'Manual' },
   controls: {

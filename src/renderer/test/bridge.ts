@@ -1,7 +1,7 @@
 import { defaultPrinterSettings } from '@shared/printerSettings'
 import { vi, type Mock } from 'vitest'
 import { SEED_LAYOUTS, guideBoxes } from '@shared/layout'
-import type { CameraStatus, DisplayState, FotomagicaApi, PrinterStatus, SessionState, Templates, ShareState, UpdateStatus, WebcamState, ZoomState } from '@shared/ipc'
+import type { CameraSelectionState, CameraStatus, DisplayState, FotomagicaApi, PrinterStatus, SessionState, Templates, ShareState, UpdateStatus, WebcamState, ZoomState } from '@shared/ipc'
 import { defaultShareSettings } from '@shared/share'
 
 type Listener<T> = (value: T) => void
@@ -21,6 +21,7 @@ export type BridgeStub = {
   api: MockedBridge
   pushDisplay: (state: DisplayState) => void
   pushCamera: (status: CameraStatus) => void
+  pushCameraSelection: (state: CameraSelectionState) => void
   pushSession: (state: SessionState) => void
   pushShutter: () => void
   pushPrinter: (status: PrinterStatus) => void
@@ -36,6 +37,7 @@ const NO_TEMPLATES: Templates = { 'two-strips': null, 'one-strip': null }
 const IDLE: SessionState = { kind: 'idle' }
 const DEFAULT_ZOOM: ZoomState = { user: 1, auto: 1, effective: 1 }
 export const SHARE_OFF: ShareState = { status: 'off', error: null, host: null, port: 8787, ssid: '', wifiQr: null, url: null, galleryUrl: null }
+const NO_CAMERA_SELECTION: CameraSelectionState = { devices: [], activeDeviceId: null, preferred: null }
 const NO_WEBCAM: WebcamState = { values: { controls: {} }, capabilities: null, live: false }
 
 function listeners<T>() {
@@ -56,6 +58,7 @@ function listeners<T>() {
 export function stubBridge(overrides: Overrides = {}): BridgeStub {
   const display = listeners<DisplayState>()
   const camera = listeners<CameraStatus>()
+  const cameraSelection = listeners<CameraSelectionState>()
   const session = listeners<SessionState>()
   const shutter = listeners<void>()
   const printer = listeners<PrinterStatus>()
@@ -80,6 +83,10 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       getStatus: vi.fn(o.camera?.getStatus ?? (() => Promise.resolve<CameraStatus>({ kind: 'idle' }))),
       onStatus: vi.fn(o.camera?.onStatus ?? camera.add),
       report: vi.fn(o.camera?.report ?? (() => {})),
+      getSelection: vi.fn(o.camera?.getSelection ?? (() => Promise.resolve(NO_CAMERA_SELECTION))),
+      select: vi.fn<FotomagicaApi['camera']['select']>(o.camera?.select ?? ((preferred) => Promise.resolve({ ...NO_CAMERA_SELECTION, preferred }))),
+      reportDevices: vi.fn(o.camera?.reportDevices ?? (() => {})),
+      onSelection: vi.fn(o.camera?.onSelection ?? cameraSelection.add),
     },
     template: {
       getAll: vi.fn(o.template?.getAll ?? (() => Promise.resolve(NO_TEMPLATES))),
@@ -160,7 +167,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
   }
 
   window.fotomagica = api
-  return { api, pushDisplay: display.push, pushCamera: camera.push, pushSession: session.push, pushShutter: () => shutter.push(), pushPrinter: printer.push, pushGallery: () => gallery.push(), pushWebcam: webcam.push, pushUpdate: update.push, pushZoom: zoom.push, pushShare: share.push }
+  return { api, pushDisplay: display.push, pushCamera: camera.push, pushCameraSelection: cameraSelection.push, pushSession: session.push, pushShutter: () => shutter.push(), pushPrinter: printer.push, pushGallery: () => gallery.push(), pushWebcam: webcam.push, pushUpdate: update.push, pushZoom: zoom.push, pushShare: share.push }
 }
 
 /** An open event in 2 tiras, capturing, for renderer tests. */

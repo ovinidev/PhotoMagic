@@ -6,6 +6,9 @@ import {
   sessionPhotoBytesSchema,
   appGetVersionInputSchema,
   appVersionSchema,
+  cameraReportDevicesSchema,
+  cameraSelectInputSchema,
+  cameraSelectionStateSchema,
   cameraStatusSchema,
   displayStateSchema,
   eventStartInputSchema,
@@ -56,6 +59,8 @@ export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.displayHideTv]: { input: noInputSchema, output: displayStateSchema },
   [IPC_CHANNELS.displayShowTv]: { input: noInputSchema, output: displayStateSchema },
   [IPC_CHANNELS.cameraGetStatus]: { input: noInputSchema, output: cameraStatusSchema },
+  [IPC_CHANNELS.cameraGetSelection]: { input: noInputSchema, output: cameraSelectionStateSchema },
+  [IPC_CHANNELS.cameraSelect]: { input: cameraSelectInputSchema, output: cameraSelectionStateSchema },
   [IPC_CHANNELS.templateGetAll]: { input: noInputSchema, output: templatesSchema },
   [IPC_CHANNELS.templateImport]: { input: templateImportInputSchema, output: templateImportResultSchema },
   [IPC_CHANNELS.eventStart]: { input: eventStartInputSchema, output: eventStartResultSchema },
@@ -94,6 +99,7 @@ export const INVOKE_CONTRACT = {
 /** Renderer → main, fire and forget. The preload validates before sending, main again on arrival. */
 export const SEND_CONTRACT = {
   [IPC_CHANNELS.cameraReport]: cameraStatusSchema,
+  [IPC_CHANNELS.cameraReportDevices]: cameraReportDevicesSchema,
   [IPC_CHANNELS.sessionRequestShutter]: noInputSchema,
   [IPC_CHANNELS.sessionPhoto]: sessionPhotoSchema,
   [IPC_CHANNELS.webcamReport]: webcamReportSchema,
@@ -103,6 +109,7 @@ export const SEND_CONTRACT = {
 export const EVENT_CONTRACT = {
   [IPC_CHANNELS.displayState]: displayStateSchema,
   [IPC_CHANNELS.cameraStatus]: cameraStatusSchema,
+  [IPC_CHANNELS.cameraSelection]: cameraSelectionStateSchema,
   [IPC_CHANNELS.sessionState]: sessionStateSchema,
   [IPC_CHANNELS.sessionShutter]: shutterSchema,
   [IPC_CHANNELS.printerStatusChanged]: printerStatusSchema,
