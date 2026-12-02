@@ -114,6 +114,7 @@ export function useCamera(
   const inError = state.kind === 'error'
   const liveDeviceId = state.kind === 'live' ? state.deviceId : null
   useEffect(() => {
+    let active = true
     const onDeviceChange = () => {
       if (inError) {
         retry()
@@ -121,12 +122,17 @@ export function useCamera(
       }
       if (liveDeviceId !== null) {
         void listCameraOptions(media)
-          .then((devices) => window.fotomagica.camera.reportDevices({ devices, activeDeviceId: liveDeviceId || null }))
+          .then((devices) => {
+            if (active) window.fotomagica.camera.reportDevices({ devices, activeDeviceId: liveDeviceId || null })
+          })
           .catch(() => {})
       }
     }
     media.addEventListener('devicechange', onDeviceChange)
-    return () => media.removeEventListener('devicechange', onDeviceChange)
+    return () => {
+      active = false
+      media.removeEventListener('devicechange', onDeviceChange)
+    }
   }, [media, retry, inError, liveDeviceId])
 
   useEffect(() => {

@@ -76,6 +76,28 @@ describe('WebcamPanel (RF15)', () => {
     expect(screen.queryByTestId('camera-select')).toBeNull()
   })
 
+  it('uses explicit dark option styling on the TV camera selector', async () => {
+    stubBridge({
+      camera: {
+        getSelection: () =>
+          Promise.resolve({
+            devices: [
+              { deviceId: 'hd', label: 'HD User Facing' },
+              { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+            ],
+            activeDeviceId: 'c922',
+            preferred: null,
+          }),
+      },
+    })
+    render(<WebcamPanel surface="tv" />)
+    const select = await screen.findByTestId('camera-select')
+    expect(select).toHaveClass('[color-scheme:dark]')
+    for (const option of select.querySelectorAll('option')) {
+      expect(option).toHaveClass('bg-ink', 'text-white')
+    }
+  })
+
   it('says so when nothing was ever saved', async () => {
     stubBridge()
     render(<WebcamPanel surface="laptop" />)

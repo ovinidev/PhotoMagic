@@ -46,11 +46,11 @@ function CameraSelector({ surface }: { surface: Surface }) {
           }}
           className={cn(
             'cursor-pointer',
-            tv ? 'min-h-16 rounded-full bg-white/15 px-6 text-2xl text-white' : 'min-h-11 rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink',
+            tv ? 'min-h-16 rounded-full bg-white/15 px-6 text-2xl text-white [color-scheme:dark]' : 'min-h-11 rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink',
           )}
         >
           {devices.map((device, index) => (
-            <option key={device.deviceId} value={device.deviceId}>
+            <option key={device.deviceId} value={device.deviceId} className={tv ? 'bg-ink text-white' : undefined}>
               {device.label || WEBCAM_COPY.cameraFallback(index + 1)}
             </option>
           ))}
@@ -137,11 +137,11 @@ function Controls({ state, surface }: { state: WebcamState; surface: Surface }) 
             onChange={(event) => change({ ...values, whiteBalanceMode: event.target.value as WhiteBalanceMode })}
             className={cn(
               'cursor-pointer',
-              tv ? 'min-h-16 rounded-full bg-white/15 px-6 text-2xl text-white' : 'min-h-11 rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink',
+              tv ? 'min-h-16 rounded-full bg-white/15 px-6 text-2xl text-white [color-scheme:dark]' : 'min-h-11 rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink',
             )}
           >
             {capabilities.whiteBalanceModes.map((mode) => (
-              <option key={mode} value={mode}>
+              <option key={mode} value={mode} className={tv ? 'bg-ink text-white' : undefined}>
                 {WEBCAM_COPY.whiteBalanceModes[mode]}
               </option>
             ))}

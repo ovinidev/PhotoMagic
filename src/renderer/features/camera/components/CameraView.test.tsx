@@ -116,6 +116,27 @@ describe('CameraView', () => {
     expect(brioStream.track.stop).toHaveBeenCalled()
   })
 
+  it('ignores a stale devicechange enumeration that resolves after unmount', async () => {
+    const { stream } = liveStream()
+    media.enumerateDevices.mockResolvedValueOnce([brio])
+    media.getUserMedia.mockResolvedValue(stream)
+    const { unmount } = render(<CameraView />)
+    await screen.findByTestId('camera-preview')
+    await waitFor(() => expect(bridge.api.camera.reportDevices).toHaveBeenCalledTimes(1))
+
+    let resolveDevices!: (value: MediaDeviceInfo[]) => void
+    media.enumerateDevices.mockImplementationOnce(() => new Promise((resolve) => { resolveDevices = resolve }))
+    act(() => {
+      media.dispatchEvent(new Event('devicechange'))
+    })
+    unmount()
+    await act(async () => {
+      resolveDevices([brio])
+      await Promise.resolve()
+    })
+    expect(bridge.api.camera.reportDevices).toHaveBeenCalledTimes(1)
+  })
+
   it('turns an unplugged camera into the disconnected warning', async () => {
     const { stream, track } = liveStream()
     media.enumerateDevices.mockResolvedValue([brio])
