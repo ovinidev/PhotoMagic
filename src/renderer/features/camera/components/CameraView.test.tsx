@@ -77,6 +77,66 @@ describe('CameraView', () => {
     await waitFor(() => expect(media.getUserMedia).toHaveBeenCalledTimes(2))
   })
 
+  it('reports connected cameras and switches live when the preferred camera changes', async () => {
+    const c922 = { deviceId: 'c922', kind: 'videoinput', label: 'c922 Pro Stream Webcam' } as MediaDeviceInfo
+    const brioStream = liveStream()
+    const c922Track = Object.assign(new EventTarget(), {
+      label: 'c922 Pro Stream Webcam',
+      stop: vi.fn(),
+      getSettings: () => ({ deviceId: 'c922', width: 1920, height: 1080 }),
+    })
+    const c922Stream = { getTracks: () => [c922Track], getVideoTracks: () => [c922Track] } as unknown as MediaStream
+    media.enumerateDevices.mockResolvedValue([brio, c922])
+    media.getUserMedia.mockResolvedValueOnce(brioStream.stream).mockResolvedValueOnce(c922Stream)
+
+    render(<CameraView />)
+    await screen.findByTestId('camera-preview')
+    await waitFor(() =>
+      expect(bridge.api.camera.reportDevices).toHaveBeenLastCalledWith({
+        devices: [
+          { deviceId: 'brio', label: 'Logitech MX Brio' },
+          { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+        ],
+        activeDeviceId: 'brio',
+      }),
+    )
+
+    act(() => {
+      bridge.pushCameraSelection({
+        devices: [
+          { deviceId: 'brio', label: 'Logitech MX Brio' },
+          { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+        ],
+        activeDeviceId: 'brio',
+        preferred: { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+      })
+    })
+
+    await waitFor(() => expect(bridge.api.camera.report).toHaveBeenLastCalledWith({ kind: 'live', label: 'c922 Pro Stream Webcam', width: 1920, height: 1080 }))
+    expect(brioStream.track.stop).toHaveBeenCalled()
+  })
+
+  it('ignores a stale devicechange enumeration that resolves after unmount', async () => {
+    const { stream } = liveStream()
+    media.enumerateDevices.mockResolvedValueOnce([brio])
+    media.getUserMedia.mockResolvedValue(stream)
+    const { unmount } = render(<CameraView />)
+    await screen.findByTestId('camera-preview')
+    await waitFor(() => expect(bridge.api.camera.reportDevices).toHaveBeenCalledTimes(1))
+
+    let resolveDevices!: (value: MediaDeviceInfo[]) => void
+    media.enumerateDevices.mockImplementationOnce(() => new Promise((resolve) => { resolveDevices = resolve }))
+    act(() => {
+      media.dispatchEvent(new Event('devicechange'))
+    })
+    unmount()
+    await act(async () => {
+      resolveDevices([brio])
+      await Promise.resolve()
+    })
+    expect(bridge.api.camera.reportDevices).toHaveBeenCalledTimes(1)
+  })
+
   it('turns an unplugged camera into the disconnected warning', async () => {
     const { stream, track } = liveStream()
     media.enumerateDevices.mockResolvedValue([brio])

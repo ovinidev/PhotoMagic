@@ -15,8 +15,10 @@ export {
 export {
   PREFERRED_CAMERA_LABEL,
   cameraConstraints,
+  isDeprioritizedCameraLabel,
   selectCamera,
   videoInputs,
   type CameraDevice,
+  type CameraPreference,
   type MediaStreamConstraintsLike,
 } from './camera'

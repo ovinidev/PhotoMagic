@@ -39,6 +39,65 @@ describe('WebcamPanel (RF15)', () => {
     expect(screen.getByText(/A câmera não está aberta/)).toBeInTheDocument()
   })
 
+  it('shows a camera selector when two or more cameras are connected and persists the choice', async () => {
+    const { api } = stubBridge({
+      camera: {
+        getSelection: () =>
+          Promise.resolve({
+            devices: [
+              { deviceId: 'hd', label: 'HD User Facing' },
+              { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+            ],
+            activeDeviceId: 'hd',
+            preferred: null,
+          }),
+      },
+    })
+    render(<WebcamPanel surface="laptop" />)
+    const select = await screen.findByTestId('camera-select')
+    expect(select).toHaveValue('hd')
+    fireEvent.change(select, { target: { value: 'c922' } })
+    await waitFor(() => expect(api.camera.select).toHaveBeenCalledWith({ deviceId: 'c922', label: 'c922 Pro Stream Webcam' }))
+  })
+
+  it('shows the active camera name when only one camera is connected', async () => {
+    stubBridge({
+      camera: {
+        getSelection: () =>
+          Promise.resolve({
+            devices: [{ deviceId: 'brio', label: 'Logitech MX Brio' }],
+            activeDeviceId: 'brio',
+            preferred: null,
+          }),
+      },
+    })
+    render(<WebcamPanel surface="laptop" />)
+    expect(await screen.findByTestId('camera-active')).toHaveTextContent('Logitech MX Brio')
+    expect(screen.queryByTestId('camera-select')).toBeNull()
+  })
+
+  it('uses explicit dark option styling on the TV camera selector', async () => {
+    stubBridge({
+      camera: {
+        getSelection: () =>
+          Promise.resolve({
+            devices: [
+              { deviceId: 'hd', label: 'HD User Facing' },
+              { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+            ],
+            activeDeviceId: 'c922',
+            preferred: null,
+          }),
+      },
+    })
+    render(<WebcamPanel surface="tv" />)
+    const select = await screen.findByTestId('camera-select')
+    expect(select).toHaveClass('[color-scheme:dark]')
+    for (const option of select.querySelectorAll('option')) {
+      expect(option).toHaveClass('bg-ink', 'text-white')
+    }
+  })
+
   it('says so when nothing was ever saved', async () => {
     stubBridge()
     render(<WebcamPanel surface="laptop" />)

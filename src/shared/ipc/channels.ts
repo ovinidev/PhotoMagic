@@ -9,6 +9,8 @@ export const IPC_CHANNELS = {
   displayHideTv: 'display:hide-tv',
   displayShowTv: 'display:show-tv',
   cameraGetStatus: 'camera:get-status',
+  cameraGetSelection: 'camera:get-selection',
+  cameraSelect: 'camera:select',
   templateGetAll: 'template:get-all',
   templateImport: 'template:import',
   eventStart: 'event:start',
@@ -44,12 +46,14 @@ export const IPC_CHANNELS = {
   shareGetState: 'share:get-state',
   // send: renderer → main, no answer
   cameraReport: 'camera:report',
+  cameraReportDevices: 'camera:report-devices',
   sessionRequestShutter: 'session:request-shutter',
   sessionPhoto: 'session:photo',
   webcamReport: 'webcam:report',
   // event: main → renderer
   displayState: 'display:state',
   cameraStatus: 'camera:status',
+  cameraSelection: 'camera:selection',
   sessionState: 'session:state',
   sessionShutter: 'session:shutter',
   printerStatusChanged: 'printer:status-changed',

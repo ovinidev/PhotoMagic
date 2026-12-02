@@ -89,6 +89,24 @@ describe('openCamera', () => {
     expect(camera.label).toBe('Integrated Webcam')
   })
 
+it('opens the saved preferred camera and returns available video inputs', async () => {
+    const c922: Device = { deviceId: 'c922', kind: 'videoinput', label: 'c922 Pro Stream Webcam' }
+    const { media } = fakeMedia([brio, c922, mic])
+    const camera = await openCamera(media, { deviceId: 'c922', label: 'c922 Pro Stream Webcam' })
+    expect(camera.deviceId).toBe('c922')
+    expect(camera.label).toBe('c922 Pro Stream Webcam')
+    expect(camera.devices).toEqual([
+      { deviceId: 'brio', label: 'Logitech MX Brio' },
+      { deviceId: 'c922', label: 'c922 Pro Stream Webcam' },
+    ])
+  })
+
+  it('falls back to the smart default when the saved preferred camera is unplugged', async () => {
+    const { media } = fakeMedia([integrated, brio])
+    const camera = await openCamera(media, { deviceId: 'missing', label: 'c922 Pro Stream Webcam' })
+    expect(camera.deviceId).toBe('brio')
+  })
+
   it('passes a permission error through', async () => {
     const { media } = fakeMedia([brio], { fail: { brio: 'NotAllowedError' } })
     await expect(openCamera(media)).rejects.toMatchObject({ name: 'NotAllowedError' })

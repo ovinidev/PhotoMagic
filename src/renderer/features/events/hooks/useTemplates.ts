@@ -7,7 +7,7 @@ export type ImportState = { status: 'idle' } | { status: 'loading' } | { status:
 
 /**
  * Each mode's stored template and the import of a new one (PRD §6.1). A rejected file is reported for
- * that mode only and blocks `Iniciar evento` until a valid file is imported; the other mode is untouched.
+ * that mode only and leaves any previously loaded valid template intact; the other mode is untouched.
  */
 export function useTemplates() {
   const [templates, setTemplates] = useState<TemplatesView>({ status: 'loading' })
