@@ -2,9 +2,18 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { EventSession } from '@shared/ipc'
-import { TWO_STRIPS_SEED } from '@shared/layout'
+import { SHEET } from '@shared/constants'
+import { ONE_STRIP_SEED, SEED_LAYOUTS, TWO_STRIPS_SEED, guideBoxes, type Rect } from '@shared/layout'
 import { eventState, stubBridge } from '@renderer/test/bridge'
 import { useFramingEditor, type FramingSurface } from './FramingEditor'
+
+/** An overlay child's rectangle in sheet px, read back from its percent position. */
+function sheetRect(node: HTMLElement): Rect {
+  const at = (value: string, total: number) => (parseFloat(value) / 100) * total
+  return { left: at(node.style.left, SHEET.width), top: at(node.style.top, SHEET.height), width: at(node.style.width, SHEET.width), height: at(node.style.height, SHEET.height) }
+}
+
+const overlaps = (a: Rect, b: Rect) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
 
 function Harness({ session, surface }: { session: EventSession; surface?: FramingSurface }) {
   const { overlay, controls } = useFramingEditor(session, surface)
@@ -105,6 +114,50 @@ describe('useFramingEditor (RF09)', () => {
     const baixo = document.querySelector('[data-mask-for="bottom-1"] [data-testid="framing-photo"]') as HTMLImageElement
     expect(baixo.style.transform).toMatch(/^translate\(-50%, -50%\) translate\(-?[\d.]+%, -?[\d.]+%\) rotate\(270deg\)$/)
     vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['two-strips', TWO_STRIPS_SEED.length],
+    ['one-strip', ONE_STRIP_SEED.length],
+  ] as const)('puts each %s tap area on its photo box, and the handle above them inside the selected box', async (mode, count) => {
+    stubBridge()
+    const base = eventState({ taken: 3, phase: { kind: 'review' } })
+    const session = { ...base, mode, slots: [...SEED_LAYOUTS[mode]] }
+    render(<Harness surface={mode === 'one-strip' ? 'tv' : 'laptop'} session={session} />)
+    const overlay = screen.getByTestId('framing-overlay')
+    const areas = [...overlay.querySelectorAll<HTMLElement>('[data-slot-id]')]
+    expect(areas).toHaveLength(count)
+    const rects = areas.map((area) => sheetRect(area))
+    guideBoxes(mode).forEach((box, at) => {
+      expect(areas[at]!.style.transform).toBe('')
+      expect(rects[at]!.left).toBeCloseTo(box.rect.left, 2)
+      expect(rects[at]!.top).toBeCloseTo(box.rect.top, 2)
+      expect(rects[at]!.width).toBeCloseTo(box.rect.width, 2)
+      expect(rects[at]!.height).toBeCloseTo(box.rect.height, 2)
+    })
+    // No tap area covers another one.
+    for (const [at, a] of rects.entries()) for (const b of rects.slice(at + 1)) expect(overlaps(a, b)).toBe(false)
+
+    await userEvent.click(areas[0]!)
+    const handle = screen.getByTestId('framing-rotate-handle')
+    // Painted last, so no tap area sits above it; held by a wrapper the size of the selected box.
+    expect(overlay.lastElementChild).toContainElement(handle)
+    expect(sheetRect(handle.parentElement!)).toEqual(rects[0])
+  })
+
+  it('turns the photo by dragging the handle', () => {
+    const { api } = stubBridge()
+    render(<Harness session={eventState({ taken: 3, phase: { kind: 'review' } })} />)
+    vi.spyOn(screen.getByTestId('framing-overlay'), 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1844, height: 1240 } as DOMRect)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Enquadrar Cima 1' }), { pointerId: 1, button: 0, clientX: 299, clientY: 310 })
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Enquadrar Cima 1' }), { pointerId: 1, button: 0, clientX: 299, clientY: 310 })
+    const handle = screen.getByTestId('framing-rotate-handle')
+    // Cima 1's box is centered at 299/310: from below the center to its right is a quarter turn back.
+    fireEvent.pointerDown(handle, { pointerId: 2, button: 0, clientX: 299, clientY: 560 })
+    fireEvent.pointerMove(handle, { pointerId: 2, button: 0, clientX: 549, clientY: 310 })
+    fireEvent.pointerUp(handle, { pointerId: 2, button: 0, clientX: 549, clientY: 310 })
+    expect(screen.getByTestId('framing-readout')).toHaveTextContent('Cima 1: zoom 1× · giro -90°')
+    expect(api.session.setFraming).toHaveBeenCalledWith(expect.objectContaining({ slotId: 'top-1' }))
   })
 
   it('clips a moved, enlarged slot to its fixed gray box with exactly one photo', async () => {
