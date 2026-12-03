@@ -102,6 +102,7 @@ export async function composeSheet(input: SheetInput, scale = 1): Promise<Raw> {
  * The guests' photos (DESIGN §17): each capture alone, cut exactly as its first slot shows it on the
  * montage (same `photoInBox` plan, framing and box crop, at print resolution), without the template
  * and with square corners. In 2 tiras a capture fills two slots; its top slot (listed first) wins.
+ * A bottom box shows its photo head-left (`photoAngle` 270); its cut is turned back upright.
  */
 export async function renderFramedPhotos(input: SheetInput): Promise<[PhotoIndex, Buffer][]> {
   const photos: [PhotoIndex, Buffer][] = []
@@ -118,6 +119,7 @@ export async function renderFramedPhotos(input: SheetInput): Promise<[PhotoIndex
     const layer = await renderBox(pixels, planSlot(onBox, pixels.info, placed.framing), box, { width: Math.round(rect.width), height: Math.round(rect.height) })
     if (!layer) continue
     const jpeg = await sharp(layer.input as Buffer, { raw: layer.raw! })
+      .rotate((360 - (placed.slot.photoAngle ?? 0)) % 360)
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: MONTAGE_JPEG_QUALITY, chromaSubsampling: '4:4:4' })
       .withMetadata({ density: SHEET.dpi })

@@ -220,6 +220,19 @@ describe('renderFramedPhotos (DESIGN §17)', () => {
   })
 })
 
+describe('renderFramedPhotos when a capture shows only in a bottom box', () => {
+  it('turns the head-left cut back upright', async () => {
+    const slots = TWO_STRIPS_SEED.map((slot) => (slot.id === 'top-1' ? { ...slot, photo: null } : slot))
+    const first = (await renderFramedPhotos({ mode: 'two-strips', template: null, slots, photos: await allPhotos() })).find(([index]) => index === 1)
+    const meta = await sharp(first![1]).metadata()
+    expect([meta.width, meta.height]).toEqual([402, 602])
+    // The light bar marks the head: on top once upright.
+    const at = await pixels(first![1])
+    expect(near(at(201, 30), BAR)).toBe(true)
+    expect(near(at(201, 570), BODY[1])).toBe(true)
+  })
+})
+
 describe('renderSheet over the client 2 tiras artwork', () => {
   const CLIENT = resolve(import.meta.dirname, '../../../e2e/fixtures/client-2tiras-1844x1240.png')
   const dark = ([r, g, b]: Rgb) => r < 60 && g < 60 && b < 60
