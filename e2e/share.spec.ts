@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, test } from './fixtures'
@@ -6,13 +6,18 @@ import { PRINT_TIMEOUT, startEvent, takePhotos } from './event'
 import { E2E_SHARE_PORT, enableShare } from './share'
 
 test.describe('offline photo download (DESIGN §17)', () => {
-  test('each TV QR serves only the original photos from its own round', async ({ app, operatorWindow, dirs }) => {
+  test('each TV QR serves only the framed photos from its own round', async ({ app, operatorWindow, dirs }) => {
     await enableShare(operatorWindow, { ssid: 'Festa;1', password: 'a:b-festa' })
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 3)
     await expect(tv.getByTestId('share-qr')).toHaveCount(0)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
+
+    // The framed copies are written while the sheet prints, in Fotos/.
+    const framed = join(dirs.desktop, 'Festa', 'Fotos')
+    const framedCount = () => (existsSync(framed) ? readdirSync(framed).length : 0)
+    await expect.poll(framedCount).toBe(3)
 
     await expect(tv.getByText('1. Conecte-se ao Wi-Fi')).toBeVisible()
     await expect(tv.getByText('2. Escaneie para baixar')).toBeVisible()
@@ -31,9 +36,9 @@ test.describe('offline photo download (DESIGN §17)', () => {
       expect(html).toContain(`Baixar JPG da foto ${n}`)
       const photo = await fetch(`${url}/foto-${n}.jpg`)
       expect(photo.headers.get('content-type')).toBe('image/jpeg')
-      // The capture as the camera took it: not the 1844×1240 sheet with the template.
+      // The capture cut as its top slot shows it (the 358×532 box), not the sheet with the template.
       const meta = await sharp(Buffer.from(await photo.arrayBuffer())).metadata()
-      expect(`${meta.width}x${meta.height}`).not.toBe('1844x1240')
+      expect(`${meta.width}x${meta.height}`).toBe('358x532')
     }
     expect((await fetch(`${url}/foto.jpg`)).status).toBe(404)
     // The originals are kept next to the montage, in Originais/.
@@ -53,8 +58,9 @@ test.describe('offline photo download (DESIGN §17)', () => {
     expect(nextUrl).not.toBe(url)
     const nextFiles = readdirSync(originals).filter((name) => !firstFiles.includes(name))
     expect(nextFiles).toHaveLength(3)
+    await expect.poll(framedCount).toBe(6)
 
-    // Reopen both links after the second print and match every resource with its saved original.
+    // Reopen both links after the second print and match every resource with its framed copy.
     for (const [link, files] of [[url!, firstFiles], [nextUrl!, nextFiles]] as const) {
       const response = await fetch(link)
       expect(response.status).toBe(200)
@@ -67,7 +73,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
         const photo = await fetch(`${link}/foto-${n}.jpg`)
         expect(photo.status).toBe(200)
         expect(photo.headers.get('content-disposition')).toBe(`inline; filename="foto-magica-${file.replace(/_(\d\.jpg)$/, '-$1')}"`)
-        expect(Buffer.from(await photo.arrayBuffer()).equals(readFileSync(join(originals, file)))).toBe(true)
+        expect(Buffer.from(await photo.arrayBuffer()).equals(readFileSync(join(framed, file)))).toBe(true)
       }
     }
   })
