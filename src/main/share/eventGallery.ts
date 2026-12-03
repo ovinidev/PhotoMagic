@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { readdir } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve } from 'node:path'
-import { ORIGINALS_DIR, ORIGINAL_INDEXES, isMontageFileName, originalFileName, type OriginalIndex } from '@shared/files'
+import { readdir, stat } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { FRAMED_DIR, ORIGINALS_DIR, ORIGINAL_INDEXES, isMontageFileName, originalFileName, type OriginalIndex } from '@shared/files'
 
 export type SharedEvent = { token: string; name: string; folder: string }
 
@@ -50,6 +50,16 @@ export function resolveOriginalFile(folder: string, montage: string, index: Orig
   const rel = relative(root, path)
   if (rel !== fileName || isAbsolute(rel)) return null
   return path
+}
+
+/**
+ * What a guest gets for an original's path: its framed copy in the event's `Fotos/` (cut as on the
+ * montage, DESIGN §17) once written, otherwise the original (a round from before, or the second it
+ * takes to write them).
+ */
+export async function guestPhotoPath(original: string): Promise<string> {
+  const framed = join(dirname(dirname(original)), FRAMED_DIR, basename(original))
+  return (await stat(framed).catch(() => null))?.isFile() ? framed : original
 }
 
 /** Which originals of each round exist on disk, for the gallery page (rounds without any are dropped). */

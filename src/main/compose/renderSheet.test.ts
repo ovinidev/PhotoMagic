@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { ONE_STRIP_SEED, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoInBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
-import { PREVIEW_WIDTH, composeSheet, renderSheet } from './renderSheet'
+import { PREVIEW_WIDTH, composeSheet, renderFramedPhotos, renderSheet } from './renderSheet'
 
 type Rgb = [number, number, number]
 
@@ -190,6 +190,33 @@ describe('renderSheet (RF08, RF12)', () => {
     let diff = 0
     for (let i = 0; i < scaled.length; i++) diff += Math.abs(scaled[i]! - half.data[i]!)
     expect(diff / scaled.length).toBeLessThan(3)
+  })
+})
+
+describe('renderFramedPhotos (DESIGN §17)', () => {
+  it.each([
+    ['two-strips', TWO_STRIPS_SEED, { 'top-1': { zoom: 1.6, panX: 0.4, panY: -0.3, rotation: 12 }, 'bottom-1': { zoom: 3, panX: -1, panY: 0, rotation: 0 } }],
+    ['one-strip', ONE_STRIP_SEED, { 'photo-2': { zoom: 2, panX: -0.5, panY: 0.5, rotation: -20 } }],
+  ] as const)('cuts each %s capture as its first slot shows it on the montage, without the template', async (mode, slots, framings) => {
+    const input = { mode, template: await template(), slots, photos: await allPhotos(), framings }
+    const sheet = await pixels(await renderSheet(input, { kind: 'montage' }))
+    const framed = await renderFramedPhotos(input)
+    expect(framed.map(([index]) => index)).toEqual([1, 2, 3])
+    for (const [index, jpeg] of framed) {
+      // The capture's first slot: in 2 tiras the top one, so Baixo 1's own framing is not used.
+      const box = guideBoxes(mode)[slots.findIndex((slot) => slot.photo === index)]!.rect
+      const meta = await sharp(jpeg).metadata()
+      expect([meta.width, meta.height, meta.density]).toEqual([Math.round(box.width), Math.round(box.height), 300])
+      const photo = await pixels(jpeg)
+      // Every pixel away from the rounded corners equals the montage's box.
+      for (let fy = 0.1; fy < 0.95; fy += 0.1) {
+        for (let fx = 0.1; fx < 0.95; fx += 0.2) {
+          const [x, y] = [box.width * fx, box.height * fy]
+          expect(near(photo(x, y), sheet(box.left + x, box.top + y)), `photo ${index} at ${fx.toFixed(1)},${fy.toFixed(1)}`).toBe(true)
+          expect(near(photo(x, y), GRAY)).toBe(false)
+        }
+      }
+    }
   })
 })
 

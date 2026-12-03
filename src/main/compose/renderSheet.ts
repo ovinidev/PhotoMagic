@@ -98,7 +98,36 @@ export async function composeSheet(input: SheetInput, scale = 1): Promise<Raw> {
   return sharp(composed.data, { raw: rawOf(composed) }).flatten({ background: '#ffffff' }).raw().toBuffer({ resolveWithObject: true })
 }
 
-const roundedMask = (width: number, height: number, radius: number) =>
+/**
+ * The guests' photos (DESIGN §17): each capture alone, cut exactly as its first slot shows it on the
+ * montage (same `photoInBox` plan, framing and box crop, at print resolution), without the template
+ * and with square corners. In 2 tiras a capture fills two slots; its top slot (listed first) wins.
+ */
+export async function renderFramedPhotos(input: SheetInput): Promise<[PhotoIndex, Buffer][]> {
+  const photos: [PhotoIndex, Buffer][] = []
+  for (const [index, slot] of input.slots.entries()) {
+    if (slot.photo === null || photos.some(([done]) => done === slot.photo)) continue
+    const photo = input.photos[slot.photo]
+    const placed = photo && photoInBox(input.mode, slot, index, input.framings?.[slot.id] ?? DEFAULT_FRAMING, input.boxes)
+    if (!placed) continue
+    const { rect } = placed.box
+    // The box moved to the origin, so its own canvas is the whole picture.
+    const box: GuideBox = { ...placed.box, rect: { ...rect, left: 0, top: 0 }, radius: 0 }
+    const onBox: PhotoSlot = { ...placed.slot, left: placed.slot.left - rect.left, top: placed.slot.top - rect.top, radius: 0 }
+    const pixels = await sharp(photo).raw().toBuffer({ resolveWithObject: true })
+    const layer = await renderBox(pixels, planSlot(onBox, pixels.info, placed.framing), box, { width: Math.round(rect.width), height: Math.round(rect.height) })
+    if (!layer) continue
+    const jpeg = await sharp(layer.input as Buffer, { raw: layer.raw! })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: MONTAGE_JPEG_QUALITY, chromaSubsampling: '4:4:4' })
+      .withMetadata({ density: SHEET.dpi })
+      .toBuffer()
+    photos.push([slot.photo, jpeg])
+  }
+  return photos
+}
+
+const roundedMask =(width: number, height: number, radius: number) =>
   Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="#fff"/></svg>`)
 
 /** Runs one sharp step on raw pixels and materializes it as raw pixels again. */

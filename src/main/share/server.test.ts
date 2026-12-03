@@ -142,6 +142,23 @@ describe('event gallery over localhost (DESIGN §17)', () => {
     expect(thumb.headers.get('content-type')).toBe('image/jpeg')
   })
 
+  it('serves the framed copy from Fotos/ once written, the original otherwise, on the gallery and the round page', async () => {
+    const framed = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9, 0xff, 0xd9])
+    const folder = gallery.current()!.folder
+    await mkdir(join(folder, 'Fotos'))
+    await writeFile(join(folder, 'Fotos', '21-45-08_2.jpg'), framed)
+    expect(Buffer.from(await (await fetch(`${base}/e/${token}/f/21-45-08.jpg/2`)).arrayBuffer())).toEqual(framed)
+    expect(Buffer.from(await (await fetch(`${base}/e/${token}/f/21-45-08.jpg/1`)).arrayBuffer())).toEqual(jpeg)
+
+    const registry = createShareRegistry()
+    const round = registry.add({ fileName: '21-45-08.jpg', photos: [1, 2].map((index) => ({ index: index as 1 | 2, path: join(folder, 'Originais', `21-45-08_${index}.jpg`) })) })
+    const own = await startShareServer({ registry, gallery }, '127.0.0.1', 0)
+    const ownBase = `http://127.0.0.1:${(own.address() as AddressInfo).port}`
+    expect(Buffer.from(await (await fetch(`${ownBase}/p/${round}/foto-2.jpg`)).arrayBuffer())).toEqual(framed)
+    expect(Buffer.from(await (await fetch(`${ownBase}/p/${round}/foto-1.jpg`)).arrayBuffer())).toEqual(jpeg)
+    await stopServer(own)
+  })
+
   it.each([
     '/e/TOKEN/f/21-45-08.jpg',
     '/e/TOKEN/f/21-50-00.jpg/2',

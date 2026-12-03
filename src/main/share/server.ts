@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import sharp from 'sharp'
 import { parseShareRoute } from '@shared/share'
 import { listMontages, THUMBNAIL_WIDTH } from '../gallery'
-import { listOriginals, resolveOriginalFile, type EventGallery } from './eventGallery'
+import { guestPhotoPath, listOriginals, resolveOriginalFile, type EventGallery } from './eventGallery'
 import { galleryPage, sharePage } from './page'
 import type { ShareRegistry } from './registry'
 
@@ -75,15 +75,16 @@ async function handle(sources: ShareSources, req: IncomingMessage, res: ServerRe
     if (route.kind === 'page') return sendHtml(req, res, sharePage(route.token, file.fileName, file.photos.map((photo) => photo.index)))
     const photo = file.photos.find((candidate) => candidate.index === route.index)
     if (!photo) return notFound(res)
-    return sendJpeg(req, res, photo.path, file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
+    return sendJpeg(req, res, await guestPhotoPath(photo.path), file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
   }
 
   // The event gallery: the token names the open event's folder, and only its rounds' originals are served.
   const event = sources.gallery.get(route.token)
   if (!event) return notFound(res)
   if (route.kind === 'gallery') return sendHtml(req, res, galleryPage(route.token, event.name, await listOriginals(event.folder, await listMontages(event.folder))))
-  const path = resolveOriginalFile(event.folder, route.fileName, route.index)
-  if (!path) return notFound(res)
+  const original = resolveOriginalFile(event.folder, route.fileName, route.index)
+  if (!original) return notFound(res)
+  const path = await guestPhotoPath(original)
   return route.kind === 'gallery-file' ? sendJpeg(req, res, path, route.fileName.replace(/\.jpg$/, `-${route.index}.jpg`)) : sendThumbnail(req, res, path)
 }
 
@@ -92,7 +93,7 @@ async function handle(sources: ShareSources, req: IncomingMessage, res: ServerRe
  * address, answering only the registry's round tokens and the open event's gallery token. No
  * listing outside the event folder, no upload, and a file name from the URL is only used after it
  * is checked to be a montage name (and a photo number 1 to 3) resolving inside the event folder.
- * Guests only ever get the original photos, never the montage with the template.
+ * Guests only ever get each capture alone (its framed copy, else the original), never the montage with the template.
  */
 export function startShareServer(sources: ShareSources, host: string, port: number): Promise<Server> {
   const server = createServer((req, res) => {

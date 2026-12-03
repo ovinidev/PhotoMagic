@@ -1,6 +1,6 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ORIGINALS_DIR, montageFileName, originalFileName, type OriginalIndex } from '@shared/files'
+import { FRAMED_DIR, ORIGINALS_DIR, montageFileName, originalFileName, type OriginalIndex } from '@shared/files'
 
 export type SavedPhoto = { index: OriginalIndex; fileName: string; path: string }
 export type SavedMontage = { fileName: string; path: string; photos: SavedPhoto[] }
@@ -29,7 +29,7 @@ export async function saveMontage(
     const path = join(folder, fileName)
     try {
       await writeFile(path, jpeg, { flag: 'wx' })
-      return { fileName, path, photos: await saveOriginals(folder, fileName, originals, log) }
+      return { fileName, path, photos: await savePhotos(join(folder, ORIGINALS_DIR), fileName, originals, log) }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
@@ -37,14 +37,26 @@ export async function saveMontage(
   throw new Error('Could not find a free montage file name')
 }
 
-async function saveOriginals(
+/**
+ * The guests' framed photos (`renderFramedPhotos`) to `Fotos/` with the montage's name and `_1` …
+ * `_3` (DESIGN §17), next to the originals, which stay. Same rules: one that fails is logged and left out.
+ */
+export function saveFramedPhotos(
   folder: string,
+  montage: string,
+  photos: readonly (readonly [OriginalIndex, Uint8Array])[],
+  log: (message: string, error: unknown) => void = () => {},
+): Promise<SavedPhoto[]> {
+  return savePhotos(join(folder, FRAMED_DIR), montage, photos, log)
+}
+
+async function savePhotos(
+  dir: string,
   montage: string,
   originals: readonly (readonly [OriginalIndex, Uint8Array])[],
   log: (message: string, error: unknown) => void,
 ): Promise<SavedPhoto[]> {
   if (originals.length === 0) return []
-  const dir = join(folder, ORIGINALS_DIR)
   const saved: SavedPhoto[] = []
   try {
     await mkdir(dir, { recursive: true })

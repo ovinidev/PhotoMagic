@@ -2,12 +2,12 @@ import { networkInterfaces } from 'node:os'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import type { DisplayFixture, SimulatedPrinterFlags } from '@shared/runtime'
 import { readRuntimeFlags } from '@shared/runtime'
-import { renderSheet } from './compose/renderSheet'
+import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, withPrinterSettings, type Printer } from './print'
 import { readConfig } from './persist'
-import { createSession, saveMontage } from './session'
+import { createSession, saveFramedPhotos, saveMontage } from './session'
 import { createShareService } from './share'
 import { createUpdater } from './updater'
 import {
@@ -115,10 +115,16 @@ if (!app.requestSingleInstanceLock()) {
     const desktop = (flags.e2e && flags.fixtures.paths.desktop) || app.getPath('desktop')
     const session = createSession({
       render: renderSheet,
-      saveMontage: async (folder, jpeg, originals) => {
-        const saved = await saveMontage(folder, jpeg, originals, undefined, (message, error) => console.error(`[share] ${message}`, error))
+      saveMontage: async (folder, jpeg, originals, input) => {
+        const log = (message: string, error: unknown) => console.error(`[share] ${message}`, error)
+        const saved = await saveMontage(folder, jpeg, originals, undefined, log)
         broadcastGalleryChanged()
         share.publish(saved)
+        // The guests' framed photos are cut while the sheet prints, never before it (DESIGN §17);
+        // until they are on disk the server hands out the originals.
+        void renderFramedPhotos(input)
+          .then((photos) => saveFramedPhotos(folder, saved.fileName, photos, log))
+          .catch((error: unknown) => log('could not cut the framed photos', error))
         return saved
       },
       printer,

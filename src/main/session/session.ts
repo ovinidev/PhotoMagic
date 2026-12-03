@@ -25,9 +25,10 @@ export type SessionDeps = {
   render: (input: SheetInput, output: SheetOutput) => Promise<Uint8Array>
   /**
    * Writes the montage into the folder under a free `HH-mm-ss.jpg` name, with the round's original
-   * captures (`[index, jpeg]`, for the guests' download); returns the file name and path.
+   * captures (`[index, jpeg]`); returns the file name and path. `input` is the composition just
+   * printed, so the guests' framed photos can be cut from it (DESIGN §17).
    */
-  saveMontage: (folder: string, jpeg: Uint8Array, originals: readonly (readonly [PhotoIndex, Uint8Array])[]) => Promise<{ fileName: string; path: string }>
+  saveMontage: (folder: string, jpeg: Uint8Array, originals: readonly (readonly [PhotoIndex, Uint8Array])[], input: SheetInput) => Promise<{ fileName: string; path: string }>
   printer: Printer
   onChange: (state: SessionState) => void
   /** Reports a preview that could not be composed; the round keeps going. */
@@ -230,9 +231,10 @@ export function createSession(deps: SessionDeps): Session {
         current.phase = { kind: 'printing', step: 'saving' }
         notify()
         try {
-          const jpeg = await deps.render(sheetInput(open, current), { kind: 'montage' })
+          const input = sheetInput(open, current)
+          const jpeg = await deps.render(input, { kind: 'montage' })
           const originals = [...current.photos.entries()].sort(([a], [b]) => a - b)
-          current.saved = await deps.saveMontage(open.folder, jpeg, originals)
+          current.saved = await deps.saveMontage(open.folder, jpeg, originals, input)
         } catch (error) {
           // Nothing was written, so nothing is announced as printed (DESIGN §10).
           if (round !== current) return state()
