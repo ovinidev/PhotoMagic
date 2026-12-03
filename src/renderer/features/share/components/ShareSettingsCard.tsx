@@ -111,12 +111,14 @@ export function ShareSettingsCard() {
         setState(next)
         setForm(parsed.data)
         setNotice('saved')
+        setHotspot(null)
       })
       .catch(() => setNotice('invalid'))
       .finally(() => setSaving(false))
   }
 
   const off = !form.enabled
+  const reading = hotspot === 'reading'
   const failed = notice === 'invalid' || notice === 'wpa'
   const wpaError = hasInvalidWpaPassword(form) ? C.wpaPassword : null
   const status = (
@@ -149,15 +151,15 @@ export function ShareSettingsCard() {
                   {C.enabled}
                 </label>
                 <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  <Field label={C.ssid}>{(id) => <input id={id} className={FIELD} disabled={off} maxLength={32} autoComplete="off" value={form.wifi.ssid} onChange={(event) => updateWifi({ ssid: event.target.value })} />}</Field>
+                  <Field label={C.ssid}>{(id) => <input id={id} className={FIELD} disabled={off || reading} maxLength={32} autoComplete="off" value={form.wifi.ssid} onChange={(event) => updateWifi({ ssid: event.target.value })} />}</Field>
                   <Field label={C.password} error={wpaError}>
                     {(id) => (
-                      <input id={id} className={FIELD} disabled={off || form.wifi.security === 'nopass'} maxLength={63} autoComplete="off" value={form.wifi.password} onChange={(event) => updateWifi({ password: event.target.value })} />
+                      <input id={id} className={FIELD} disabled={off || reading || form.wifi.security === 'nopass'} maxLength={63} autoComplete="off" value={form.wifi.password} onChange={(event) => updateWifi({ password: event.target.value })} />
                     )}
                   </Field>
                   <Field label={C.security}>
                     {(id) => (
-                      <select id={id} className={cn(FIELD, 'cursor-pointer')} disabled={off} value={form.wifi.security} onChange={(event) => updateWifi({ security: event.target.value as ShareSettings['wifi']['security'] })}>
+                      <select id={id} className={cn(FIELD, 'cursor-pointer')} disabled={off || reading} value={form.wifi.security} onChange={(event) => updateWifi({ security: event.target.value as ShareSettings['wifi']['security'] })}>
                         {WIFI_SECURITIES.map((option) => (
                           <option key={option} value={option}>
                             {C.securities[option]}
@@ -186,13 +188,13 @@ export function ShareSettingsCard() {
                     )}
                   </Field>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm text-ink">
-                    <input type="checkbox" className="size-5 cursor-pointer accent-ink" disabled={off} checked={form.wifi.hidden} onChange={(event) => updateWifi({ hidden: event.target.checked })} />
+                    <input type="checkbox" className="size-5 cursor-pointer accent-ink" disabled={off || reading} checked={form.wifi.hidden} onChange={(event) => updateWifi({ hidden: event.target.checked })} />
                     {C.hidden}
                   </label>
                 </div>
                 {onWindows() ? (
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <Button variant="ghost" onClick={useHotspot} disabled={off || hotspot === 'reading'}>
+                    <Button variant="ghost" onClick={useHotspot} disabled={off || reading}>
                       {C.useHotspot}
                     </Button>
                     <p role="status" data-testid="hotspot-status" className={cn('min-w-0 flex-1 text-sm', hotspot === 'unavailable' || hotspot === 'off' ? 'text-danger' : 'text-ink-soft')}>

@@ -4,7 +4,7 @@ import { COPIES } from '@shared/constants'
 import type { EventSession, SessionState } from '@shared/ipc'
 import { stepCopies } from '@shared/round'
 import { ShareQrPanel, useShareState } from '@renderer/features/share'
-import { useMontagePreview, type PreviewFramings } from '@renderer/shared/hooks/useMontagePreview'
+import { useMontagePreview } from '@renderer/shared/hooks/useMontagePreview'
 import { cn } from '@renderer/shared/utils/cn'
 import { BAR, GLASS } from '@renderer/shared/utils/glass'
 import { PRINT_COPY, copiesLabel } from '../copy'
@@ -38,7 +38,7 @@ function TvAction({ label, icon, onClick, disabled, primary }: { label: string; 
  * round. `framing` (from the TV shell) lays the per-photo framing over the sheet preview and its
  * buttons under it, while the round can still be framed.
  */
-export function PrintScreen({ session, framing }: { session: EventSession; framing?: { overlay: ReactNode; controls: ReactNode; onPreviewShown?: (framings: PreviewFramings) => void } }) {
+export function PrintScreen({ session, framing }: { session: EventSession; framing?: { overlay: ReactNode; controls: ReactNode } }) {
   const preview = useMontagePreview(session.previewRevision)
   const printer = usePrinterStatus()
   const [share] = useShareState()
@@ -87,7 +87,7 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
         ) : (
           <div className="relative flex aspect-[1844/1240] w-full items-center justify-center overflow-hidden rounded-[24px] bg-white/10 shadow-2xl">
             {preview.status === 'ready' && preview.url ? (
-              <img src={preview.url} alt={PRINT_COPY.previewAlt} data-testid="print-preview" className="h-full w-full object-contain" draggable={false} onLoad={() => framing?.onPreviewShown?.(preview.framings)} />
+              <img src={preview.url} alt={PRINT_COPY.previewAlt} data-testid="print-preview" className="h-full w-full object-contain" draggable={false} />
             ) : (
               <p className="text-3xl text-white/80">{preview.status === 'error' ? PRINT_COPY.previewError : PRINT_COPY.previewLoading}</p>
             )}

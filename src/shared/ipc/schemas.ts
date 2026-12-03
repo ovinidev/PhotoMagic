@@ -64,7 +64,7 @@ export const shareStateSchema = z.strictObject({
 export type ShareState = z.infer<typeof shareStateSchema>
 
 export const shareSettingsOutputSchema = shareSettingsSchema
-export const shareSaveInputSchema = shareSettingsSchema.refine((settings) => !hasInvalidWpaPassword(settings), { path: ['wifi', 'password'], message: 'WPA password needs 8 to 63 characters' })
+export const shareSaveInputSchema = shareSettingsSchema.refine((settings) => !hasInvalidWpaPassword(settings), { path: ['wifi', 'password'], message: 'WPA password needs 8 to 63 printable ASCII characters' })
 
 /** Channels that take no input. */
 export const noInputSchema = z.undefined()
@@ -418,8 +418,6 @@ export const sessionPhotoBytesSchema = bytesSchema(MAX_CAPTURE_BYTES).nullable()
 export const sessionPreviewSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
   jpeg: bytesSchema(MAX_PREVIEW_BYTES).nullable(),
-  /** The framings `jpeg` was composed with: a window drops its live overlay once they catch up (DESIGN §8). */
-  framings: z.record(z.string().min(1).max(32), framingSchema),
 })
 
 /** Payload of `session:shutter`, main → TV. Empty: the TV runs its own timer and capture. */

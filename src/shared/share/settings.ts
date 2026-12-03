@@ -10,8 +10,8 @@ export type WifiSecurity = (typeof WIFI_SECURITIES)[number]
 
 export const DEFAULT_SHARE_PORT = 8787
 
-/** WPA/WPA2 passphrase length; phones refuse to join with anything shorter. */
-export const WPA_PASSWORD_LENGTH = { min: 8, max: 63 } as const
+/** A WPA/WPA2 passphrase: 8 to 63 printable ASCII characters (IEEE 802.11i); phones refuse anything else. */
+const WPA_PASSPHRASE = /^[ -~]{8,63}$/
 
 const ipv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 
@@ -36,7 +36,7 @@ export type ShareSettings = z.infer<typeof shareSettingsSchema>
  */
 export function hasInvalidWpaPassword({ enabled, wifi }: ShareSettings): boolean {
   if (!enabled || wifi.security !== 'WPA' || wifi.ssid === '') return false
-  return wifi.password.length < WPA_PASSWORD_LENGTH.min || wifi.password.length > WPA_PASSWORD_LENGTH.max
+  return !WPA_PASSPHRASE.test(wifi.password)
 }
 
 /** What `share:read-windows-hotspot` answers: the Windows Mobile Hotspot's own name and passphrase. */

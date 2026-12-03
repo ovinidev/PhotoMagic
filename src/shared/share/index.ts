@@ -3,7 +3,6 @@ export { SHARE_TOKEN_PATTERN, photoFile, galleryPageUrl, parseShareRoute, shareP
 export {
   DEFAULT_SHARE_PORT,
   WIFI_SECURITIES,
-  WPA_PASSWORD_LENGTH,
   defaultShareSettings,
   hasInvalidWpaPassword,
   isIpv4,

@@ -8,8 +8,8 @@ const settings = (wifi: Partial<ShareSettings['wifi']>, enabled = true): ShareSe
 })
 
 describe('WPA password length (DESIGN §17)', () => {
-  it('needs 8 to 63 characters for a named WPA network', () => {
-    for (const password of ['', '123', '1234567', 'x'.repeat(64)]) expect(hasInvalidWpaPassword(settings({ password })), password).toBe(true)
+  it('needs 8 to 63 printable ASCII characters for a named WPA network', () => {
+    for (const password of ['', '123', '1234567', 'x'.repeat(64), '😀😀😀😀', 'senhaçãoé', 'tab	here1']) expect(hasInvalidWpaPassword(settings({ password })), password).toBe(true)
     for (const password of ['12345678', 'x'.repeat(63)]) expect(hasInvalidWpaPassword(settings({ password })), password).toBe(false)
   })
 

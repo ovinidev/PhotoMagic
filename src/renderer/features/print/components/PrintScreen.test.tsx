@@ -13,7 +13,7 @@ const review = (copies = 1) => eventState({ taken: 3, copies, phase: { kind: 're
 
 describe('PrintScreen (RF10, RF13)', () => {
   it('shows the preview, 1 Cópia, Imprimir and Cancelar; Menos is disabled at 1', async () => {
-    const { api } = stubBridge({ session: { getPreview: () => Promise.resolve({ revision: 1, jpeg: new Uint8Array([1]), framings: {} }) } })
+    const { api } = stubBridge({ session: { getPreview: () => Promise.resolve({ revision: 1, jpeg: new Uint8Array([1]) }) } })
     render(<PrintScreen session={review()} />)
     expect(await screen.findByAltText('Prévia da montagem')).toBeInTheDocument()
     expect(screen.getByTestId('copies')).toHaveTextContent('1 Cópia')

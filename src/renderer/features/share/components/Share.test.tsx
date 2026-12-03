@@ -99,9 +99,9 @@ describe('ShareSettingsCard: Wi-Fi password and Windows hotspot (DESIGN §17)', 
     const { api } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
     await open()
     expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('123')
-    expect(screen.getByText('A senha WPA precisa ter de 8 a 63 caracteres.')).toBeInTheDocument()
+    expect(screen.getByText('A senha WPA precisa ter de 8 a 63 caracteres, sem acentos nem emoji.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(screen.getByTestId('share-status')).toHaveTextContent('A senha WPA precisa ter de 8 a 63 caracteres.')
+    expect(screen.getByTestId('share-status')).toHaveTextContent('A senha WPA precisa ter de 8 a 63 caracteres, sem acentos nem emoji.')
     expect(api.share.saveSettings).not.toHaveBeenCalled()
   })
 
@@ -117,6 +117,20 @@ describe('ShareSettingsCard: Wi-Fi password and Windows hotspot (DESIGN §17)', 
     expect(screen.getByTestId('hotspot-status')).toHaveTextContent('copiados do Hotspot do Windows. Clique em Salvar.')
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(api.share.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ wifi: { ssid: 'Notebook 1234', password: 'senha-de-teste', security: 'WPA', hidden: false } }))
+    // Saved: the "click Salvar" notice goes back to the plain hint.
+    await waitFor(() => expect(screen.getByTestId('hotspot-status')).toHaveTextContent('precisam ser iguais'))
+  })
+
+  it('locks the Wi-Fi fields while the hotspot is read, so nothing typed is overwritten', async () => {
+    let answer!: (value: { status: 'ok'; ssid: string; password: string; active: boolean }) => void
+    stubBridge({ share: { getSettings: () => Promise.resolve(saved), readWindowsHotspot: () => new Promise((resolve) => (answer = resolve)) } })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar Hotspot do Windows' }))
+    expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toBeDisabled()
+    expect(screen.getByLabelText('Senha do Wi-Fi')).toBeDisabled()
+    answer({ status: 'ok', ssid: 'Notebook 1234', password: 'senha-de-teste', active: true })
+    await waitFor(() => expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toBeEnabled())
+    expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toHaveValue('Notebook 1234')
   })
 
   it('warns when the hotspot is off, and keeps the form when it cannot be read', async () => {

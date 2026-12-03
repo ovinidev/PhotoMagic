@@ -26,7 +26,6 @@ import { GLASS } from '@renderer/shared/utils/glass'
 import { SESSION_COPY } from '../copy'
 import { useFramingSender } from '../hooks/useFramingSender'
 import { useRoundPhotos, type RoundPhoto } from '../hooks/useRoundPhotos'
-import type { PreviewFramings } from '@renderer/shared/hooks/useMontagePreview'
 
 type Point = { x: number; y: number }
 export type FramingSurface = 'laptop' | 'tv'
@@ -48,8 +47,6 @@ function filledSlots(session: EventSession): Slot[] {
 const sameFraming = (a: Framing | undefined, b: Framing | undefined) =>
   a === b || (a !== undefined && b !== undefined && a.zoom === b.zoom && a.rotation === b.rotation && a.panX === b.panX && a.panY === b.panY)
 
-const orDefault = (framing: Framing | undefined) => framing ?? DEFAULT_FRAMING
-
 const pct = (value: number, total: number) => `${(value / total) * 100}%`
 
 /** A rounded corner of `radius` sheet px as a CSS radius, in percent of a `width × height` box. */
@@ -64,16 +61,45 @@ function cornerRadius(slot: Slot): string | undefined {
 }
 
 /**
+ * The capture placed in one slot by the same plan the composer runs (`planSlot` then
+ * `photoPlacement`), drawn inside a box the size of the slot, turned by its angle and clipped to its
+ * rounded corners. Positioned in percent of the fixed `box` it sits in.
+ */
+function PlacedPhoto({ slot, box, photo, framing, testId }: { slot: PhotoSlot; box: GuideBox; photo: RoundPhoto; framing: Framing; testId: string }) {
+  const css = photoPlacementCss(photoPlacement(planSlot(slot, photo, framing)), slot)
+  return (
+    <span
+      className="absolute overflow-hidden"
+      style={{
+        left: pct(slot.left - box.rect.left, box.rect.width),
+        top: pct(slot.top - box.rect.top, box.rect.height),
+        width: pct(slot.width, box.rect.width),
+        height: pct(slot.height, box.rect.height),
+        transform: `rotate(${slot.angle}deg)`,
+        borderRadius: cornerRadius(slot),
+      }}
+    >
+      <img
+        src={photo.url}
+        alt=""
+        draggable={false}
+        data-testid={testId}
+        className="absolute top-1/2 left-1/2 max-w-none select-none"
+        style={{ width: css.width, height: css.height, transform: css.transform }}
+      />
+    </span>
+  )
+}
+
+/**
  * One slot's photo as the montage draws it (DESIGN §6): exactly one photo per fixed gray box
  * (`photoInBox`), covering the whole box and clipped to its rounded corners, whatever the card's own
- * position and size. One upright clip and the turned `<img>` right inside it: nested rotated clip
- * layers corrupt GPU tiles on Windows.
+ * position and size. Drawn here so a drag follows the pointer without waiting for main.
  */
 function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMode; boxes: readonly GuideBox[] | null; slot: Slot; index: number; photo: RoundPhoto; framing: Framing }) {
   const placed = photoInBox(mode, slot, index, framing, boxes)
   if (!placed) return null
   const { box } = placed
-  const style = photoPlacementCss(photoPlacement(planSlot(placed.slot, photo, placed.framing)), placed.slot, box.rect)
   return (
     <span
       data-testid="framing-photo-mask"
@@ -87,7 +113,7 @@ function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMod
         borderRadius: cssRadius(box.radius, box.rect.width, box.rect.height),
       }}
     >
-      <img src={photo.url} alt="" draggable={false} data-testid="framing-photo" className="absolute max-w-none select-none" style={style} />
+      <PlacedPhoto slot={placed.slot} box={box} photo={photo} framing={placed.framing} testId="framing-photo" />
     </span>
   )
 }
@@ -97,28 +123,17 @@ function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMod
  * still: clicking a filled slot selects it, dragging moves the photo inside, the wheel zooms, and the
  * small ink handle below the slot turns the photo (snaps to 0° within 3°, Alt turns snap off).
  * The buttons do the same in steps. Each slot has its own framing, also when two share a capture.
- * Changes go to main, which recomposes the preview the TV shows. A slot's photo is drawn live only
- * from the first change until the preview on screen has it; at rest the flat preview is all there is.
- * Returns the overlay (drawn over the montage image), the controls (under it), which share the
- * selection, and `onPreviewShown`, which the preview image calls when it has loaded.
+ * Changes go to main, which recomposes the preview the TV shows. Returns the overlay (drawn over
+ * the montage image) and the controls (under it), which share the selection.
  *
  * The TV print screen uses the same editor (`surface: 'tv'`) on its sheet preview, with touch-size
  * controls on glass: tap a photo, drag to move it, pinch to zoom and twist two fingers to turn it
  * (or the white handle and the buttons). Both windows send to main, so a change on one shows on the other.
  */
-export function useFramingEditor(
-  session: EventSession,
-  surface: FramingSurface = 'laptop',
-): { overlay: ReactNode; controls: ReactNode; onPreviewShown: (framings: PreviewFramings) => void } {
+export function useFramingEditor(session: EventSession, surface: FramingSurface = 'laptop'): { overlay: ReactNode; controls: ReactNode } {
   const tv = surface === 'tv'
   const overlayRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
-  /** Whether the running gesture changed anything: a plain tap leaves the flat preview alone. */
-  const changed = useRef(false)
-  /** The framings this window sent per slot with a draft, to tell its own echoes from the other window's changes. */
-  const sent = useRef(new Map<string, Framing[]>())
-  /** The framings of the preview image on screen; `null` before it loads. */
-  const [shown, setShown] = useState<PreviewFramings | null>(null)
   /** Where each pointer of the running gesture is now, in sheet px: a second finger turns a drag into a pinch. */
   const pointers = useRef(new Map<number, Point>())
   const send = useFramingSender()
@@ -140,9 +155,9 @@ export function useFramingEditor(
     }
   }
 
-  // A draft bridges the wait for main and its preview: it goes once the preview on screen has it.
-  // When main moves a slot to a framing this window never sent (the other window), the slot follows
-  // main at once, unless a drag on it is still running here.
+  // A draft only bridges the wait for main. Once main sends a new framing for a slot (this window's
+  // own change coming back, or a change from the other window), that slot follows main again, unless
+  // a drag on it is still running here.
   const seen = useRef(session.framings)
   useEffect(() => {
     const previous = seen.current
@@ -152,20 +167,16 @@ export function useFramingEditor(
       const kept = Object.fromEntries(
         Object.entries(current).filter(([slotId, draft]) => {
           if (slotId === active) return true
-          const now = orDefault(session.framings[slotId])
-          if (sameFraming(now, draft)) return !(shown && sameFraming(orDefault(shown[slotId]), draft))
-          if (sameFraming(now, orDefault(previous[slotId]))) return true
-          return sent.current.get(slotId)?.some((framing) => sameFraming(framing, now)) ?? false
+          const now = session.framings[slotId]
+          return !(sameFraming(now, draft) || !sameFraming(now, previous[slotId]))
         }),
       )
       return Object.keys(kept).length === Object.keys(current).length ? current : kept
     })
-  }, [session.framings, shown, drafts])
+  }, [session.framings])
 
   const framingOf = (slotId: string): Framing => drafts[slotId] ?? session.framings[slotId] ?? DEFAULT_FRAMING
   const apply = (slotId: string, framing: Framing, final = false) => {
-    const history = drafts[slotId] ? (sent.current.get(slotId) ?? []) : []
-    sent.current.set(slotId, [...history.slice(-20), framing])
     setDrafts((current) => ({ ...current, [slotId]: framing }))
     send(slotId, framing, { final })
   }
@@ -213,7 +224,6 @@ export function useFramingEditor(
     }
     pointers.current.clear()
     pointers.current.set(event.pointerId, point)
-    changed.current = false
     // Pan and turn on the slot the photo is planned on (its box), so a drag moves the photo 1:1.
     const index = session.slots.findIndex((each) => each.id === slot.id)
     const onBox = photoInBox(session.mode, slot, index, DEFAULT_FRAMING, session.boxes)?.slot ?? slot
@@ -228,7 +238,6 @@ export function useFramingEditor(
       if (!active.pointerIds.includes(event.pointerId)) return
       pointers.current.set(event.pointerId, point)
       const [a, b] = active.pointerIds.map((id, at) => pointers.current.get(id) ?? active.start[at]!)
-      changed.current = true
       apply(active.slot.id, pinchFraming(active.origin, active.slot, active.start, [a!, b!]))
       return
     }
@@ -238,7 +247,6 @@ export function useFramingEditor(
       active.kind === 'pan'
         ? panFraming(active.origin, active.slot, { x: point.x - active.start.x, y: point.y - active.start.y })
         : rotateFraming(active.origin, active.slot, active.start, point, { alt: event.altKey })
-    changed.current = true
     apply(active.slot.id, next)
   }
 
@@ -250,7 +258,7 @@ export function useFramingEditor(
     gesture.current = null
     pointers.current.clear()
     // The last framing of the gesture goes to main now, not after the throttle.
-    if (changed.current) apply(active.slot.id, framingOf(active.slot.id), true)
+    apply(active.slot.id, framingOf(active.slot.id), true)
   }
 
   const current = selectedSlot ? framingOf(selectedSlot.id) : null
@@ -261,10 +269,9 @@ export function useFramingEditor(
   const overlay = (
       <div ref={overlayRef} data-testid="framing-overlay" data-close-hold-ignore="" className="absolute inset-0">
         {filled.map((slot) => {
-          const draft = drafts[slot.id]
           const photo = slot.photo === null ? undefined : photos[slot.photo]
           const index = session.slots.findIndex((each) => each.id === slot.id)
-          return draft && photo ? <BoxPhoto key={`photo-${slot.id}`} mode={session.mode} boxes={session.boxes} slot={slot} index={index} photo={photo} framing={draft} /> : null
+          return photo ? <BoxPhoto key={`photo-${slot.id}`} mode={session.mode} boxes={session.boxes} slot={slot} index={index} photo={photo} framing={framingOf(slot.id)} /> : null
         })}
         {filled.map((slot) => {
           const isSelected = slot.id === selected
@@ -280,7 +287,6 @@ export function useFramingEditor(
               onPointerMove={move}
               onPointerUp={end}
               onPointerCancel={end}
-              onLostPointerCapture={end}
               className="group absolute cursor-move touch-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               style={{
                 left: pct(slot.left, SHEET.width),
@@ -312,7 +318,6 @@ export function useFramingEditor(
                   onPointerMove={move}
                   onPointerUp={end}
                   onPointerCancel={end}
-                  onLostPointerCapture={end}
                   className={cn(
                     'absolute top-full left-1/2 -translate-x-1/2 cursor-grab touch-none rounded-full shadow',
                     tv ? 'mt-4 size-12 border-4 border-ink bg-white' : 'mt-3 size-5 border-2 border-white bg-ink',
@@ -367,7 +372,7 @@ export function useFramingEditor(
         ) : null}
       </div>
     ) : null
-    return { overlay: enabled ? overlay : null, controls: tvControls, onPreviewShown: setShown }
+    return { overlay: enabled ? overlay : null, controls: tvControls }
   }
 
   const controls = enabled ? (
@@ -395,6 +400,6 @@ export function useFramingEditor(
     </div>
   ) : null
 
-  return { overlay, controls, onPreviewShown: setShown }
+  return { overlay, controls }
 }
 
