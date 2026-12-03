@@ -59,6 +59,8 @@ export const shareStateSchema = z.strictObject({
   url: z.string().max(200).nullable(),
   /** The open event's gallery link for the operator's QR (`/e/<token>`); `null` with no event or no server. */
   galleryUrl: z.string().max(200).nullable(),
+  /** The automatic Windows hotspot setup at app start could not read it or turn it on (laptop notice). */
+  hotspotFailed: z.boolean(),
 })
 
 export type ShareState = z.infer<typeof shareStateSchema>

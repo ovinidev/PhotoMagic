@@ -6,9 +6,9 @@ import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, withPrinterSettings, type Printer } from './print'
-import { readConfig } from './persist'
+import { readConfig, saveShare } from './persist'
 import { createSession, saveFramedPhotos, saveMontage } from './session'
-import { createShareService } from './share'
+import { createShareService, readWindowsHotspot, syncWindowsHotspot } from './share'
 import { createUpdater } from './updater'
 import {
   createFixtureDisplaySource,
@@ -67,6 +67,20 @@ if (!app.requestSingleInstanceLock()) {
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
+    // The share Wi-Fi follows the Windows Mobile Hotspot, which is turned on if it is off (DESIGN §17).
+    // Never awaited: PowerShell is killed after 30 s and startup goes on. E2E never touches the real hotspot.
+    if (!flags.e2e) {
+      void syncWindowsHotspot({
+        read: () => readWindowsHotspot({ start: true }),
+        settings: share.settings,
+        save: async (next) => {
+          await saveShare(userData, next)
+          await share.apply(next)
+        },
+      })
+        .then((result) => share.setHotspotFailed(result === 'failed'))
+        .catch(() => share.setHotspotFailed(true))
+    }
     app.on('will-quit', () => void share.stop())
     const printerHandle = createPrinter(flags, userData)
     const printerMonitor = createPrinterMonitor({ printer: printerHandle.printer, intervalMs: printerHandle.pollMs, onChange: broadcastPrinterStatus })

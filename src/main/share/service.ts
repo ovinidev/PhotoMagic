@@ -25,6 +25,7 @@ export function createShareService(deps: ShareServiceDeps) {
   let host: string | null = null
   let error: ShareState['error'] = null
   let current: string | null = null
+  let hotspotFailed = false
   // One start/stop at a time: two quick saves never leave two servers on the port.
   let queue: Promise<unknown> = Promise.resolve()
 
@@ -40,6 +41,7 @@ export function createShareService(deps: ShareServiceDeps) {
       wifiQr: settings.enabled && ssid ? wifiQrText(settings.wifi) : null,
       url: running && current && host ? sharePageUrl(host, settings.port, current) : null,
       galleryUrl: running && host && gallery.current() ? galleryPageUrl(host, settings.port, gallery.current()!.token) : null,
+      hotspotFailed,
     }
   }
   const emit = () => deps.onChange(state())
@@ -81,6 +83,12 @@ export function createShareService(deps: ShareServiceDeps) {
         settings = next
         await restart()
       }),
+    /** How the automatic hotspot setup at app start went; settings saved afterwards clear the notice. */
+    setHotspotFailed(failed: boolean): void {
+      if (hotspotFailed === failed) return
+      hotspotFailed = failed
+      emit()
+    },
     /** A montage was saved: it becomes the round's link. */
     publish(file: SharedFile): void {
       current = registry.add(file)

@@ -5,11 +5,15 @@ import { windowsHotspotSchema, type WindowsHotspot } from '@shared/share'
 /**
  * Reads the Windows Mobile Hotspot's name, passphrase and state through the WinRT tethering API
  * (DESIGN §17). Any connection profile will do, and the internet one is tried first: at a party there
- * is usually no internet. The output holds the passphrase, so neither it nor an error is ever logged.
+ * is usually no internet. With `start`, a hotspot that is off is turned on first
+ * (`StartTetheringAsync`, waited up to 15 s) and the state printed is the one after that attempt.
+ * The output holds the passphrase, so neither it nor an error is ever logged.
  */
-export const HOTSPOT_SCRIPT = `
+export function hotspotScript({ start = false }: { start?: boolean } = {}): string {
+  return `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$start = $${start ? 'true' : 'false'}
 $network = [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
 $tethering = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime]
 $profiles = @($network::GetInternetConnectionProfile()) + @($network::GetConnectionProfiles()) | Where-Object { $_ }
@@ -17,12 +21,21 @@ foreach ($candidate in $profiles) {
   try {
     $manager = $tethering::CreateFromConnectionProfile($candidate)
     $access = $manager.GetCurrentAccessPointConfiguration()
+    if ($start -and [string]$manager.TetheringOperationalState -eq 'Off') {
+      try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $result = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime]
+        $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' } | Select-Object -First 1
+        $null = $asTask.MakeGenericMethod($result).Invoke($null, @($manager.StartTetheringAsync())).Wait(15000)
+      } catch { }
+    }
     @{ ssid = $access.Ssid; password = $access.Passphrase; state = [string]$manager.TetheringOperationalState } | ConvertTo-Json -Compress
     exit 0
   } catch { }
 }
 '{"noProfile":true}'
 `
+}
 
 const outputSchema = z.union([z.object({ noProfile: z.literal(true) }), z.object({ ssid: z.string(), password: z.string(), state: z.string() })])
 
@@ -43,18 +56,26 @@ export function parseHotspotOutput(stdout: string): WindowsHotspot {
   return result.success ? result.data : failed
 }
 
-function runPowerShell(script: string): Promise<string> {
+function runPowerShell(script: string, timeout: number): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 15_000, windowsHide: true, encoding: 'utf8' }, (error, stdout) =>
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout, windowsHide: true, encoding: 'utf8' }, (error, stdout) =>
       error ? reject(new Error('PowerShell failed')) : resolve(stdout),
     )
   })
 }
 
-export async function readWindowsHotspot({ platform = process.platform, run = runPowerShell }: { platform?: NodeJS.Platform; run?: (script: string) => Promise<string> } = {}): Promise<WindowsHotspot> {
+/**
+ * The hotspot's name, passphrase and state; `start` also turns it on when it is off. PowerShell is
+ * killed after 15 s (30 s with `start`), which answers `failed`.
+ */
+export async function readWindowsHotspot({
+  platform = process.platform,
+  start = false,
+  run = runPowerShell,
+}: { platform?: NodeJS.Platform; start?: boolean; run?: (script: string, timeout: number) => Promise<string> } = {}): Promise<WindowsHotspot> {
   if (platform !== 'win32') return { status: 'unavailable', reason: 'not-windows' }
   try {
-    return parseHotspotOutput(await run(HOTSPOT_SCRIPT))
+    return parseHotspotOutput(await run(hotspotScript({ start }), start ? 30_000 : 15_000))
   } catch {
     return { status: 'unavailable', reason: 'failed' }
   }

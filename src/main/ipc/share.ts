@@ -13,6 +13,8 @@ export function registerShareHandlers({ share, userData, isGuestWindow }: { shar
   handleInvoke(IPC_CHANNELS.shareSaveSettings, async (settings, event) => {
     if (isGuestWindow(event.sender)) return share.state()
     await saveShare(userData, settings)
+    // The operator saved the Wi-Fi by hand (the `Usar Hotspot do Windows` fallback): the startup notice goes.
+    share.setHotspotFailed(false)
     return share.apply(settings)
   })
 }

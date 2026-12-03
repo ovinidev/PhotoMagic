@@ -16,6 +16,16 @@ describe('readWindowsHotspot (DESIGN §17)', () => {
     }
   })
 
+  it('turns the hotspot on only when asked, with a longer timeout', async () => {
+    const run = vi.fn(async (_script: string, _timeout: number) => OUTPUT)
+    await readWindowsHotspot({ platform: 'win32', run })
+    await readWindowsHotspot({ platform: 'win32', start: true, run })
+    expect(run.mock.calls.map(([script, timeout]) => [script.includes('$start = $true'), script.includes('StartTetheringAsync'), timeout])).toEqual([
+      [false, true, 15_000],
+      [true, true, 30_000],
+    ])
+  })
+
   it('never runs PowerShell outside Windows', async () => {
     const run = vi.fn(async () => OUTPUT)
     await expect(readWindowsHotspot({ platform: 'linux', run })).resolves.toEqual({ status: 'unavailable', reason: 'not-windows' })

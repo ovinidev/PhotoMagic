@@ -56,7 +56,13 @@ export function ShareSettingsCard() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
+  // Reloaded when main's saved Wi-Fi changes while the panel is closed (the Windows hotspot synced at
+  // app start), and when the panel closes, so it always opens on what is saved and a Save never writes
+  // back an older Wi-Fi.
+  const savedWifi = `${state?.ssid ?? ''}
+${state?.wifiQr ?? ''}`
   useEffect(() => {
+    if (open) return
     let active = true
     window.fotomagica.share
       .getSettings()
@@ -69,7 +75,7 @@ export function ShareSettingsCard() {
     return () => {
       active = false
     }
-  }, [])
+  }, [savedWifi, open])
 
   if (loadError) return <p className="text-sm text-danger">{SHARE_COPY.loadError}</p>
   if (!form) return <p className="text-sm text-ink-soft">{SHARE_COPY.loading}</p>
@@ -134,6 +140,11 @@ export function ShareSettingsCard() {
           {C.title}
         </h2>
         {open ? null : status}
+        {!open && state?.hotspotFailed ? (
+          <p role="alert" data-testid="hotspot-auto-failed" className="text-sm text-danger">
+            {C.hotspotAutoFailed}
+          </p>
+        ) : null}
       </div>
       <Button variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {C.open}

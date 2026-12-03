@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareState } from '@shared/ipc'
 import { defaultShareSettings } from '@shared/share'
@@ -16,6 +16,7 @@ const RUNNING: ShareState = {
   wifiQr: 'WIFI:T:WPA;S:Festa;P:segredo;;',
   url: 'http://192.168.137.1:8787/p/abc',
   galleryUrl: 'http://192.168.137.1:8787/e/xyz',
+  hotspotFailed: false,
 }
 
 describe('ShareQrPanel (DESIGN §17)', () => {
@@ -82,6 +83,26 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText(/Confira a porta/)).toBeInTheDocument()
     expect(api.share.saveSettings).not.toHaveBeenCalled()
+  })
+})
+
+describe('ShareSettingsCard: automatic Windows hotspot at app start (DESIGN §17)', () => {
+  it('shows a plain notice when main could not turn the hotspot on', async () => {
+    stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, hotspotFailed: true }) } })
+    render(<ShareSettingsCard />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível ligar o Hotspot do Windows sozinho')
+  })
+
+  it('opens on the Wi-Fi main saved from the hotspot after the card loaded', async () => {
+    let saved = defaultShareSettings()
+    const { pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
+    render(<ShareSettingsCard />)
+    await screen.findByRole('button', { name: 'Configurar' })
+    saved = { ...saved, wifi: { ...saved.wifi, ssid: 'NOTEBOOK 1234', password: 'senha-teste' } }
+    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
+    await waitFor(() => expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toHaveValue('NOTEBOOK 1234'))
+    expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('senha-teste')
   })
 })
 
