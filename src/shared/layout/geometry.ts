@@ -124,7 +124,7 @@ export function planSlot(slot: PhotoSlot, photo: Size, framing: Framing = DEFAUL
  * Where the whole upright photo sits inside the slot's box once a plan runs, as one rigid move: the
  * photo, `width × height` sheet pixels, turned clockwise by `rotation` around its own center, with that
  * center at (`x`, `y`) from the box center, in the box's axes (before the slot's angle). The composer
- * runs the plan with sharp; the laptop draws the same placement with a CSS transform inside a box that
+ * runs the plan with sharp; the renderer draws the same placement with a CSS transform inside a box that
  * clips to the slot, so the drag is local and the two agree (DESIGN §8).
  */
 export type PhotoPlacement = { width: number; height: number; x: number; y: number; rotation: number }
@@ -148,16 +148,24 @@ export function photoPlacement(plan: SlotPlan): PhotoPlacement {
 }
 
 /**
- * The placement as CSS for an image absolutely positioned at the center of a box of `box` size:
- * size in percent of the box and the transform (percent translations are of the image's own size,
- * so the result does not depend on how large the preview is drawn).
+ * The placement as CSS for an image absolutely positioned in `frame` (sheet px, upright): its center
+ * and size in percent of the frame, and one rotation that already includes the slot's angle. The
+ * image needs no turned wrapper of its own, only the frame that clips it.
  */
-export function photoPlacementCss(placement: PhotoPlacement, box: Size): { width: string; height: string; transform: string } {
+export function photoPlacementCss(placement: PhotoPlacement, slot: Slot, frame: Rect): { left: string; top: string; width: string; height: string; transform: string } {
   const pct = (value: number) => `${round6(value * 100)}%`
+  const radians = (slot.angle * Math.PI) / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  const center = slotCenter(slot)
+  const x = center.x + placement.x * cos - placement.y * sin
+  const y = center.y + placement.x * sin + placement.y * cos
   return {
-    width: pct(placement.width / box.width),
-    height: pct(placement.height / box.height),
-    transform: `translate(-50%, -50%) translate(${pct(placement.x / placement.width)}, ${pct(placement.y / placement.height)}) rotate(${round6(placement.rotation)}deg)`,
+    left: pct((x - frame.left) / frame.width),
+    top: pct((y - frame.top) / frame.height),
+    width: pct(placement.width / frame.width),
+    height: pct(placement.height / frame.height),
+    transform: `translate(-50%, -50%) rotate(${round6(normalizeAngle(slot.angle + placement.rotation))}deg)`,
   }
 }
 

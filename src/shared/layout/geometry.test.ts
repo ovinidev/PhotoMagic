@@ -198,8 +198,13 @@ describe('photoPlacement (local framing preview, DESIGN §8)', () => {
     }
   })
 
-  it('writes the placement as size-independent CSS', () => {
-    const css = photoPlacementCss({ width: 800, height: 400, x: 80, y: -20, rotation: 90 }, { width: 400, height: 200 })
-    expect(css).toEqual({ width: '200%', height: '200%', transform: 'translate(-50%, -50%) translate(10%, -5%) rotate(90deg)' })
+  it('writes the placement as size-independent CSS in an upright frame, slot angle included', () => {
+    const placement = { width: 800, height: 400, x: 80, y: -20, rotation: 90 }
+    const slot = { ...TWO_STRIPS_SEED[0]!, left: 100, top: 200, width: 400, height: 200, angle: 0 }
+    const frame = { left: 100, top: 200, width: 400, height: 200 }
+    expect(photoPlacementCss(placement, slot, frame)).toEqual({ left: '70%', top: '40%', width: '200%', height: '200%', transform: 'translate(-50%, -50%) rotate(90deg)' })
+    // A card turned a quarter: its box stands upright, so the offset and the turn go with the card.
+    const turned = photoPlacementCss(placement, { ...slot, angle: 270 }, { left: 200, top: 100, width: 200, height: 400 })
+    expect(turned).toEqual({ left: '40%', top: '30%', width: '400%', height: '100%', transform: 'translate(-50%, -50%) rotate(0deg)' })
   })
 })

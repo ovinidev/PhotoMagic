@@ -73,7 +73,7 @@ export function createSession(deps: SessionDeps): Session {
   let round = freshRound()
   let timer: Timer = 0
   let copies = 1
-  let preview: SessionPreview = { revision: 0, jpeg: null }
+  let preview: SessionPreview = { revision: 0, jpeg: null, framings: {} }
   /** Identifies the event and round a preview job belongs to; a stale job is dropped. */
   let generation = 0
   let queue: Promise<void> = Promise.resolve()
@@ -125,9 +125,10 @@ export function createSession(deps: SessionDeps): Session {
       .then(async () => {
         if (pendingFor === job) pendingFor = null
         if (job !== generation || !event) return
-        const jpeg = await deps.render(sheetInput(event, round), { kind: 'preview' })
+        const input = sheetInput(event, round)
+        const jpeg = await deps.render(input, { kind: 'preview' })
         if (job !== generation) return
-        preview = { revision: preview.revision + 1, jpeg }
+        preview = { revision: preview.revision + 1, jpeg, framings: { ...input.framings } }
         notify()
       })
       .catch((error: unknown) => deps.onError?.(error))
@@ -169,7 +170,7 @@ export function createSession(deps: SessionDeps): Session {
     start: (next) => {
       event = next
       copies = 1
-      preview = { revision: preview.revision, jpeg: null }
+      preview = { revision: preview.revision, jpeg: null, framings: {} }
       resetRound()
       return notify()
     },
@@ -178,7 +179,7 @@ export function createSession(deps: SessionDeps): Session {
       event = null
       generation++
       round = freshRound()
-      preview = { revision: preview.revision, jpeg: null }
+      preview = { revision: preview.revision, jpeg: null, framings: {} }
       return notify()
     },
 
