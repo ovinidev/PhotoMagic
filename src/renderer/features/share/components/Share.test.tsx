@@ -128,6 +128,8 @@ describe('ShareSettingsCard: Wi-Fi password and Windows hotspot (DESIGN §17)', 
     fireEvent.click(screen.getByRole('button', { name: 'Usar Hotspot do Windows' }))
     expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toBeDisabled()
     expect(screen.getByLabelText('Senha do Wi-Fi')).toBeDisabled()
+    // Salvar waits too: a save would unlock the fields before the late read lands on them.
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
     answer({ status: 'ok', ssid: 'Notebook 1234', password: 'senha-de-teste', active: true })
     await waitFor(() => expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toBeEnabled())
     expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toHaveValue('Notebook 1234')

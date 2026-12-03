@@ -208,7 +208,7 @@ export function ShareSettingsCard() {
                     <Button variant="ghost" onClick={() => setOpen(false)}>
                       {C.close}
                     </Button>
-                    <Button onClick={save} disabled={saving}>
+                    <Button onClick={save} disabled={saving || reading}>
                       {C.save}
                     </Button>
                   </div>
