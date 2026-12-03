@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareState } from '@shared/ipc'
 import { defaultShareSettings } from '@shared/share'
 import { SHARE_OFF, stubBridge } from '@renderer/test/bridge'
@@ -65,10 +65,10 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
     fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
     fireEvent.change(screen.getByLabelText('Nome do Wi-Fi (SSID)'), { target: { value: 'Festa' } })
-    fireEvent.change(screen.getByLabelText('Senha do Wi-Fi'), { target: { value: 'segredo' } })
+    fireEvent.change(screen.getByLabelText('Senha do Wi-Fi'), { target: { value: 'segredo-da-festa' } })
     fireEvent.change(screen.getByLabelText('Endereço do notebook'), { target: { value: '192.168.137.1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    const expected = { ...defaultShareSettings(), enabled: true, hostOverride: '192.168.137.1', wifi: { ...defaultShareSettings().wifi, ssid: 'Festa', password: 'segredo' } }
+    const expected = { ...defaultShareSettings(), enabled: true, hostOverride: '192.168.137.1', wifi: { ...defaultShareSettings().wifi, ssid: 'Festa', password: 'segredo-da-festa' } }
     await waitFor(() => expect(api.share.saveSettings).toHaveBeenCalledWith(expected))
     expect(await screen.findByText(/Ativo em http:\/\/192\.168\.137\.1:8787/)).toBeInTheDocument()
   })
@@ -82,6 +82,58 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText(/Confira a porta/)).toBeInTheDocument()
     expect(api.share.saveSettings).not.toHaveBeenCalled()
+  })
+})
+
+describe('ShareSettingsCard: Wi-Fi password and Windows hotspot (DESIGN §17)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const saved = { ...defaultShareSettings(), enabled: true, wifi: { ssid: 'evento', password: '123', security: 'WPA' as const, hidden: true } }
+  const open = async (userAgent = 'Mozilla/5.0 (Windows NT 10.0)') => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    render(<ShareSettingsCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
+  }
+
+  it('loads a short saved password, says what is wrong and does not save it', async () => {
+    const { api } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
+    await open()
+    expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('123')
+    expect(screen.getByText('A senha WPA precisa ter de 8 a 63 caracteres.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(screen.getByTestId('share-status')).toHaveTextContent('A senha WPA precisa ter de 8 a 63 caracteres.')
+    expect(api.share.saveSettings).not.toHaveBeenCalled()
+  })
+
+  it('fills the form from the Windows hotspot and saves it', async () => {
+    const { api } = stubBridge({
+      share: { getSettings: () => Promise.resolve(saved), readWindowsHotspot: () => Promise.resolve({ status: 'ok', ssid: 'Notebook 1234', password: 'senha-de-teste', active: true }) },
+    })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar Hotspot do Windows' }))
+    await waitFor(() => expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toHaveValue('Notebook 1234'))
+    expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('senha-de-teste')
+    expect(screen.getByLabelText('Rede oculta')).not.toBeChecked()
+    expect(screen.getByTestId('hotspot-status')).toHaveTextContent('copiados do Hotspot do Windows. Clique em Salvar.')
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(api.share.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ wifi: { ssid: 'Notebook 1234', password: 'senha-de-teste', security: 'WPA', hidden: false } }))
+  })
+
+  it('warns when the hotspot is off, and keeps the form when it cannot be read', async () => {
+    const { api } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar Hotspot do Windows' }))
+    await waitFor(() => expect(screen.getByTestId('hotspot-status')).toHaveTextContent('Não foi possível ler o Hotspot do Windows'))
+    expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toHaveValue('evento')
+    api.share.readWindowsHotspot.mockResolvedValueOnce({ status: 'ok', ssid: 'Notebook 1234', password: 'senha-de-teste', active: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Usar Hotspot do Windows' }))
+    await waitFor(() => expect(screen.getByTestId('hotspot-status')).toHaveTextContent('está desligado'))
+  })
+
+  it('offers no hotspot button outside Windows', async () => {
+    stubBridge()
+    await open('Mozilla/5.0 (X11; Linux x86_64)')
+    expect(screen.queryByRole('button', { name: 'Usar Hotspot do Windows' })).toBeNull()
   })
 })
 

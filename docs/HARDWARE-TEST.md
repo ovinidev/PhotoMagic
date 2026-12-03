@@ -90,7 +90,7 @@ Guests scan two QR codes on the TV print screen: first they join the party Wi-Fi
 ### Option A: Windows Mobile Hotspot
 
 1. Settings → Network & Internet → Mobile hotspot. Set **Network name** and **Network password** (Edit), band 2.4 GHz for older phones, and turn it **On**. The notebook gets `192.168.137.1` on that network.
-2. In the app, `Foto no celular`: tick `Mostrar QR code para baixar a foto`, type the same SSID and password, security `WPA/WPA2`, leave `Endereço do notebook` empty (it detects `192.168.137.1`) and the port at `8787`. Click `Salvar`. The status line must say `Ativo em http://192.168.137.1:8787`.
+2. In the app, `Foto no celular`: tick `Mostrar QR code para baixar a foto`, click `Usar Hotspot do Windows` (or type the same SSID and password, at least 8 characters, security `WPA/WPA2`), leave `Endereço do notebook` empty (it detects `192.168.137.1`) and the port at `8787`. Click `Salvar`. The status line must say `Ativo em http://192.168.137.1:8787`.
 3. **Firewall prompt.** The first time the server starts, Windows Defender Firewall asks whether `Foto Mágica` may communicate on networks. Tick **Private networks** and click Allow. If it was dismissed or denied, phones will time out. Fix it in Windows Security → Firewall & network protection → Allow an app through firewall → `Foto Mágica` → tick Private, or in an admin PowerShell:
    `New-NetFirewallRule -DisplayName "Foto Magica photo" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private,Public`
    The hotspot network can be classed as Public. Use the rule above, or set the adapter to Private.

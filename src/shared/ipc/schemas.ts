@@ -4,7 +4,7 @@ import type { DisplayInfo, GuestChoice } from '../displays'
 import { WEBCAM_CONTROL_IDS, WHITE_BALANCE_MODES, type WebcamCapabilities, type WebcamValues } from '../webcam'
 import { EVENT_NAME_MAX_LENGTH, isMontageFileName } from '../files'
 import { FRAMING_ROTATION_RANGE, PRINT_MODES, ZOOM_RANGE, type Framing } from '../layout'
-import { shareSettingsSchema } from '../share/settings'
+import { hasInvalidWpaPassword, shareSettingsSchema } from '../share/settings'
 
 /** `app:get-version` takes no input. */
 export const appGetVersionInputSchema = z.undefined()
@@ -64,7 +64,7 @@ export const shareStateSchema = z.strictObject({
 export type ShareState = z.infer<typeof shareStateSchema>
 
 export const shareSettingsOutputSchema = shareSettingsSchema
-export const shareSaveInputSchema = shareSettingsSchema
+export const shareSaveInputSchema = shareSettingsSchema.refine((settings) => !hasInvalidWpaPassword(settings), { path: ['wifi', 'password'], message: 'WPA password needs 8 to 63 characters' })
 
 /** Channels that take no input. */
 export const noInputSchema = z.undefined()

@@ -44,6 +44,7 @@ export const IPC_CHANNELS = {
   shareGetSettings: 'share:get-settings',
   shareSaveSettings: 'share:save-settings',
   shareGetState: 'share:get-state',
+  shareReadWindowsHotspot: 'share:read-windows-hotspot',
   // send: renderer → main, no answer
   cameraReport: 'camera:report',
   cameraReportDevices: 'camera:report-devices',

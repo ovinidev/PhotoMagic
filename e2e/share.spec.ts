@@ -7,7 +7,7 @@ import { E2E_SHARE_PORT, enableShare } from './share'
 
 test.describe('offline photo download (DESIGN §17)', () => {
   test('each TV QR serves only the original photos from its own round', async ({ app, operatorWindow, dirs }) => {
-    await enableShare(operatorWindow, { ssid: 'Festa;1', password: 'a:b' })
+    await enableShare(operatorWindow, { ssid: 'Festa;1', password: 'a:b-festa' })
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 3)
     await expect(tv.getByTestId('share-qr')).toHaveCount(0)
@@ -16,7 +16,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
 
     await expect(tv.getByText('1. Conecte-se ao Wi-Fi')).toBeVisible()
     await expect(tv.getByText('2. Escaneie para baixar')).toBeVisible()
-    await expect(tv.getByTestId('share-qr-wifi')).toHaveAttribute('data-qr-text', String.raw`WIFI:T:WPA;S:Festa\;1;P:a\:b;;`)
+    await expect(tv.getByTestId('share-qr-wifi')).toHaveAttribute('data-qr-text', String.raw`WIFI:T:WPA;S:Festa\;1;P:a\:b-festa;;`)
     await expect(tv.getByTestId('share-qr-link').locator('img')).toBeVisible()
     const url = await tv.getByTestId('share-qr-link').getAttribute('data-qr-text')
     expect(url).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${E2E_SHARE_PORT}/p/[A-Za-z0-9_-]{22}$`))

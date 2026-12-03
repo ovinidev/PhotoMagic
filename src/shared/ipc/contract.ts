@@ -47,6 +47,7 @@ import {
   webcamSetInputSchema,
   webcamStateSchema,
 } from './schemas'
+import { windowsHotspotSchema } from '../share/settings'
 
 /**
  * One entry per `invoke` channel: the Zod schema of what the renderer sends and of what main returns.
@@ -94,6 +95,7 @@ export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.shareGetSettings]: { input: noInputSchema, output: shareSettingsOutputSchema },
   [IPC_CHANNELS.shareSaveSettings]: { input: shareSaveInputSchema, output: shareStateSchema },
   [IPC_CHANNELS.shareGetState]: { input: noInputSchema, output: shareStateSchema },
+  [IPC_CHANNELS.shareReadWindowsHotspot]: { input: noInputSchema, output: windowsHotspotSchema },
 } as const satisfies Record<string, { input: z.ZodType; output: z.ZodType }>
 
 /** Renderer → main, fire and forget. The preload validates before sending, main again on arrival. */
