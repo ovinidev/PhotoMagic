@@ -34,8 +34,10 @@ export function useRoundPhotos(taken: number): Partial<Record<PhotoIndex, RoundP
           if (!active || !bitmap || urls.current.has(index)) return
           const url = URL.createObjectURL(blob)
           urls.current.set(index, url)
-          setPhotos((current) => ({ ...current, [index]: { url, width: bitmap.width, height: bitmap.height } }))
+          // Read the size now: the updater runs later, after close() has zeroed it.
+          const { width, height } = bitmap
           bitmap.close()
+          setPhotos((current) => ({ ...current, [index]: { url, width, height } }))
         })
         .catch(() => {})
     }

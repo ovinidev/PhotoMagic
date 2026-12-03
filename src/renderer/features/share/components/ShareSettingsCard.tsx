@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { WIFI_SECURITIES, shareSettingsSchema, type ShareSettings } from '@shared/share'
+import { WIFI_SECURITIES, hasInvalidWpaPassword, shareSettingsSchema, type ShareSettings, type WindowsHotspot } from '@shared/share'
 import { Button } from '@renderer/shared/components/ui/button'
 import { cn } from '@renderer/shared/utils/cn'
 import { SHARE_COPY } from '../copy'
@@ -12,7 +12,12 @@ const FIELD = cn(
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50',
 )
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
+const HOTSPOT_MESSAGE = { reading: C.hotspotReading, filled: C.hotspotFilled, off: C.hotspotOff, unavailable: C.hotspotUnavailable } as const
+
+/** The Mobile Hotspot is a Windows feature; elsewhere the button would only ever fail. */
+const onWindows = () => navigator.userAgent.includes('Windows')
+
+function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: (id: string) => ReactNode }) {
   const id = useId()
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -21,6 +26,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       </label>
       {children(id)}
       {hint ? <p className="text-xs text-ink-soft">{hint}</p> : null}
+      {error ? <p className="text-xs text-danger">{error}</p> : null}
     </div>
   )
 }
@@ -36,7 +42,8 @@ export function ShareSettingsCard() {
   const [state, setState] = useShareState()
   const [form, setForm] = useState<ShareSettings | null>(null)
   const [port, setPort] = useState('')
-  const [notice, setNotice] = useState<'saved' | 'invalid' | null>(null)
+  const [notice, setNotice] = useState<'saved' | 'invalid' | 'wpa' | null>(null)
+  const [hotspot, setHotspot] = useState<'reading' | 'filled' | 'off' | 'unavailable' | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [open, setOpen] = useState(false)
@@ -73,10 +80,28 @@ export function ShareSettingsCard() {
   }
   const updateWifi = (patch: Partial<ShareSettings['wifi']>) => update({ wifi: { ...form.wifi, ...patch } })
 
+  const useHotspot = () => {
+    setHotspot('reading')
+    window.fotomagica.share
+      .readWindowsHotspot()
+      .catch((): WindowsHotspot => ({ status: 'unavailable', reason: 'failed' }))
+      .then((result) => {
+        if (result.status !== 'ok') return setHotspot('unavailable')
+        const { ssid, password, active } = result
+        setForm((current) => current && { ...current, wifi: { ssid, password, security: 'WPA', hidden: false } })
+        setNotice(null)
+        setHotspot(active ? 'filled' : 'off')
+      })
+  }
+
   const save = () => {
     const parsed = shareSettingsSchema.safeParse({ ...form, port: Number(port), hostOverride: form.hostOverride.trim() })
     if (!parsed.success) {
       setNotice('invalid')
+      return
+    }
+    if (hasInvalidWpaPassword(parsed.data)) {
+      setNotice('wpa')
       return
     }
     setSaving(true)
@@ -86,15 +111,19 @@ export function ShareSettingsCard() {
         setState(next)
         setForm(parsed.data)
         setNotice('saved')
+        setHotspot(null)
       })
       .catch(() => setNotice('invalid'))
       .finally(() => setSaving(false))
   }
 
   const off = !form.enabled
+  const reading = hotspot === 'reading'
+  const failed = notice === 'invalid' || notice === 'wpa'
+  const wpaError = hasInvalidWpaPassword(form) ? C.wpaPassword : null
   const status = (
-    <p role="status" data-testid="share-status" className={cn('min-w-0 text-sm', state?.status === 'error' || notice === 'invalid' ? 'text-danger' : 'text-ink-soft')}>
-      {notice === 'invalid' ? C.invalid : state ? SHARE_COPY.status(state) : null}
+    <p role="status" data-testid="share-status" className={cn('min-w-0 text-sm', state?.status === 'error' || failed ? 'text-danger' : 'text-ink-soft')}>
+      {notice === 'invalid' ? C.invalid : notice === 'wpa' ? C.wpaPassword : state ? SHARE_COPY.status(state) : null}
       {notice === 'saved' ? ` · ${C.saved}` : null}
     </p>
   )
@@ -122,15 +151,15 @@ export function ShareSettingsCard() {
                   {C.enabled}
                 </label>
                 <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  <Field label={C.ssid}>{(id) => <input id={id} className={FIELD} disabled={off} maxLength={32} autoComplete="off" value={form.wifi.ssid} onChange={(event) => updateWifi({ ssid: event.target.value })} />}</Field>
-                  <Field label={C.password}>
+                  <Field label={C.ssid}>{(id) => <input id={id} className={FIELD} disabled={off || reading} maxLength={32} autoComplete="off" value={form.wifi.ssid} onChange={(event) => updateWifi({ ssid: event.target.value })} />}</Field>
+                  <Field label={C.password} error={wpaError}>
                     {(id) => (
-                      <input id={id} className={FIELD} disabled={off || form.wifi.security === 'nopass'} maxLength={63} autoComplete="off" value={form.wifi.password} onChange={(event) => updateWifi({ password: event.target.value })} />
+                      <input id={id} className={FIELD} disabled={off || reading || form.wifi.security === 'nopass'} maxLength={63} autoComplete="off" value={form.wifi.password} onChange={(event) => updateWifi({ password: event.target.value })} />
                     )}
                   </Field>
                   <Field label={C.security}>
                     {(id) => (
-                      <select id={id} className={cn(FIELD, 'cursor-pointer')} disabled={off} value={form.wifi.security} onChange={(event) => updateWifi({ security: event.target.value as ShareSettings['wifi']['security'] })}>
+                      <select id={id} className={cn(FIELD, 'cursor-pointer')} disabled={off || reading} value={form.wifi.security} onChange={(event) => updateWifi({ security: event.target.value as ShareSettings['wifi']['security'] })}>
                         {WIFI_SECURITIES.map((option) => (
                           <option key={option} value={option}>
                             {C.securities[option]}
@@ -159,17 +188,27 @@ export function ShareSettingsCard() {
                     )}
                   </Field>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm text-ink">
-                    <input type="checkbox" className="size-5 cursor-pointer accent-ink" disabled={off} checked={form.wifi.hidden} onChange={(event) => updateWifi({ hidden: event.target.checked })} />
+                    <input type="checkbox" className="size-5 cursor-pointer accent-ink" disabled={off || reading} checked={form.wifi.hidden} onChange={(event) => updateWifi({ hidden: event.target.checked })} />
                     {C.hidden}
                   </label>
                 </div>
+                {onWindows() ? (
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Button variant="ghost" onClick={useHotspot} disabled={off || reading}>
+                      {C.useHotspot}
+                    </Button>
+                    <p role="status" data-testid="hotspot-status" className={cn('min-w-0 flex-1 text-sm', hotspot === 'unavailable' || hotspot === 'off' ? 'text-danger' : 'text-ink-soft')}>
+                      {hotspot ? HOTSPOT_MESSAGE[hotspot] : C.hotspotHint}
+                    </p>
+                  </div>
+                ) : null}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   {status}
                   <div className="flex gap-3">
                     <Button variant="ghost" onClick={() => setOpen(false)}>
                       {C.close}
                     </Button>
-                    <Button onClick={save} disabled={saving}>
+                    <Button onClick={save} disabled={saving || reading}>
                       {C.save}
                     </Button>
                   </div>

@@ -33,6 +33,13 @@ export const SHARE_COPY = {
     close: 'Fechar',
     save: 'Salvar',
     saved: 'Salvo',
+    useHotspot: 'Usar Hotspot do Windows',
+    hotspotHint: 'O nome e a senha precisam ser iguais aos do Hotspot móvel do Windows.',
+    hotspotReading: 'Lendo o Hotspot do Windows…',
+    hotspotFilled: 'Nome e senha copiados do Hotspot do Windows. Clique em Salvar.',
+    hotspotOff: 'Nome e senha copiados, mas o Hotspot do Windows está desligado. Ligue-o e clique em Salvar.',
+    hotspotUnavailable: 'Não foi possível ler o Hotspot do Windows. Confira o Hotspot móvel nas Configurações ou digite o nome e a senha.',
+    wpaPassword: 'A senha WPA precisa ter de 8 a 63 caracteres, sem acentos nem emoji.',
     invalid: 'Confira a porta (1024 a 65535) e o endereço (ex.: 192.168.137.1)',
   },
   status: (state: ShareState): string => {

@@ -10,6 +10,9 @@ export type WifiSecurity = (typeof WIFI_SECURITIES)[number]
 
 export const DEFAULT_SHARE_PORT = 8787
 
+/** A WPA/WPA2 passphrase: 8 to 63 printable ASCII characters (IEEE 802.11i); phones refuse anything else. */
+const WPA_PASSPHRASE = /^[ -~]{8,63}$/
+
 const ipv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 
 export const shareSettingsSchema = z.strictObject({
@@ -26,6 +29,23 @@ export const shareSettingsSchema = z.strictObject({
 })
 
 export type ShareSettings = z.infer<typeof shareSettingsSchema>
+
+/**
+ * True when saving these settings would put a Wi-Fi QR no phone can join on the TV. Checked on save
+ * only: `shareSettingsSchema` still reads an older `config.json` with a short or empty password.
+ */
+export function hasInvalidWpaPassword({ enabled, wifi }: ShareSettings): boolean {
+  if (!enabled || wifi.security !== 'WPA' || wifi.ssid === '') return false
+  return !WPA_PASSPHRASE.test(wifi.password)
+}
+
+/** What `share:read-windows-hotspot` answers: the Windows Mobile Hotspot's own name and passphrase. */
+export const windowsHotspotSchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('ok'), ssid: z.string().min(1).max(32), password: z.string().max(63), active: z.boolean() }),
+  z.strictObject({ status: z.literal('unavailable'), reason: z.enum(['not-windows', 'no-profile', 'failed']) }),
+])
+
+export type WindowsHotspot = z.infer<typeof windowsHotspotSchema>
 
 export function defaultShareSettings(): ShareSettings {
   return { enabled: false, port: DEFAULT_SHARE_PORT, hostOverride: '', wifi: { ssid: '', password: '', security: 'WPA', hidden: false } }
