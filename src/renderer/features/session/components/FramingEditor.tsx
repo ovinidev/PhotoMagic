@@ -190,8 +190,9 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     const overlay = overlayRef.current
     if (!overlay) return
     const onWheel = (event: WheelEvent) => {
-      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-slot-id]')
-      const slotId = target?.dataset.slotId
+      // The rotate handle zooms its slot too, and never scrolls the page.
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-slot-id], [data-handle-for]')
+      const slotId = target?.dataset.slotId ?? target?.dataset.handleFor
       const { filled: slots, framingOf: current, apply: change } = wheelState.current
       if (!slotId || !slots.some((slot) => slot.id === slotId)) return
       event.preventDefault()
@@ -212,11 +213,16 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     if (event.button !== 0) return
     event.stopPropagation()
     setSelected(slot.id)
+    if (kind === 'rotate') {
+      // The handle is no focus target: keep focus on its slot instead of dropping it to the page.
+      event.preventDefault()
+      overlayRef.current?.querySelector<HTMLElement>(`[data-slot-id="${slot.id}"]`)?.focus({ preventScroll: true })
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     const point = toSheet(event)
     const running = gesture.current
-    // A second finger on the photo being dragged: pinch to zoom, twist to turn, both move it.
-    if (kind === 'pan' && running?.kind === 'pan' && running.slot.id === slot.id && running.pointerId !== event.pointerId) {
+    // A second finger on the same slot, on its photo or its handle: pinch to zoom, twist to turn, both move it.
+    if (running && running.kind !== 'pinch' && running.slot.id === slot.id && running.pointerId !== event.pointerId) {
       const first = pointers.current.get(running.pointerId) ?? running.start
       pointers.current.set(event.pointerId, point)
       gesture.current = { kind: 'pinch', slot: running.slot, origin: framingOf(slot.id), start: [first, point], pointerIds: [running.pointerId, event.pointerId] }

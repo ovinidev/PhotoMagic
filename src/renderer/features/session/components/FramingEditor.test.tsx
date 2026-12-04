@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { EventSession } from '@shared/ipc'
@@ -158,6 +158,49 @@ describe('useFramingEditor (RF09)', () => {
     fireEvent.pointerUp(handle, { pointerId: 2, button: 0, clientX: 549, clientY: 310 })
     expect(screen.getByTestId('framing-readout')).toHaveTextContent('Cima 1: zoom 1× · giro -90°')
     expect(api.session.setFraming).toHaveBeenCalledWith(expect.objectContaining({ slotId: 'top-1' }))
+  })
+
+  it('zooms with the wheel over the handle too, without scrolling the page', async () => {
+    stubBridge()
+    render(<Harness session={eventState({ taken: 3, phase: { kind: 'review' } })} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Enquadrar Cima 1' }))
+    const wheel = new WheelEvent('wheel', { deltaY: -500, bubbles: true, cancelable: true })
+    act(() => {
+      screen.getByTestId('framing-rotate-handle').dispatchEvent(wheel)
+    })
+    expect(wheel.defaultPrevented).toBe(true)
+    expect(screen.getByTestId('framing-readout')).toHaveTextContent(/Cima 1: zoom 2,7\d*× · giro 0°/)
+  })
+
+  it.each([
+    ['the handle first', 'handle', 'photo'],
+    ['the photo first', 'photo', 'handle'],
+  ] as const)('pinches to zoom with one finger on the handle, %s', (_name, first, second) => {
+    stubBridge()
+    render(<Harness surface="tv" session={eventState({ taken: 3, phase: { kind: 'review' } })} />)
+    vi.spyOn(screen.getByTestId('framing-overlay'), 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1844, height: 1240 } as DOMRect)
+    const photo = screen.getByRole('button', { name: 'Enquadrar Cima 1' })
+    fireEvent.pointerDown(photo, { pointerId: 9, button: 0, clientX: 299, clientY: 310 })
+    fireEvent.pointerUp(photo, { pointerId: 9, button: 0, clientX: 299, clientY: 310 })
+    const target = { handle: screen.getByTestId('framing-rotate-handle'), photo }
+    // Two fingers on one vertical line through the box center, moving apart: zoom 2×, no turn.
+    const at = (pointerId: number, y: number) => ({ pointerId, button: 0, clientX: 299, clientY: y })
+    fireEvent.pointerDown(target[first], at(1, first === 'handle' ? 560 : 260))
+    fireEvent.pointerDown(target[second], at(2, second === 'handle' ? 560 : 260))
+    const [handleId, photoId] = first === 'handle' ? [1, 2] : [2, 1]
+    fireEvent.pointerMove(target.handle, at(handleId, 710))
+    fireEvent.pointerMove(target.photo, at(photoId, 110))
+    expect(screen.getByTestId('framing-readout')).toHaveTextContent('Cima 1: zoom 2× · giro 0°')
+  })
+
+  it('keeps focus on the slot while its handle is dragged', async () => {
+    stubBridge()
+    render(<Harness session={eventState({ taken: 3, phase: { kind: 'review' } })} />)
+    const slot = screen.getByRole('button', { name: 'Enquadrar Cima 1' })
+    await userEvent.click(slot)
+    const down = fireEvent.pointerDown(screen.getByTestId('framing-rotate-handle'), { pointerId: 3, button: 0, clientX: 10, clientY: 10 })
+    expect(down).toBe(false)
+    expect(slot).toHaveFocus()
   })
 
   it('clips a moved, enlarged slot to its fixed gray box with exactly one photo', async () => {
