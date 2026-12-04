@@ -61,6 +61,8 @@ export const shareStateSchema = z.strictObject({
   galleryUrl: z.string().max(200).nullable(),
   /** The automatic Windows hotspot setup at app start could not read it or turn it on (laptop notice). */
   hotspotFailed: z.boolean(),
+  /** Bumped on every saved settings change (operator or hotspot sync): the laptop dialog reloads on it. */
+  revision: z.number().int().min(0),
 })
 
 export type ShareState = z.infer<typeof shareStateSchema>

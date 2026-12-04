@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { WIFI_SECURITIES, hasInvalidWpaPassword, shareSettingsSchema, type ShareSettings, type WindowsHotspot } from '@shared/share'
 import { Button } from '@renderer/shared/components/ui/button'
@@ -56,18 +56,22 @@ export function ShareSettingsCard() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  // Reloaded when main's saved Wi-Fi changes while the panel is closed (the Windows hotspot synced at
-  // app start), and when the panel closes, so it always opens on what is saved and a Save never writes
-  // back an older Wi-Fi.
-  const savedWifi = `${state?.ssid ?? ''}
-${state?.wifiQr ?? ''}`
+  // Main's saved settings change under the card when the Windows hotspot syncs at app start
+  // (`revision`). Closed, the form reloads them all, also when the panel closes. Open, it takes main's
+  // Wi-Fi unless the operator is editing it, so a Save never writes back an older password.
+  const revision = state?.revision ?? 0
+  const wifiEdited = useRef(false)
   useEffect(() => {
-    if (open) return
     let active = true
     window.fotomagica.share
       .getSettings()
       .then((value) => {
         if (!active) return
+        if (open) {
+          if (!wifiEdited.current) setForm((current) => current && { ...current, wifi: value.wifi })
+          return
+        }
+        wifiEdited.current = false
         setForm(value)
         setPort(String(value.port))
       })
@@ -75,7 +79,7 @@ ${state?.wifiQr ?? ''}`
     return () => {
       active = false
     }
-  }, [savedWifi, open])
+  }, [revision, open])
 
   if (loadError) return <p className="text-sm text-danger">{SHARE_COPY.loadError}</p>
   if (!form) return <p className="text-sm text-ink-soft">{SHARE_COPY.loading}</p>
@@ -84,7 +88,10 @@ ${state?.wifiQr ?? ''}`
     setForm({ ...form, ...patch })
     setNotice(null)
   }
-  const updateWifi = (patch: Partial<ShareSettings['wifi']>) => update({ wifi: { ...form.wifi, ...patch } })
+  const updateWifi = (patch: Partial<ShareSettings['wifi']>) => {
+    wifiEdited.current = true
+    update({ wifi: { ...form.wifi, ...patch } })
+  }
 
   const useHotspot = () => {
     setHotspot('reading')
@@ -94,6 +101,7 @@ ${state?.wifiQr ?? ''}`
       .then((result) => {
         if (result.status !== 'ok') return setHotspot('unavailable')
         const { ssid, password, active } = result
+        wifiEdited.current = true
         setForm((current) => current && { ...current, wifi: { ssid, password, security: 'WPA', hidden: false } })
         setNotice(null)
         setHotspot(active ? 'filled' : 'off')
@@ -114,6 +122,7 @@ ${state?.wifiQr ?? ''}`
     window.fotomagica.share
       .saveSettings(parsed.data)
       .then((next) => {
+        wifiEdited.current = false
         setState(next)
         setForm(parsed.data)
         setNotice('saved')
@@ -141,8 +150,8 @@ ${state?.wifiQr ?? ''}`
         </h2>
         {open ? null : status}
         {!open && state?.hotspotFailed ? (
-          <p role="alert" data-testid="hotspot-auto-failed" className="text-sm text-danger">
-            {C.hotspotAutoFailed}
+          <p role="alert" data-testid="hotspot-auto-failed" title={C.hotspotAutoFailed} className="truncate text-sm text-danger">
+            {C.hotspotAutoFailedShort}
           </p>
         ) : null}
       </div>
@@ -208,8 +217,8 @@ ${state?.wifiQr ?? ''}`
                     <Button variant="ghost" onClick={useHotspot} disabled={off || reading}>
                       {C.useHotspot}
                     </Button>
-                    <p role="status" data-testid="hotspot-status" className={cn('min-w-0 flex-1 text-sm', hotspot === 'unavailable' || hotspot === 'off' ? 'text-danger' : 'text-ink-soft')}>
-                      {hotspot ? HOTSPOT_MESSAGE[hotspot] : C.hotspotHint}
+                    <p role="status" data-testid="hotspot-status" className={cn('min-w-0 flex-1 text-sm', hotspot === 'unavailable' || hotspot === 'off' || (!hotspot && state?.hotspotFailed) ? 'text-danger' : 'text-ink-soft')}>
+                      {hotspot ? HOTSPOT_MESSAGE[hotspot] : state?.hotspotFailed ? C.hotspotAutoFailed : C.hotspotHint}
                     </p>
                   </div>
                 ) : null}

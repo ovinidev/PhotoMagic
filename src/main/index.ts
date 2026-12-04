@@ -2,6 +2,7 @@ import { networkInterfaces } from 'node:os'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import type { DisplayFixture, SimulatedPrinterFlags } from '@shared/runtime'
 import { readRuntimeFlags } from '@shared/runtime'
+import { WINDOWS_HOTSPOT_IP, pickLanIp } from '@shared/share'
 import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
@@ -64,6 +65,7 @@ if (!app.requestSingleInstanceLock()) {
       settings: (await readConfig(userData)).share,
       interfaces: networkInterfaces,
       onChange: broadcastShareState,
+      persist: (next) => saveShare(userData, next),
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
@@ -72,11 +74,9 @@ if (!app.requestSingleInstanceLock()) {
     if (!flags.e2e) {
       void syncWindowsHotspot({
         read: () => readWindowsHotspot({ start: true }),
-        settings: share.settings,
-        save: async (next) => {
-          await saveShare(userData, next)
-          await share.apply(next)
-        },
+        revision: share.revision,
+        syncWifi: share.syncWifi,
+        hotspotUp: () => pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
       })
         .then((result) => share.setHotspotFailed(result === 'failed'))
         .catch(() => share.setHotspotFailed(true))

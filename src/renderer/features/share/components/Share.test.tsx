@@ -17,6 +17,7 @@ const RUNNING: ShareState = {
   url: 'http://192.168.137.1:8787/p/abc',
   galleryUrl: 'http://192.168.137.1:8787/e/xyz',
   hotspotFailed: false,
+  revision: 0,
 }
 
 describe('ShareQrPanel (DESIGN §17)', () => {
@@ -87,22 +88,51 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
 })
 
 describe('ShareSettingsCard: automatic Windows hotspot at app start (DESIGN §17)', () => {
-  it('shows a plain notice when main could not turn the hotspot on', async () => {
+  it('shows a one-line notice on the home row and the full text in the dialog', async () => {
     stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, hotspotFailed: true }) } })
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0)')
     render(<ShareSettingsCard />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível ligar o Hotspot do Windows sozinho')
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent('O Hotspot do Windows não ligou. Veja em Configurar.')
+    expect(notice).toHaveClass('truncate')
+    fireEvent.click(screen.getByRole('button', { name: 'Configurar' }))
+    expect(screen.getByTestId('hotspot-status')).toHaveTextContent('Não foi possível ligar o Hotspot do Windows sozinho')
+    vi.restoreAllMocks()
   })
 
-  it('opens on the Wi-Fi main saved from the hotspot after the card loaded', async () => {
-    let saved = defaultShareSettings()
-    const { pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
+  const hotspotWifi = { ...defaultShareSettings().wifi, ssid: 'NOTEBOOK 1234', password: 'senha-nova' }
+
+  it('saves the password main synced while the dialog was closed, even when only the password changed', async () => {
+    let saved = { ...defaultShareSettings(), wifi: { ...hotspotWifi, password: 'senha-velha' } }
+    const { api, pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved), saveSettings: () => Promise.resolve(SHARE_OFF) } })
     render(<ShareSettingsCard />)
     await screen.findByRole('button', { name: 'Configurar' })
-    saved = { ...saved, wifi: { ...saved.wifi, ssid: 'NOTEBOOK 1234', password: 'senha-teste' } }
-    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234' }))
+    saved = { ...saved, wifi: hotspotWifi }
+    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234', revision: 1 }))
+    await waitFor(() => expect(api.share.getSettings).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Configurar' }))
+    fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(api.share.saveSettings).toHaveBeenCalledWith({ ...saved, enabled: true }))
+  })
+
+  it('takes the synced Wi-Fi into an open dialog, unless the operator is editing the Wi-Fi', async () => {
+    let saved = { ...defaultShareSettings(), enabled: true, wifi: { ...hotspotWifi, password: 'senha-velha' } }
+    const { pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
+    render(<ShareSettingsCard />)
     fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
-    await waitFor(() => expect(screen.getByLabelText('Nome do Wi-Fi (SSID)')).toHaveValue('NOTEBOOK 1234'))
-    expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('senha-teste')
+    fireEvent.change(screen.getByLabelText('Endereço do notebook'), { target: { value: '192.168.137.1' } })
+    saved = { ...saved, wifi: hotspotWifi }
+    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234', revision: 1 }))
+    await waitFor(() => expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('senha-nova'))
+    // The operator's other edits stay.
+    expect(screen.getByLabelText('Endereço do notebook')).toHaveValue('192.168.137.1')
+
+    fireEvent.change(screen.getByLabelText('Senha do Wi-Fi'), { target: { value: 'digitada-agora' } })
+    saved = { ...saved, wifi: { ...hotspotWifi, password: 'outra-do-sync' } }
+    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234', revision: 2 }))
+    await act(async () => {})
+    expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('digitada-agora')
   })
 })
 
