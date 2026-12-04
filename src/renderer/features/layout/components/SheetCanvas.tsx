@@ -165,11 +165,12 @@ export function SheetCanvas({
           }}
         />
         {/* Cut line, an on-screen guide only (DESIGN §6): a solid white 2 px line with a 1 px dark outline, so it
-            shows on dark and light templates. Solid and untransformed, so it stays crisp at any size or zoom. A border, not a
-            background: high-contrast mode drops backgrounds and shadows but repaints borders in its text color. */}
+            shows on dark and light templates. Solid and untransformed, so it stays crisp at any size or zoom. A white border and
+            background: the background fills the pixel the border can lose at 125% display scale, and high-contrast mode,
+            which repaints backgrounds and drops shadows, still draws the border in its text color. */}
         {crossing ? (
           <div data-testid="cut-line" className="pointer-events-none absolute inset-x-0 -mt-0.5 h-1" style={{ top: `${(CUT_LINE_Y / SHEET.height) * 100}%` }}>
-            <span data-testid="cut-line-stroke" className="absolute inset-x-0 top-px h-0.5 border-t-2 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.8)]" />
+            <span data-testid="cut-line-stroke" className="absolute inset-x-0 top-px h-0.5 border-t-2 border-white bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.8)]" />
             <span className="absolute right-2 bottom-full mb-px rounded bg-black/75 px-1.5 text-[11px] leading-4 font-medium text-white">
               {LAYOUT_COPY.cutLine}
             </span>

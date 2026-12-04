@@ -42,10 +42,10 @@ test.describe('layout editor (RF03)', () => {
     const strokeStyle = () =>
       editor.getByTestId('cut-line-stroke').evaluate((node) => {
         const style = getComputedStyle(node)
-        return { color: style.borderTopColor, style: style.borderTopStyle, width: style.borderTopWidth, shadow: style.boxShadow, height: node.getBoundingClientRect().height }
+        return { color: style.borderTopColor, fill: style.backgroundColor, style: style.borderTopStyle, width: style.borderTopWidth, shadow: style.boxShadow, height: node.getBoundingClientRect().height }
       })
     const stroke = await strokeStyle()
-    expect(stroke).toMatchObject({ color: 'rgb(255, 255, 255)', style: 'solid', width: '2px', height: 2 })
+    expect(stroke).toMatchObject({ color: 'rgb(255, 255, 255)', fill: 'rgb(255, 255, 255)', style: 'solid', width: '2px', height: 2 })
     expect(stroke.shadow).toMatch(/rgba\(0, 0, 0, 0\.8\) 0px 0px 0px 1px$/)
     // High contrast drops the shadow but keeps the border, repainted in the system text color.
     await operatorWindow.emulateMedia({ forcedColors: 'active' })
