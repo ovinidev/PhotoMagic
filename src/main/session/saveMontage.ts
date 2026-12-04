@@ -1,4 +1,4 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FRAMED_DIR, ORIGINALS_DIR, montageFileName, originalFileName, type OriginalIndex } from '@shared/files'
 
@@ -67,10 +67,14 @@ async function savePhotos(
   for (const [index, bytes] of originals) {
     const fileName = originalFileName(montage, index)
     const path = join(dir, fileName)
+    // Written beside it and renamed, so the share server never hands out a half-written photo.
+    const partial = `${path}.part`
     try {
-      await writeFile(path, bytes)
+      await writeFile(partial, bytes)
+      await rename(partial, path)
       saved.push({ index, fileName, path })
     } catch (error) {
+      await rm(partial, { force: true }).catch(() => undefined)
       log(`could not write ${path}`, error)
     }
   }

@@ -33,6 +33,8 @@ describe('saveMontage (RF12)', () => {
     expect(framed.map((photo) => photo.path)).toEqual([join(folder, 'Fotos', '21-45-08_1.jpg'), join(folder, 'Fotos', '21-45-08_2.jpg')])
     expect([...(await readFile(join(folder, 'Fotos', '21-45-08_1.jpg')))]).toEqual([7])
     expect([...(await readFile(join(folder, 'Originais', '21-45-08_1.jpg')))]).toEqual([1])
+    // Written under a temporary name and renamed: no partial file is left or ever served.
+    expect((await readdir(join(folder, 'Fotos'))).sort()).toEqual(['21-45-08_1.jpg', '21-45-08_2.jpg'])
   })
 
   it('still saves the montage when an original cannot be written, and logs it', async () => {
