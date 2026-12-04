@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseHotspotOutput, readWindowsHotspot } from './windowsHotspot'
+import { parseHotspotOutput, readWindowsHotspot, stopWindowsHotspot } from './windowsHotspot'
 
 const OUTPUT = '{"ssid":"Festa 1234","password":"senha-de-teste","state":"On"}\r\n'
 
@@ -14,6 +14,30 @@ describe('readWindowsHotspot (DESIGN §17)', () => {
     for (const bad of ['', 'garbage', '{"ssid":"","password":"x","state":"On"}', '{"ssid":"a"}']) {
       expect(parseHotspotOutput(bad), bad).toEqual({ status: 'unavailable', reason: 'failed' })
     }
+  })
+
+  it('turns the hotspot on only when asked, with a longer timeout', async () => {
+    const run = vi.fn(async (_script: string, _timeout: number) => OUTPUT)
+    await readWindowsHotspot({ platform: 'win32', run })
+    await readWindowsHotspot({ platform: 'win32', start: true, run })
+    expect(run.mock.calls.map(([script, timeout]) => [script.includes('$start = $true'), script.includes('StartTetheringAsync'), timeout])).toEqual([
+      [false, true, 15_000],
+      [true, true, 30_000],
+    ])
+  })
+
+  it('says when this run turned the hotspot on', () => {
+    expect(parseHotspotOutput(OUTPUT.replace('}', ',"started":true}'))).toMatchObject({ active: true, started: true })
+    expect(parseHotspotOutput(OUTPUT.replace('}', ',"started":false}'))).not.toHaveProperty('started')
+  })
+
+  it('turns the hotspot off on quit within 6 s, and never fails the quit', async () => {
+    const run = vi.fn(async (_script: string, _timeout: number) => '')
+    await stopWindowsHotspot({ platform: 'win32', run })
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('StopTetheringAsync'), 6_000)
+    await expect(stopWindowsHotspot({ platform: 'win32', run: () => Promise.reject(new Error('timeout')) })).resolves.toBeUndefined()
+    await stopWindowsHotspot({ platform: 'linux', run })
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
   it('never runs PowerShell outside Windows', async () => {

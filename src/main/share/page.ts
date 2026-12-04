@@ -68,7 +68,8 @@ const photoCount = (count: number) => (count === 1 ? '1 foto' : `${count} fotos`
 const saveHint = (open = false) => `<p class="help"><strong>No iPhone:</strong> ${open ? 'Abra a foto. ' : ''}${saveToPhotos}</p>`
 
 /**
- * The guest's phone page: the round's original photos, as the camera took them (no template), each
+ * The guest's phone page: the round's three photos, each cut as its slot shows it on the montage
+ * (its framed copy in `Fotos/`, else the original; never the template), each
  * with its own big download button. pt-BR, no script, no external asset.
  */
 export function sharePage(token: string, fileName: string, indexes: readonly OriginalIndex[]): string {
@@ -91,7 +92,7 @@ export function sharePage(token: string, fileName: string, indexes: readonly Ori
 
 /**
  * The event gallery on a phone (DESIGN §17): read-only, pt-BR, no script and no animation. One group
- * per round, newest first, with its original photos: a small thumbnail and a download link each.
+ * per round, newest first, with its photos (framed copy first): a small thumbnail and a download link each.
  */
 export function galleryPage(token: string, eventName: string, rounds: readonly { fileName: string; indexes: readonly OriginalIndex[] }[]): string {
   const title = escapeHtml(eventName)

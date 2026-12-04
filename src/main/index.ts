@@ -2,13 +2,14 @@ import { networkInterfaces } from 'node:os'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import type { DisplayFixture, SimulatedPrinterFlags } from '@shared/runtime'
 import { readRuntimeFlags } from '@shared/runtime'
-import { renderSheet } from './compose/renderSheet'
+import { WINDOWS_HOTSPOT_IP, pickLanIp } from '@shared/share'
+import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, withPrinterSettings, type Printer } from './print'
-import { readConfig } from './persist'
-import { createSession, saveMontage } from './session'
-import { createShareService } from './share'
+import { readConfig, saveShare } from './persist'
+import { createSession, saveFramedPhotos, saveMontage } from './session'
+import { createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
 import { createUpdater } from './updater'
 import {
   createFixtureDisplaySource,
@@ -59,14 +60,50 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.fotomagica.desktop')
 
     const userData = app.getPath('userData')
-    // Offline photo download over the event Wi-Fi (DESIGN §17); off until the operator turns it on.
+    // Offline photo download over the event Wi-Fi (DESIGN §17); the Windows hotspot sync below turns it on.
     const share = createShareService({
       settings: (await readConfig(userData)).share,
       interfaces: networkInterfaces,
       onChange: broadcastShareState,
+      persist: (next) => saveShare(userData, next),
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
+    // On every start the Windows Mobile Hotspot is turned on, and once it has its address the share
+    // Wi-Fi follows it with the share on (DESIGN §17). Never awaited: PowerShell is killed after 30 s
+    // and startup goes on. E2E never touches the real hotspot.
+    if (!flags.e2e) {
+      // Only a hotspot this session turned on goes off on quit; one that was already on stays. A quit
+      // during the start waits for it, then stops it; the quit waits 6 s at most in all, then goes on.
+      let starting: Promise<unknown> | null = null
+      let startedHere = false
+      let quitting = false
+      app.on('before-quit', (event) => {
+        if (quitting || (!starting && !startedHere)) return
+        quitting = true
+        event.preventDefault()
+        const stop = (async () => {
+          await starting
+          if (startedHere) await stopWindowsHotspot()
+        })()
+        void Promise.race([stop, new Promise((resolve) => setTimeout(resolve, 6_000))]).finally(() => app.quit())
+      })
+      void syncWindowsHotspot({
+        read: async () => {
+          const read = readWindowsHotspot({ start: true })
+          starting = read
+          const hotspot = await read
+          startedHere = hotspot.status === 'ok' && hotspot.started === true
+          starting = null
+          return hotspot
+        },
+        settings: share.settings,
+        syncWifi: share.syncWifi,
+        hotspotUp: () => pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
+      })
+        .then((result) => share.setHotspotFailed(result === 'failed'))
+        .catch(() => share.setHotspotFailed(true))
+    }
     app.on('will-quit', () => void share.stop())
     const printerHandle = createPrinter(flags, userData)
     const printerMonitor = createPrinterMonitor({ printer: printerHandle.printer, intervalMs: printerHandle.pollMs, onChange: broadcastPrinterStatus })
@@ -115,10 +152,16 @@ if (!app.requestSingleInstanceLock()) {
     const desktop = (flags.e2e && flags.fixtures.paths.desktop) || app.getPath('desktop')
     const session = createSession({
       render: renderSheet,
-      saveMontage: async (folder, jpeg, originals) => {
-        const saved = await saveMontage(folder, jpeg, originals, undefined, (message, error) => console.error(`[share] ${message}`, error))
+      saveMontage: async (folder, jpeg, originals, input) => {
+        const log = (message: string, error: unknown) => console.error(`[share] ${message}`, error)
+        const saved = await saveMontage(folder, jpeg, originals, undefined, log)
         broadcastGalleryChanged()
         share.publish(saved)
+        // The guests' framed photos are cut while the sheet prints, never before it (DESIGN §17);
+        // until they are on disk the server hands out the originals.
+        void renderFramedPhotos(input)
+          .then((photos) => saveFramedPhotos(folder, saved.fileName, photos, log))
+          .catch((error: unknown) => log('could not cut the framed photos', error))
         return saved
       },
       printer,
