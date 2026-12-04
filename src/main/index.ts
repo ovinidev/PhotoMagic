@@ -71,10 +71,6 @@ if (!app.requestSingleInstanceLock()) {
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
-    // The hotspot can be turned off or on in Windows at any time: a cheap address check every 3 s (no
-    // PowerShell) rebinds or stops the server, so the status always says what the guests get.
-    const network = setInterval(share.refreshNetwork, 3_000)
-    network.unref()
     // On every start, and on `Tentar de novo`, the Windows Mobile Hotspot is turned on, and once it has
     // its address the share Wi-Fi follows it with the share on (DESIGN §17). The start is never awaited:
     // PowerShell is killed after 30 s and startup goes on. One sync at a time: a click during the start
@@ -94,18 +90,39 @@ if (!app.requestSingleInstanceLock()) {
           starting = null
           return hotspot
         }
-    const syncHotspot = (): Promise<void> =>
-      (syncing ??= syncWindowsHotspot({
+    const syncHotspot = (): Promise<void> => {
+      if (syncing) return syncing
+      const since = share.toggles()
+      return (syncing = syncWindowsHotspot({
         read: readHotspot,
         toggles: share.toggles,
         syncWifi: share.syncWifi,
         hotspotUp: () => flags.e2e || hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP),
       })
-        .then((result) => share.setHotspotFailed(result === 'failed'))
-        .catch(() => share.setHotspotFailed(true))
+        .then((result) => share.setHotspotFailed(result === 'failed', since))
+        .catch(() => share.setHotspotFailed(true, since))
         .finally(() => {
           syncing = null
         }))
+    }
+    // `Tentar de novo` always runs a sync of its own, after any running one, so it turns sharing on
+    // even when the operator switched it off during the start-up sync.
+    const retryHotspot = async (): Promise<void> => {
+      await syncing
+      await syncHotspot()
+    }
+    // The hotspot can be turned off or on in Windows at any time: a cheap address check every 3 s (no
+    // PowerShell) rebinds, retries a failed bind or stops the server, so the status says what the guests
+    // get. When the operator turns the hotspot on in Windows after a failed sync, one sync reads its
+    // name and password, so the TV gets the Wi-Fi QR.
+    let hadHotspot = hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP)
+    const network = setInterval(() => {
+      share.refreshNetwork()
+      const has = !flags.e2e && hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP)
+      if (has && !hadHotspot && share.state().hotspotFailed) void syncHotspot()
+      hadHotspot = has
+    }, 3_000)
+    network.unref()
     if (!flags.e2e) {
       // Only a hotspot this session turned on goes off on quit; one that was already on stays. A quit
       // during the start waits for it, then stops it; the quit waits 6 s at most in all, then goes on.
@@ -224,7 +241,7 @@ if (!app.requestSingleInstanceLock()) {
       updateStatus: updater.status,
       zoom,
       share,
-      syncHotspot,
+      syncHotspot: retryHotspot,
       userData,
       desktop,
       isGuestWindow,

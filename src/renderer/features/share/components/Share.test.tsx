@@ -90,6 +90,12 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Desligado'))
   })
 
+  it('never says it works after a failed hotspot sync, even with the server up, since the Wi-Fi QR may be wrong', async () => {
+    stubBridge({ share: { getState: () => Promise.resolve({ ...RUNNING, hotspotFailed: true }) } })
+    render(<ShareSettingsCard />)
+    expect(await screen.findByTestId('share-status')).toHaveTextContent('Não está funcionando. Veja em Configurar.')
+  })
+
   it('says plainly when another program holds the port', async () => {
     stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, status: 'error', error: 'port-in-use' }) } })
     render(<ShareSettingsCard />)

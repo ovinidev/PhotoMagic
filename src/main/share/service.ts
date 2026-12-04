@@ -21,7 +21,8 @@ export type ShareServiceDeps = {
  * when the operator turns it on or off, and tells both windows the current round's link. The server
  * binds only the Windows hotspot address (or a `hostOverride` set by hand in `config.json`), never
  * every interface and never another network the laptop happens to be on, such as the home router.
- * `refreshNetwork` (a cheap timer in main) moves it when the hotspot address comes or goes.
+ * `refreshNetwork` (a cheap timer in main) moves it when the hotspot address comes or goes, and retries
+ * a failed bind: Windows shows the hotspot address a few seconds before it lets a server bind to it.
  */
 export function createShareService(deps: ShareServiceDeps) {
   const registry = createShareRegistry()
@@ -32,6 +33,10 @@ export function createShareService(deps: ShareServiceDeps) {
   let error: ShareState['error'] = null
   let current: string | null = null
   let hotspotFailed = false
+  /** A `refreshNetwork` restart is queued or running. */
+  let refreshing = false
+  /** The last listen failure logged, so a bind retried every 3 s logs once. */
+  let logged: string | null = null
   /** Bumped on every saved change. */
   let revision = 0
   /** Bumped on every operator switch, so a hotspot sync that started earlier keeps the operator's choice. */
@@ -72,10 +77,13 @@ export function createShareService(deps: ShareServiceDeps) {
     }
     try {
       server = await startShareServer({ registry, gallery }, host, settings.port)
+      logged = null
     } catch (failure) {
       const code = (failure as NodeJS.ErrnoException).code
       error = code === 'EADDRINUSE' ? 'port-in-use' : 'failed'
-      deps.log?.(`share server could not listen on ${host}:${settings.port}`, failure)
+      const what = `${host}:${settings.port} ${code}`
+      if (logged !== what) deps.log?.(`share server could not listen on ${host}:${settings.port}`, failure)
+      logged = what
     }
   }
 
@@ -126,10 +134,19 @@ export function createShareService(deps: ShareServiceDeps) {
       }),
     /** The hotspot address came or went: rebind or stop the server. Cheap; only queues a restart on a change. */
     refreshNetwork(): void {
-      if (target() !== host) void run(restart)
+      const want = target()
+      if (refreshing || (want === host && (server !== null || want === null))) return
+      refreshing = true
+      void run(restart).finally(() => {
+        refreshing = false
+      })
     },
-    /** How the last hotspot sync went (app start or `Tentar de novo`); the operator's switch clears the notice. */
-    setHotspotFailed(failed: boolean): void {
+    /**
+     * How the last hotspot sync went (app start or `Tentar de novo`); the operator's switch clears the
+     * notice. `since` is `toggles()` when that sync started: a switch used meanwhile wins, so its result is dropped.
+     */
+    setHotspotFailed(failed: boolean, since?: number): void {
+      if (since !== undefined && since !== toggles) return
       if (hotspotFailed === failed) return
       hotspotFailed = failed
       emit()

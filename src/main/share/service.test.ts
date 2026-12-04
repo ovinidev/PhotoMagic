@@ -110,4 +110,37 @@ describe('share service (DESIGN §17)', () => {
     expect(writes.map((next) => next.enabled)).toEqual([true, false])
     expect(service.toggles()).toBe(2)
   })
+
+  it('retries a failed bind while the hotspot address is up, as Windows shows the address before it lets a server bind', async () => {
+    const { createServer } = await import('node:http')
+    const blocker = createServer()
+    await new Promise<void>((resolve) => blocker.listen(port + 3, '127.0.0.1', resolve))
+    const lo = { lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }] }
+    const logs: string[] = []
+    const service = createShareService({ settings: settings({ hostOverride: '', port: port + 3 }), interfaces: () => lo, hotspotIp: '127.0.0.1', onChange: () => {}, log: (message) => logs.push(message) })
+    expect(await service.start()).toMatchObject({ status: 'error', host: '127.0.0.1' })
+    service.refreshNetwork()
+    await expect.poll(() => logs.length).toBe(1)
+    await new Promise<void>((resolve) => blocker.close(() => resolve()))
+    await expect
+      .poll(() => {
+        service.refreshNetwork()
+        return service.state().status
+      })
+      .toBe('running')
+    // The failure is logged once, however often the bind is retried.
+    expect(logs).toHaveLength(1)
+    await service.stop()
+  })
+
+  it('drops a hotspot sync result when the operator used the switch while it ran', async () => {
+    const service = createShareService({ settings: settings({ enabled: false, hostOverride: '' }), interfaces: () => ({}), onChange: () => {} })
+    const since = service.toggles()
+    await service.setEnabled(true)
+    await service.setEnabled(false)
+    service.setHotspotFailed(true, since)
+    expect(service.state()).toMatchObject({ status: 'off', hotspotFailed: false })
+    service.setHotspotFailed(true, service.toggles())
+    expect(service.state().hotspotFailed).toBe(true)
+  })
 })

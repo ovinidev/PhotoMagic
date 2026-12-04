@@ -9,12 +9,12 @@ import { useShareState } from '../hooks/useShareState'
 const C = SHARE_COPY.settings
 
 /**
- * What the operator reads. `working` only while the server listens, which main allows only on the
- * hotspot address. Off stays `Desligado` once the operator turned it off; off after a failed hotspot
- * sync (nothing turned it on) says what to do. A busy port has its own message.
+ * What the operator reads. `working` only while the server listens (main allows only the hotspot
+ * address) and the last hotspot sync worked, so the TV has a valid Wi-Fi QR. Off stays `Desligado`
+ * once the operator turned it off; off after a failed sync says what to do. A busy port has its own message.
  */
 function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' {
-  if (state.status === 'running') return 'working'
+  if (state.status === 'running') return state.hotspotFailed ? 'failed' : 'working'
   if (state.status === 'error') return state.error === 'port-in-use' ? 'port-busy' : 'failed'
   return state.hotspotFailed ? 'failed' : 'off'
 }
@@ -97,12 +97,12 @@ export function ShareSettingsCard() {
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">{C.description}</p>
                 <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
-                  <input type="checkbox" className="size-5 cursor-pointer accent-ink" aria-disabled={busy !== null} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
+                  <input type="checkbox" className="size-5 cursor-pointer accent-ink aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={busy !== null} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
                   {C.enabled}
                 </label>
                 <div className="mt-4">{status(false)}</div>
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
-                  <Button variant="ghost" onClick={retry} aria-disabled={busy !== null}>
+                  <Button variant="ghost" className="aria-disabled:cursor-wait aria-disabled:opacity-50" onClick={retry} aria-disabled={busy !== null}>
                     {C.retry}
                   </Button>
                   <Button onClick={() => setOpen(false)}>{C.close}</Button>
