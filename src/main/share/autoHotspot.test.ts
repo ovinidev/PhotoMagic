@@ -22,7 +22,7 @@ function setup(saved: ShareSettings, { before = ROUTER, delay = 0 }: { before?: 
   const sync = (hotspot: WindowsHotspot = HOTSPOT) =>
     syncWindowsHotspot({
       read: async () => hotspot,
-      revision: share.revision,
+      settings: share.settings,
       syncWifi: share.syncWifi,
       hotspotUp: () => Object.values(interfaces).flat().some((entry) => entry.address === WINDOWS_HOTSPOT_IP),
       sleep: async () => {
@@ -73,23 +73,35 @@ describe('syncWindowsHotspot (DESIGN §17)', () => {
     expect(share.state().error).not.toBe('no-address')
   })
 
-  it('an operator save made while the hotspot was read wins over the sync', async () => {
-    const { share, writes } = setup(enabled())
-    const mine = enabled({ ssid: 'Festa', password: 'minha-senha', security: 'WPA', hidden: false })
-    let release!: (hotspot: WindowsHotspot) => void
-    const running = syncWindowsHotspot({ read: () => new Promise((resolve) => (release = resolve)), revision: share.revision, syncWifi: share.syncWifi, hotspotUp: () => true })
-    await share.apply(mine)
-    release(HOTSPOT)
-    await running
-    expect(share.settings()).toEqual(mine)
-    expect(writes).toEqual([mine])
+  it('merges an operator save made while the hotspot was read: the fields the operator changed win, the sync applies the rest', async () => {
+    const home = { ...defaultShareSettings(), enabled: true, port: 0, wifi: { ssid: 'Casa', password: 'senha-de-casa', security: 'WPA' as const, hidden: false } }
+    const run = async (mine: ShareSettings) => {
+      const { share, writes } = setup(home)
+      let release!: (hotspot: WindowsHotspot) => void
+      const running = syncWindowsHotspot({ read: () => new Promise((resolve) => (release = resolve)), settings: share.settings, syncWifi: share.syncWifi, hotspotUp: () => true })
+      await share.apply(mine)
+      release(HOTSPOT)
+      await running
+      return { final: share.settings(), writes }
+    }
+    // Only the port: the sync still saves the hotspot Wi-Fi.
+    const port = await run({ ...home, port: 9000 })
+    expect(port.final).toEqual({ ...home, port: 9000, wifi: HOTSPOT_WIFI })
+    // The password and the share switch turned off: the operator's values stay, the hotspot name still comes in.
+    const mine = await run({ ...home, enabled: false, wifi: { ...home.wifi, password: 'minha-senha' } })
+    expect(mine.final).toEqual({ ...home, enabled: false, wifi: { ...HOTSPOT_WIFI, password: 'minha-senha' } })
   })
 
-  it('reports a hotspot that stayed off or never got its address, still saving its Wi-Fi', async () => {
-    const off = setup(enabled(), { delay: 999 })
+  it('leaves the saved settings untouched when the hotspot stayed off or never got its address', async () => {
+    const home = { ...defaultShareSettings(), port: 0, wifi: { ssid: 'Casa', password: 'senha-de-casa', security: 'WPA' as const, hidden: false } }
+    const off = setup(home, { delay: 999 })
     await expect(off.sync({ ...HOTSPOT, active: false })).resolves.toBe('failed')
-    expect(off.writes).toHaveLength(1)
-    await expect(setup(enabled(), { delay: 999 }).sync()).resolves.toBe('failed')
+    const noAddress = setup(home, { delay: 999 })
+    await expect(noAddress.sync()).resolves.toBe('failed')
+    for (const { share, writes } of [off, noAddress]) {
+      expect(writes).toEqual([])
+      expect(share.settings()).toEqual(home)
+    }
   })
 
   it('keeps the saved settings when the hotspot cannot be read or has a passphrase no phone can join, and skips outside Windows', async () => {

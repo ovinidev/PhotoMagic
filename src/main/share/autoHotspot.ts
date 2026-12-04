@@ -3,10 +3,10 @@ import { hasInvalidWpaPassword, type ShareSettings, type WindowsHotspot } from '
 export type HotspotSyncDeps = {
   /** The Windows Mobile Hotspot after turning it on when it was off (`readWindowsHotspot({ start: true })`). */
   read: () => Promise<WindowsHotspot>
-  /** The share service's settings revision now (`ShareService.revision`). */
-  revision: () => number
-  /** Saves the Wi-Fi unless the operator saved since `since`, then restarts the server (`ShareService.syncWifi`). */
-  syncWifi: (wifi: ShareSettings['wifi'], since: number) => Promise<unknown>
+  /** The share settings now (`ShareService.settings`). */
+  settings: () => ShareSettings
+  /** Saves the Wi-Fi and turns the share on, merged over operator saves since `base`, then restarts the server (`ShareService.syncWifi`). */
+  syncWifi: (wifi: ShareSettings['wifi'], base: ShareSettings) => Promise<unknown>
   /** True once the laptop has the hotspot's address (`192.168.137.1`). */
   hotspotUp: () => boolean
   sleep?: (ms: number) => Promise<void>
@@ -18,15 +18,15 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * On every app start (DESIGN §17): the operator is a layperson, so the share Wi-Fi follows the Windows
- * Mobile Hotspot by itself. The hotspot is turned on if it was off, its name and passphrase are saved
- * into the share settings when they differ (unless the operator saved meanwhile: the later save wins),
- * and once the laptop has the hotspot's address the server restarts on it, also when nothing changed.
- * `failed` when the hotspot could not be read, stayed off or never got its address: the saved
- * settings stay and the operator sees a notice. `skipped` outside Windows. Nothing here is logged:
- * the answer holds the passphrase.
+ * Mobile Hotspot by itself. The hotspot is turned on if it was off; once it is on and the laptop has
+ * its address, its name and passphrase are saved into the share settings with the share turned on
+ * (a field the operator saved meanwhile keeps the operator's value) and the server restarts on that
+ * address, also when nothing changed. `failed` when the hotspot could not be read, stayed off or never
+ * got its address: the saved settings stay untouched and the operator sees a notice. `skipped`
+ * outside Windows. Nothing here is logged: the answer holds the passphrase.
  */
-export async function syncWindowsHotspot({ read, revision, syncWifi, hotspotUp, sleep = pause, addressTimeoutMs = 20_000 }: HotspotSyncDeps): Promise<'ok' | 'failed' | 'skipped'> {
-  const since = revision()
+export async function syncWindowsHotspot({ read, settings, syncWifi, hotspotUp, sleep = pause, addressTimeoutMs = 20_000 }: HotspotSyncDeps): Promise<'ok' | 'failed' | 'skipped'> {
+  const base = settings()
   const hotspot = await read()
   if (hotspot.status !== 'ok') return hotspot.reason === 'not-windows' ? 'skipped' : 'failed'
   const wifi: ShareSettings['wifi'] = { ssid: hotspot.ssid, password: hotspot.password, security: 'WPA', hidden: false }
@@ -36,6 +36,7 @@ export async function syncWindowsHotspot({ read, revision, syncWifi, hotspotUp, 
     await sleep(500)
     up = hotspotUp()
   }
-  await syncWifi(wifi, since)
-  return hotspot.active && up ? 'ok' : 'failed'
+  if (!hotspot.active || !up) return 'failed'
+  await syncWifi(wifi, base)
+  return 'ok'
 }

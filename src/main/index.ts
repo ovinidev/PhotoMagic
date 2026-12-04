@@ -60,7 +60,7 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.fotomagica.desktop')
 
     const userData = app.getPath('userData')
-    // Offline photo download over the event Wi-Fi (DESIGN §17); off until the operator turns it on.
+    // Offline photo download over the event Wi-Fi (DESIGN §17); the Windows hotspot sync below turns it on.
     const share = createShareService({
       settings: (await readConfig(userData)).share,
       interfaces: networkInterfaces,
@@ -69,25 +69,35 @@ if (!app.requestSingleInstanceLock()) {
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
-    // The share Wi-Fi follows the Windows Mobile Hotspot, which is turned on if it is off (DESIGN §17).
-    // Never awaited: PowerShell is killed after 30 s and startup goes on. E2E never touches the real hotspot.
+    // On every start the Windows Mobile Hotspot is turned on, and once it has its address the share
+    // Wi-Fi follows it with the share on (DESIGN §17). Never awaited: PowerShell is killed after 30 s
+    // and startup goes on. E2E never touches the real hotspot.
     if (!flags.e2e) {
-      // Only a hotspot this session turned on goes off on quit; one that was already on stays. The quit
-      // waits for it at most 6 s (`stopWindowsHotspot` never rejects), then goes on.
+      // Only a hotspot this session turned on goes off on quit; one that was already on stays. A quit
+      // during the start waits for it, then stops it; the quit waits 6 s at most in all, then goes on.
+      let starting: Promise<unknown> | null = null
       let startedHere = false
+      let quitting = false
       app.on('before-quit', (event) => {
-        if (!startedHere) return
-        startedHere = false
+        if (quitting || (!starting && !startedHere)) return
+        quitting = true
         event.preventDefault()
-        void stopWindowsHotspot().finally(() => app.quit())
+        const stop = (async () => {
+          await starting
+          if (startedHere) await stopWindowsHotspot()
+        })()
+        void Promise.race([stop, new Promise((resolve) => setTimeout(resolve, 6_000))]).finally(() => app.quit())
       })
       void syncWindowsHotspot({
         read: async () => {
-          const hotspot = await readWindowsHotspot({ start: true })
+          const read = readWindowsHotspot({ start: true })
+          starting = read
+          const hotspot = await read
           startedHere = hotspot.status === 'ok' && hotspot.started === true
+          starting = null
           return hotspot
         },
-        revision: share.revision,
+        settings: share.settings,
         syncWifi: share.syncWifi,
         hotspotUp: () => pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
       })

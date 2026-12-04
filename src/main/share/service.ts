@@ -93,16 +93,21 @@ export function createShareService(deps: ShareServiceDeps) {
       }),
     revision: () => revision,
     /**
-     * The Windows hotspot sync (DESIGN §17): saves its Wi-Fi and turns the share on (client,
-     * 2026-12-03: the operator touches nothing) unless the operator saved since `since` (the later
-     * save wins), and always restarts the server so it binds the hotspot address, also on
-     * a later boot when nothing changed.
+     * The Windows hotspot sync, once the hotspot is on and has its address (DESIGN §17): saves its
+     * Wi-Fi and turns the share on (client, 2026-12-03: the operator touches nothing), then always
+     * restarts the server so it binds the hotspot address, also on a later boot when nothing changed.
+     * `base` is the settings the sync started from: a field the operator saved differently since then
+     * keeps the operator's value, every other field takes the sync's.
      */
-    syncWifi: (wifi: ShareSettings['wifi'], since: number) =>
+    syncWifi: (wifi: ShareSettings['wifi'], base: ShareSettings) =>
       run(async () => {
-        const same = settings.enabled && Object.entries(wifi).every(([key, value]) => settings.wifi[key as keyof typeof wifi] === value)
-        if (revision === since && !same) {
-          const next = { ...settings, enabled: true, wifi }
+        const keep = <T>(now: T, before: T, synced: T) => (now !== before ? now : synced)
+        const merged = Object.fromEntries(Object.entries(wifi).map(([key, value]) => {
+          const field = key as keyof typeof wifi
+          return [field, keep(settings.wifi[field], base.wifi[field], value)]
+        })) as ShareSettings['wifi']
+        const next: ShareSettings = { ...settings, enabled: keep(settings.enabled, base.enabled, true), wifi: merged }
+        if (JSON.stringify(next) !== JSON.stringify(settings)) {
           await deps.persist?.(next)
           settings = next
           revision += 1

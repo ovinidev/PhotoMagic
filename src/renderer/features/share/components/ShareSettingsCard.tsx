@@ -58,9 +58,10 @@ export function ShareSettingsCard() {
 
   // Main's saved settings change under the card when the Windows hotspot syncs at app start
   // (`revision`). Closed, the form reloads them all, also when the panel closes. Open, it takes main's
-  // Wi-Fi unless the operator is editing it, so a Save never writes back an older password.
+  // value of every field the operator has not touched, so a Save never writes back an older password
+  // or turns the share off again.
   const revision = state?.revision ?? 0
-  const wifiEdited = useRef(false)
+  const edited = useRef(new Set<keyof ShareSettings>())
   useEffect(() => {
     let active = true
     window.fotomagica.share
@@ -68,10 +69,12 @@ export function ShareSettingsCard() {
       .then((value) => {
         if (!active) return
         if (open) {
-          if (!wifiEdited.current) setForm((current) => current && { ...current, wifi: value.wifi })
+          const mine = (current: ShareSettings) => Object.fromEntries([...edited.current].map((key) => [key, current[key]]))
+          setForm((current) => current && { ...value, ...mine(current) })
+          if (!edited.current.has('port')) setPort(String(value.port))
           return
         }
-        wifiEdited.current = false
+        edited.current.clear()
         setForm(value)
         setPort(String(value.port))
       })
@@ -85,13 +88,11 @@ export function ShareSettingsCard() {
   if (!form) return <p className="text-sm text-ink-soft">{SHARE_COPY.loading}</p>
 
   const update = (patch: Partial<ShareSettings>) => {
+    for (const key of Object.keys(patch) as (keyof ShareSettings)[]) edited.current.add(key)
     setForm({ ...form, ...patch })
     setNotice(null)
   }
-  const updateWifi = (patch: Partial<ShareSettings['wifi']>) => {
-    wifiEdited.current = true
-    update({ wifi: { ...form.wifi, ...patch } })
-  }
+  const updateWifi = (patch: Partial<ShareSettings['wifi']>) => update({ wifi: { ...form.wifi, ...patch } })
 
   const useHotspot = () => {
     setHotspot('reading')
@@ -101,7 +102,7 @@ export function ShareSettingsCard() {
       .then((result) => {
         if (result.status !== 'ok') return setHotspot('unavailable')
         const { ssid, password, active } = result
-        wifiEdited.current = true
+        edited.current.add('wifi')
         setForm((current) => current && { ...current, wifi: { ssid, password, security: 'WPA', hidden: false } })
         setNotice(null)
         setHotspot(active ? 'filled' : 'off')
@@ -122,7 +123,7 @@ export function ShareSettingsCard() {
     window.fotomagica.share
       .saveSettings(parsed.data)
       .then((next) => {
-        wifiEdited.current = false
+        edited.current.clear()
         setState(next)
         setForm(parsed.data)
         setNotice('saved')
@@ -201,6 +202,7 @@ export function ShareSettingsCard() {
                         autoComplete="off"
                         value={port}
                         onChange={(event) => {
+                          edited.current.add('port')
                           setPort(event.target.value.replace(/\D/g, '').slice(0, 5))
                           setNotice(null)
                         }}

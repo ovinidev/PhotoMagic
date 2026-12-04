@@ -116,6 +116,30 @@ describe('ShareSettingsCard: automatic Windows hotspot at app start (DESIGN §17
     await waitFor(() => expect(api.share.saveSettings).toHaveBeenCalledWith({ ...saved, enabled: true }))
   })
 
+  it('saves the share as turned on when the sync ran while the dialog was open and untouched', async () => {
+    let saved = { ...defaultShareSettings(), wifi: { ...hotspotWifi, password: 'senha-velha' } }
+    const { api, pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved), saveSettings: () => Promise.resolve(SHARE_OFF) } })
+    render(<ShareSettingsCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
+    saved = { ...saved, enabled: true, wifi: hotspotWifi }
+    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234', revision: 1 }))
+    await waitFor(() => expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).toBeChecked())
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(api.share.saveSettings).toHaveBeenCalledWith(saved))
+  })
+
+  it('keeps the share switch the operator turned off while the sync ran', async () => {
+    let saved = { ...defaultShareSettings(), enabled: true, wifi: hotspotWifi }
+    const { pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
+    render(<ShareSettingsCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
+    fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
+    saved = { ...saved, wifi: { ...hotspotWifi, password: 'outra-senha' } }
+    act(() => pushShare({ ...SHARE_OFF, ssid: 'NOTEBOOK 1234', revision: 1 }))
+    await waitFor(() => expect(screen.getByLabelText('Senha do Wi-Fi')).toHaveValue('outra-senha'))
+    expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).not.toBeChecked()
+  })
+
   it('takes the synced Wi-Fi into an open dialog, unless the operator is editing the Wi-Fi', async () => {
     let saved = { ...defaultShareSettings(), enabled: true, wifi: { ...hotspotWifi, password: 'senha-velha' } }
     const { pushShare } = stubBridge({ share: { getSettings: () => Promise.resolve(saved) } })
