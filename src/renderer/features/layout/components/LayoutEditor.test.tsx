@@ -40,7 +40,10 @@ describe('LayoutEditor (RF03)', () => {
     ])
     expect(field('Left de Baixo 2').value).toBe('708')
     expect(field('Angle de Cima 3').value).toBe('270')
-    expect(screen.getByTestId('cut-line')).toBeInTheDocument()
+    expect(screen.getByTestId('cut-line')).toHaveTextContent('Linha de corte')
+    // A solid light stroke with a dark outline, readable on any template; never a dashed border.
+    expect(screen.getByTestId('cut-line-stroke')).toHaveClass('border-t-2', 'border-white', 'bg-white', 'shadow-[0_0_0_1px_rgb(0_0_0/0.8)]')
+    expect(screen.getByTestId('cut-line').innerHTML).not.toContain('dashed')
   })
 
   it('switches to the 1-strip layout, three cards and no cut line', async () => {

@@ -38,6 +38,25 @@ test.describe('layout editor (RF03)', () => {
     await expect(editor.getByLabel('Angle de Cima 3')).toHaveValue('270')
     await expect(editor.getByLabel('Left de Baixo 2')).toHaveValue('708')
     await expect(editor.getByTestId('cut-line')).toBeVisible()
+    // The cut line is a solid white stroke with a dark outline, crisp on dark and light templates.
+    const strokeStyle = () =>
+      editor.getByTestId('cut-line-stroke').evaluate((node) => {
+        const style = getComputedStyle(node)
+        return { color: style.borderTopColor, fill: style.backgroundColor, style: style.borderTopStyle, width: style.borderTopWidth, shadow: style.boxShadow, height: node.getBoundingClientRect().height }
+      })
+    const stroke = await strokeStyle()
+    expect(stroke).toMatchObject({ color: 'rgb(255, 255, 255)', fill: 'rgb(255, 255, 255)', style: 'solid', width: '2px', height: 2 })
+    expect(stroke.shadow).toMatch(/rgba\(0, 0, 0, 0\.8\) 0px 0px 0px 1px$/)
+    // High contrast drops the shadow but keeps the border, repainted in the system text color.
+    await operatorWindow.emulateMedia({ forcedColors: 'active' })
+    const forced = await strokeStyle()
+    expect(forced).toMatchObject({ style: 'solid', width: '2px' })
+    expect(forced.color).not.toBe('rgba(0, 0, 0, 0)')
+    expect(forced.shadow).toBe('none')
+    await operatorWindow.emulateMedia({ forcedColors: 'none' })
+    const label = editor.getByTestId('cut-line').getByText('Linha de corte')
+    await expect(label).toBeVisible()
+    await expect(label).toHaveCSS('color', 'rgb(255, 255, 255)')
     // Every card stands (Angle 270), top and bottom, with its number upright; Baixo 1's gray box lies.
     const top1 = (await editor.getByTestId('slot-card-top-1').boundingBox())!
     const bottom1 = (await editor.getByTestId('slot-card-bottom-1').boundingBox())!
