@@ -164,13 +164,12 @@ export function SheetCanvas({
             bottom: `${(PRINT_MARGIN.y / SHEET.height) * 100}%`,
           }}
         />
+        {/* Cut line, an on-screen guide only (DESIGN §6): a solid white 2 px line with a 1 px dark outline, so it
+            shows on dark and light templates. Solid and untransformed, so it stays crisp at any size or zoom. */}
         {crossing ? (
-          <div
-            data-testid="cut-line"
-            className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-ink/70"
-            style={{ top: `${(CUT_LINE_Y / SHEET.height) * 100}%` }}
-          >
-            <span className="absolute right-2 -translate-y-full rounded bg-bg-raised/90 px-1.5 text-[11px] font-medium text-ink">
+          <div data-testid="cut-line" className="pointer-events-none absolute inset-x-0 -mt-0.5 h-1" style={{ top: `${(CUT_LINE_Y / SHEET.height) * 100}%` }}>
+            <span data-testid="cut-line-stroke" className="absolute inset-x-0 top-px h-0.5 bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.8)]" />
+            <span className="absolute right-2 bottom-full mb-px rounded bg-black/75 px-1.5 text-[11px] leading-4 font-medium text-white">
               {LAYOUT_COPY.cutLine}
             </span>
           </div>
