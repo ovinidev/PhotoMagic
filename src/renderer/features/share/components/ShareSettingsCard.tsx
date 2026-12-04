@@ -8,10 +8,15 @@ import { useShareState } from '../hooks/useShareState'
 
 const C = SHARE_COPY.settings
 
-/** Working on the hotspot's Wi-Fi, turned off, or not working (the hotspot sync failed or the server did not start). */
-function health(state: ShareState): 'working' | 'off' | 'failed' {
-  if (state.hotspotFailed || state.status === 'error') return 'failed'
-  return state.status === 'running' ? 'working' : 'off'
+/**
+ * What the operator reads. `working` only while the server listens, which main allows only on the
+ * hotspot address. Off stays `Desligado` once the operator turned it off; off after a failed hotspot
+ * sync (nothing turned it on) says what to do. A busy port has its own message.
+ */
+function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' {
+  if (state.status === 'running') return 'working'
+  if (state.status === 'error') return state.error === 'port-in-use' ? 'port-busy' : 'failed'
+  return state.hotspotFailed ? 'failed' : 'off'
 }
 
 /**
@@ -39,14 +44,14 @@ export function ShareSettingsCard() {
 
   if (!state) return <p className="text-sm text-ink-soft">{SHARE_COPY.loading}</p>
 
-  // Main's settings, not a copy here: the hotspot sync may have changed the Wi-Fi since the dialog opened.
+  // While busy the controls stay enabled (a disabled control would drop the keyboard focus); clicks are ignored.
   const setEnabled = (enabled: boolean) => {
+    if (busy) return
     setBusy('saving')
     setWanted(enabled)
     setSaveFailed(false)
     window.fotomagica.share
-      .getSettings()
-      .then((settings) => window.fotomagica.share.saveSettings({ ...settings, enabled }))
+      .setEnabled(enabled)
       .then(setState)
       .catch(() => setSaveFailed(true))
       .finally(() => {
@@ -56,6 +61,7 @@ export function ShareSettingsCard() {
   }
 
   const retry = () => {
+    if (busy) return
     setBusy('retrying')
     setSaveFailed(false)
     window.fotomagica.share
@@ -67,8 +73,8 @@ export function ShareSettingsCard() {
 
   const now = health(state)
   const status = (short: boolean) => (
-    <p role="status" data-testid="share-status" className={cn('min-w-0 text-sm', now === 'failed' || saveFailed ? 'text-danger' : 'text-ink-soft')}>
-      {busy === 'retrying' ? C.retrying : saveFailed ? C.saveFailed : now === 'working' ? C.working(state.ssid) : now === 'off' ? C.off : short ? C.failedShort : C.failed}
+    <p role="status" data-testid="share-status" className={cn('min-w-0 text-sm', now === 'failed' || now === 'port-busy' || saveFailed ? 'text-danger' : 'text-ink-soft')}>
+      {busy === 'retrying' ? C.retrying : saveFailed ? C.saveFailed : now === 'working' ? C.working(state.ssid) : now === 'off' ? C.off : short ? C.failedShort : now === 'port-busy' ? C.portBusy : C.failed}
     </p>
   )
   return (
@@ -91,12 +97,12 @@ export function ShareSettingsCard() {
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">{C.description}</p>
                 <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
-                  <input type="checkbox" className="size-5 cursor-pointer accent-ink" disabled={busy !== null} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
+                  <input type="checkbox" className="size-5 cursor-pointer accent-ink" aria-disabled={busy !== null} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
                   {C.enabled}
                 </label>
                 <div className="mt-4">{status(false)}</div>
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
-                  <Button variant="ghost" onClick={retry} disabled={busy !== null}>
+                  <Button variant="ghost" onClick={retry} aria-disabled={busy !== null}>
                     {C.retry}
                   </Button>
                   <Button onClick={() => setOpen(false)}>{C.close}</Button>

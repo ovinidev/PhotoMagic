@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ShareState } from '@shared/ipc'
-import { defaultShareSettings } from '@shared/share'
 import { SHARE_OFF, stubBridge } from '@renderer/test/bridge'
 import { EventGalleryQr } from './EventGalleryQr'
 import { ShareQrPanel } from './ShareQrPanel'
@@ -67,21 +66,56 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it("saves the switch at once over main's current settings", async () => {
-    const saved = { ...defaultShareSettings(), port: 9000, wifi: { ssid: 'Festa', password: 'senha-de-teste', security: 'WPA' as const, hidden: false } }
-    const { api } = stubBridge({ share: { getSettings: () => Promise.resolve(saved), saveSettings: () => Promise.resolve(RUNNING) } })
+  it('saves the switch at once', async () => {
+    const { api } = stubBridge({ share: { setEnabled: () => Promise.resolve(RUNNING) } })
     render(<ShareSettingsCard />)
     await screen.findByTestId('share-status')
     openDialog()
     expect(screen.getByTestId('share-status')).toHaveTextContent('Desligado')
     fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
     await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Funcionando em Festa'))
-    expect(api.share.saveSettings).toHaveBeenCalledWith({ ...saved, enabled: true })
+    expect(api.share.setEnabled).toHaveBeenCalledWith(true)
     expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).toBeChecked()
   })
 
+  it('after a failed hotspot sync, the switch on then off ends on Desligado', async () => {
+    stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, hotspotFailed: true }) } })
+    render(<ShareSettingsCard />)
+    await screen.findByTestId('share-status')
+    openDialog()
+    const toggle = screen.getByLabelText('Mostrar QR code para baixar a foto')
+    fireEvent.click(toggle)
+    await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Ligue o Hotspot móvel'))
+    fireEvent.click(toggle)
+    await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Desligado'))
+  })
+
+  it('says plainly when another program holds the port', async () => {
+    stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, status: 'error', error: 'port-in-use' }) } })
+    render(<ShareSettingsCard />)
+    expect(await screen.findByTestId('share-status')).toHaveTextContent('Não está funcionando. Veja em Configurar.')
+    openDialog()
+    expect(screen.getByTestId('share-status')).toHaveTextContent('outro programa está usando a porta')
+  })
+
+  it('keeps the keyboard focus on the switch and on Tentar de novo while they work', async () => {
+    stubBridge({ share: { setEnabled: () => new Promise<ShareState>(() => {}), syncHotspot: () => new Promise<ShareState>(() => {}) } })
+    render(<ShareSettingsCard />)
+    await screen.findByTestId('share-status')
+    openDialog()
+    const toggle = screen.getByLabelText('Mostrar QR code para baixar a foto')
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveFocus()
+    expect(toggle).not.toBeDisabled()
+    const retry = screen.getByRole('button', { name: 'Tentar de novo' })
+    retry.focus()
+    fireEvent.click(retry)
+    expect(retry).toHaveFocus()
+  })
+
   it('says so when the switch could not be saved', async () => {
-    stubBridge({ share: { saveSettings: () => Promise.reject(new Error('refused')) } })
+    stubBridge({ share: { setEnabled: () => Promise.reject(new Error('refused')) } })
     render(<ShareSettingsCard />)
     await screen.findByTestId('share-status')
     openDialog()
@@ -107,14 +141,14 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     openDialog()
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(screen.getByTestId('share-status')).toHaveTextContent('Ligando o Hotspot do Windows')
-    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveAttribute('aria-disabled', 'true')
     await act(async () => answer(RUNNING))
     expect(screen.getByTestId('share-status')).toHaveTextContent('Funcionando em Festa')
     expect(api.share.syncHotspot).toHaveBeenCalledTimes(1)
   })
 
   it('Tentar de novo shows the failure again when the hotspot still does not turn on', async () => {
-    stubBridge({ share: { getState: () => Promise.resolve(RUNNING), syncHotspot: () => Promise.reject(new Error('powershell')) } })
+    stubBridge({ share: { syncHotspot: () => Promise.reject(new Error('powershell')) } })
     render(<ShareSettingsCard />)
     await screen.findByTestId('share-status')
     openDialog()

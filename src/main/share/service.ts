@@ -1,6 +1,6 @@
 import type { Server } from 'node:http'
 import type { ShareState } from '@shared/ipc'
-import { galleryPageUrl, pickLanIp, sharePageUrl, wifiQrText, type InterfaceAddress, type ShareSettings } from '@shared/share'
+import { WINDOWS_HOTSPOT_IP, galleryPageUrl, hasAddress, sharePageUrl, wifiQrText, type InterfaceAddress, type ShareSettings } from '@shared/share'
 import { createEventGallery } from './eventGallery'
 import { createShareRegistry, type SharedFile } from './registry'
 import { startShareServer, stopServer } from './server'
@@ -8,6 +8,8 @@ import { startShareServer, stopServer } from './server'
 export type ShareServiceDeps = {
   settings: ShareSettings
   interfaces: () => Record<string, readonly InterfaceAddress[] | undefined>
+  /** The laptop's address on the Windows hotspot; E2E passes loopback for its fake hotspot. */
+  hotspotIp?: string
   onChange: (state: ShareState) => void
   /** Writes the settings to `config.json`; runs in the same queue as the restart, so saves never interleave. */
   persist?: (settings: ShareSettings) => Promise<unknown>
@@ -16,8 +18,10 @@ export type ShareServiceDeps = {
 
 /**
  * Offline photo download (DESIGN §17): owns the token registry and the local server, restarts it
- * when the operator saves the settings, and tells both windows the current round's link. The
- * server binds only the laptop's address on the guests' Wi-Fi, never every interface.
+ * when the operator turns it on or off, and tells both windows the current round's link. The server
+ * binds only the Windows hotspot address (or a `hostOverride` set by hand in `config.json`), never
+ * every interface and never another network the laptop happens to be on, such as the home router.
+ * `refreshNetwork` (a cheap timer in main) moves it when the hotspot address comes or goes.
  */
 export function createShareService(deps: ShareServiceDeps) {
   const registry = createShareRegistry()
@@ -28,8 +32,13 @@ export function createShareService(deps: ShareServiceDeps) {
   let error: ShareState['error'] = null
   let current: string | null = null
   let hotspotFailed = false
-  /** Bumped on every saved change, so the hotspot sync can tell that the operator saved after it started. */
+  /** Bumped on every saved change. */
   let revision = 0
+  /** Bumped on every operator switch, so a hotspot sync that started earlier keeps the operator's choice. */
+  let toggles = 0
+  const hotspotIp = deps.hotspotIp ?? WINDOWS_HOTSPOT_IP
+  /** Where the server should listen now: `null` when off or when the hotspot address is not up. */
+  const target = () => (settings.enabled ? settings.hostOverride || (hasAddress(deps.interfaces(), hotspotIp) ? hotspotIp : null) : null)
   // One start/stop at a time: two quick saves never leave two servers on the port.
   let queue: Promise<unknown> = Promise.resolve()
 
@@ -55,7 +64,7 @@ export function createShareService(deps: ShareServiceDeps) {
     if (server) await stopServer(server)
     server = null
     error = null
-    host = settings.enabled ? pickLanIp(deps.interfaces(), settings.hostOverride) : null
+    host = target()
     if (!settings.enabled) return
     if (!host) {
       error = 'no-address'
@@ -83,30 +92,31 @@ export function createShareService(deps: ShareServiceDeps) {
     state,
     settings: () => settings,
     start: () => run(restart),
-    /** The operator's save: written, then the server restarts on it. Queued after any running save or sync. */
-    apply: (next: ShareSettings) =>
+    /**
+     * The operator's switch: written, then the server restarts on it. Never refused (an old WPA
+     * password in `config.json` must not lock the switch), and it clears the start-up hotspot notice.
+     */
+    setEnabled: (enabled: boolean) =>
       run(async () => {
+        const next = { ...settings, enabled }
         await deps.persist?.(next)
         settings = next
         revision += 1
+        toggles += 1
+        hotspotFailed = false
         await restart()
       }),
-    revision: () => revision,
+    /** Pass to `syncWifi` the value read when the sync starts. */
+    toggles: () => toggles,
     /**
      * The Windows hotspot sync, once the hotspot is on and has its address (DESIGN §17): saves its
-     * Wi-Fi and turns the share on (client, 2026-12-03: the operator touches nothing), then always
-     * restarts the server so it binds the hotspot address, also on a later boot when nothing changed.
-     * `base` is the settings the sync started from: a field the operator saved differently since then
-     * keeps the operator's value, every other field takes the sync's.
+     * Wi-Fi, clears a stale `hostOverride` and turns the share on (client, 2026-12-03: the operator
+     * touches nothing), then always restarts the server so it binds the hotspot address. When the
+     * operator used the switch since the sync started (`since`), the switch keeps the operator's value.
      */
-    syncWifi: (wifi: ShareSettings['wifi'], base: ShareSettings) =>
+    syncWifi: (wifi: ShareSettings['wifi'], since: number) =>
       run(async () => {
-        const keep = <T>(now: T, before: T, synced: T) => (now !== before ? now : synced)
-        const merged = Object.fromEntries(Object.entries(wifi).map(([key, value]) => {
-          const field = key as keyof typeof wifi
-          return [field, keep(settings.wifi[field], base.wifi[field], value)]
-        })) as ShareSettings['wifi']
-        const next: ShareSettings = { ...settings, enabled: keep(settings.enabled, base.enabled, true), wifi: merged }
+        const next: ShareSettings = { ...settings, enabled: toggles !== since ? settings.enabled : true, hostOverride: '', wifi }
         if (JSON.stringify(next) !== JSON.stringify(settings)) {
           await deps.persist?.(next)
           settings = next
@@ -114,7 +124,11 @@ export function createShareService(deps: ShareServiceDeps) {
         }
         await restart()
       }),
-    /** How the automatic hotspot setup at app start went; settings saved afterwards clear the notice. */
+    /** The hotspot address came or went: rebind or stop the server. Cheap; only queues a restart on a change. */
+    refreshNetwork(): void {
+      if (target() !== host) void run(restart)
+    },
+    /** How the last hotspot sync went (app start or `Tentar de novo`); the operator's switch clears the notice. */
     setHotspotFailed(failed: boolean): void {
       if (hotspotFailed === failed) return
       hotspotFailed = failed

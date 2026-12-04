@@ -78,8 +78,36 @@ describe('share service (DESIGN §17)', () => {
     expect((await fetch(`${url}/foto-1.jpg`)).status).toBe(404)
     expect(service.state().galleryUrl).toBeNull()
 
-    expect(await service.apply(settings({ enabled: false }))).toMatchObject({ status: 'off', host: null })
+    expect(await service.setEnabled(false)).toMatchObject({ status: 'off', host: null })
     await expect(fetch(`${url}`)).rejects.toThrow()
     expect(states.length).toBeGreaterThan(0)
+  })
+
+  it('binds only the hotspot address, never the home router, and follows the hotspot when it goes off and on', async () => {
+    const router = { 'Wi-Fi': [{ address: '192.168.0.20', family: 'IPv4', internal: false }] }
+    const withHotspot = { ...router, lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }] }
+    let interfaces: Record<string, { address: string; family: string; internal: boolean }[]> = router
+    const service = createShareService({ settings: settings({ hostOverride: '', port: port + 2 }), interfaces: () => interfaces, hotspotIp: '127.0.0.1', onChange: () => {} })
+    expect(await service.start()).toMatchObject({ status: 'error', error: 'no-address', host: null })
+    interfaces = withHotspot
+    service.refreshNetwork()
+    await expect.poll(() => service.state().status).toBe('running')
+    expect(service.state().host).toBe('127.0.0.1')
+    interfaces = router
+    service.refreshNetwork()
+    await expect.poll(() => service.state().status).toBe('error')
+    expect(service.state()).toMatchObject({ error: 'no-address', host: null })
+    await service.stop()
+  })
+
+  it('the switch always saves, even over an old WPA password no phone can join, and clears the hotspot notice', async () => {
+    const writes: ShareSettings[] = []
+    const old = settings({ enabled: false, hostOverride: '', wifi: { ssid: 'Festa', password: 'curta', security: 'WPA', hidden: false } })
+    const service = createShareService({ settings: old, interfaces: () => ({}), onChange: () => {}, persist: async (next) => void writes.push(next) })
+    service.setHotspotFailed(true)
+    expect(await service.setEnabled(true)).toMatchObject({ status: 'error', hotspotFailed: false })
+    expect(await service.setEnabled(false)).toMatchObject({ status: 'off' })
+    expect(writes.map((next) => next.enabled)).toEqual([true, false])
+    expect(service.toggles()).toBe(2)
   })
 })

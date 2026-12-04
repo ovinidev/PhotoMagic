@@ -152,7 +152,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
   test.describe('Foto no celular dialog, hotspot off', () => {
     test.use(shareE2E(null))
 
-    test('Tentar de novo says how to turn the hotspot on', async ({ operatorWindow }) => {
+    test('Tentar de novo says how to turn the hotspot on, and the switch never binds another network', async ({ operatorWindow }) => {
       const card = operatorWindow.getByTestId('share-settings')
       await card.getByRole('button', { name: 'Configurar' }).click()
       const panel = operatorWindow.getByTestId('share-settings-panel')
@@ -160,6 +160,13 @@ test.describe('offline photo download (DESIGN §17)', () => {
       await expect(panel.getByTestId('share-status')).toContainText('Ligue o Hotspot móvel nas Configurações do Windows')
       await panel.getByRole('button', { name: 'Fechar' }).click()
       await expect(card.getByTestId('share-status')).toHaveText('Não está funcionando. Veja em Configurar.')
+      // With no hotspot the switch never binds another network: on says what to do, off is simply off.
+      await card.getByRole('button', { name: 'Configurar' }).click()
+      const toggle = panel.getByLabel('Mostrar QR code para baixar a foto')
+      await toggle.check()
+      await expect(panel.getByTestId('share-status')).toContainText('Ligue o Hotspot móvel')
+      await toggle.uncheck()
+      await expect(panel.getByTestId('share-status')).toHaveText('Desligado')
     })
   })
 })

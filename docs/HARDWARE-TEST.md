@@ -108,8 +108,8 @@ A cheap travel router works with no internet uplink. Its DHCP is enough.
 
 1. Power the router, set its SSID and WPA2 password, and leave the WAN port empty.
 2. Connect the notebook to it by Wi-Fi or Ethernet. Ignore "No internet".
-3. Find the notebook's address: `ipconfig` in a prompt, under the adapter connected to the router, `IPv4 Address` (for example `192.168.0.105`). The app picks the first private address by itself. Set it as `share.hostOverride` in `config.json` (app closed) if the notebook has several adapters (a VPN, a virtual switch, Ethernet and Wi-Fi). In the router's admin page, reserve that address for the notebook (DHCP reservation) so it does not change between events.
-4. The app has no Wi-Fi fields: with the app closed, put the router's SSID and password in `share.wifi` and `"enabled": true` in `config.json`. The home row then says `Não está funcionando` (no Windows hotspot) while the server still runs on the router.
+3. Find the notebook's address: `ipconfig` in a prompt, under the adapter connected to the router, `IPv4 Address` (for example `192.168.0.105`). The app binds only the Windows hotspot by itself, so set this address as `share.hostOverride` in `config.json` (app closed). In the router's admin page, reserve that address for the notebook (DHCP reservation) so it does not change between events.
+4. The app has no Wi-Fi fields: with the app closed, put the router's SSID and password in `share.wifi` and `"enabled": true` in `config.json`. The home row then says `Funcionando em <router SSID>`. A later start with the Windows hotspot working replaces these settings with the hotspot's.
 5. Mark the network Private and allow the firewall prompt as in Option A.
 
 ### Checks
@@ -122,7 +122,8 @@ A cheap travel router works with no internet uplink. Its DHCP is enough.
 | P4 | Scan the second QR on an iPhone, then touch and hold an original | `Fotos da rodada` shows only that round's originals and the save instructions. Use the image menu to save to Photos and check that the original appears in the app |
 | P5 | `Nova rodada` | The QR codes leave the TV. The old link still opens on the phone |
 | P6 | `Encerrar evento`, then reload the page on the phone | `Não encontrado` |
-| P7 | Turn the hotspot off in Windows and click `Configurar` → `Tentar de novo` | It turns the hotspot back on and says `Funcionando em <hotspot name>`; if Windows refuses, it says to turn the Mobile Hotspot on and reopen the app |
+| P7 | Turn the hotspot off in Windows and click `Configurar` → `Tentar de novo` | It turns the hotspot back on and says `Funcionando em <hotspot name>`; if Windows refuses, it says to turn the Mobile Hotspot on and click `Tentar de novo` |
+| P7b | With sharing working, turn the hotspot off in Windows and wait 5 s | The row says `Não está funcionando`; turning the hotspot back on brings `Funcionando em <hotspot name>` back within a few seconds |
 | P8 | With an event open, look at the bottom of the laptop | `Galeria do evento no celular` and `Wi-Fi da festa` QR codes, fully visible at 1280×800 |
 | P9 | Scan the gallery QR after two prints and tap `Abrir foto` | `Fotos da festa <name>` lists the available originals by round. The link opens the full-size original. On iPhone, touch and hold it to save it to Photos. `Baixar arquivo` downloads the JPEG |
 | P10 | `Encerrar evento`, then reload the gallery on the phone | `Não encontrado`; a new event shows a different gallery QR |

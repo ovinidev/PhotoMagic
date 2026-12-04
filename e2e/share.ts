@@ -6,13 +6,13 @@ export const E2E_SHARE_PORT = 18787
 
 /**
  * `test.use` options for the offline photo download (DESIGN §17): the fake Windows hotspot that
- * `Tentar de novo` finds (`null`: it fails, as with the hotspot off), and the server bound to loopback
- * on a test port, so the test can fetch the link: CI machines have no hotspot.
+ * `Tentar de novo` finds on loopback (`null`: it fails, as with the hotspot off), and a test port
+ * away from a dev instance. CI machines have no hotspot.
  */
 export function shareE2E(hotspot: { ssid: string; password: string } | null = { ssid: 'FotoMagica', password: 'festa2026' }) {
   return {
     appEnv: hotspot ? { FOTOMAGICA_FAKE_HOTSPOT: JSON.stringify(hotspot) } : {},
-    appConfig: { share: { enabled: false, port: E2E_SHARE_PORT, hostOverride: '127.0.0.1', wifi: { ssid: '', password: '', security: 'WPA', hidden: false } } },
+    appConfig: { share: { enabled: false, port: E2E_SHARE_PORT, hostOverride: '', wifi: { ssid: '', password: '', security: 'WPA', hidden: false } } },
   }
 }
 

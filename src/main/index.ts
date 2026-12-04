@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import type { DisplayFixture, SimulatedPrinterFlags } from '@shared/runtime'
 import { readRuntimeFlags } from '@shared/runtime'
-import { WINDOWS_HOTSPOT_IP, pickLanIp, type WindowsHotspot } from '@shared/share'
+import { WINDOWS_HOTSPOT_IP, hasAddress, type WindowsHotspot } from '@shared/share'
 import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
@@ -64,11 +64,17 @@ if (!app.requestSingleInstanceLock()) {
     const share = createShareService({
       settings: (await readConfig(userData)).share,
       interfaces: networkInterfaces,
+      // E2E's fake hotspot lives on loopback, so the test can fetch the links; CI machines have no hotspot.
+      hotspotIp: flags.e2e && flags.fixtures.hotspot ? '127.0.0.1' : WINDOWS_HOTSPOT_IP,
       onChange: broadcastShareState,
       persist: (next) => saveShare(userData, next),
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
+    // The hotspot can be turned off or on in Windows at any time: a cheap address check every 3 s (no
+    // PowerShell) rebinds or stops the server, so the status always says what the guests get.
+    const network = setInterval(share.refreshNetwork, 3_000)
+    network.unref()
     // On every start, and on `Tentar de novo`, the Windows Mobile Hotspot is turned on, and once it has
     // its address the share Wi-Fi follows it with the share on (DESIGN §17). The start is never awaited:
     // PowerShell is killed after 30 s and startup goes on. One sync at a time: a click during the start
@@ -91,9 +97,9 @@ if (!app.requestSingleInstanceLock()) {
     const syncHotspot = (): Promise<void> =>
       (syncing ??= syncWindowsHotspot({
         read: readHotspot,
-        settings: share.settings,
+        toggles: share.toggles,
         syncWifi: share.syncWifi,
-        hotspotUp: () => flags.e2e || pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
+        hotspotUp: () => flags.e2e || hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP),
       })
         .then((result) => share.setHotspotFailed(result === 'failed'))
         .catch(() => share.setHotspotFailed(true))
@@ -116,7 +122,10 @@ if (!app.requestSingleInstanceLock()) {
       })
       void syncHotspot()
     }
-    app.on('will-quit', () => void share.stop())
+    app.on('will-quit', () => {
+      clearInterval(network)
+      void share.stop()
+    })
     const printerHandle = createPrinter(flags, userData)
     const printerMonitor = createPrinterMonitor({ printer: printerHandle.printer, intervalMs: printerHandle.pollMs, onChange: broadcastPrinterStatus })
     // The operator's printer screen: the cut per mode and whether the Windows preferences go back.

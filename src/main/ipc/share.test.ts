@@ -1,7 +1,6 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '@shared/ipc'
-import { defaultShareSettings } from '@shared/share'
 import type { ShareService } from '../share'
 import { registerShareHandlers } from './share'
 
@@ -20,7 +19,7 @@ const syncHotspot = vi.fn(() => Promise.resolve())
 
 beforeEach(() => {
   vi.clearAllMocks()
-  share = { apply: vi.fn(), state: vi.fn(), settings: vi.fn() } as unknown as ShareService
+  share = { setEnabled: vi.fn(), state: vi.fn() } as unknown as ShareService
   registerShareHandlers({ share, isGuestWindow: (contents) => contents === tv, syncHotspot })
 })
 
@@ -36,10 +35,14 @@ describe('share:sync-hotspot', () => {
   })
 })
 
-describe('share:save-settings', () => {
-  it('refuses a WPA password shorter than 8 characters', async () => {
-    const settings = { ...defaultShareSettings(), enabled: true, wifi: { ssid: 'evento', password: '123', security: 'WPA' as const, hidden: false } }
-    await expect(invoke(IPC_CHANNELS.shareSaveSettings, laptop, settings)).rejects.toThrow('8 to 63')
-    expect(share.apply).not.toHaveBeenCalled()
+describe('share:set-enabled', () => {
+  it('saves the switch from the laptop, whatever password is stored', async () => {
+    await invoke(IPC_CHANNELS.shareSetEnabled, laptop, true).catch(() => {})
+    expect(share.setEnabled).toHaveBeenCalledWith(true)
+  })
+
+  it('ignores the TV', async () => {
+    await invoke(IPC_CHANNELS.shareSetEnabled, tv, true).catch(() => {})
+    expect(share.setEnabled).not.toHaveBeenCalled()
   })
 })

@@ -41,8 +41,7 @@ export const IPC_CHANNELS = {
   updateGetStatus: 'update:get-status',
   zoomGet: 'zoom:get',
   zoomStep: 'zoom:step',
-  shareGetSettings: 'share:get-settings',
-  shareSaveSettings: 'share:save-settings',
+  shareSetEnabled: 'share:set-enabled',
   shareGetState: 'share:get-state',
   shareSyncHotspot: 'share:sync-hotspot',
   // send: renderer → main, no answer
