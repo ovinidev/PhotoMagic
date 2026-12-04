@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import type { DisplayFixture, SimulatedPrinterFlags } from '@shared/runtime'
 import { readRuntimeFlags } from '@shared/runtime'
-import { WINDOWS_HOTSPOT_IP, pickLanIp } from '@shared/share'
+import { WINDOWS_HOTSPOT_IP, pickLanIp, type WindowsHotspot } from '@shared/share'
 import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
@@ -69,14 +69,40 @@ if (!app.requestSingleInstanceLock()) {
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
-    // On every start the Windows Mobile Hotspot is turned on, and once it has its address the share
-    // Wi-Fi follows it with the share on (DESIGN §17). Never awaited: PowerShell is killed after 30 s
-    // and startup goes on. E2E never touches the real hotspot.
+    // On every start, and on `Tentar de novo`, the Windows Mobile Hotspot is turned on, and once it has
+    // its address the share Wi-Fi follows it with the share on (DESIGN §17). The start is never awaited:
+    // PowerShell is killed after 30 s and startup goes on. One sync at a time: a click during the start
+    // waits for it. E2E never touches the real hotspot: no sync at start, and `Tentar de novo` reads
+    // `FOTOMAGICA_FAKE_HOTSPOT` instead.
+    let starting: Promise<unknown> | null = null
+    let startedHere = false
+    let syncing: Promise<void> | null = null
+    const fakeHotspot = flags.fixtures.hotspot
+    const readHotspot = flags.e2e
+      ? async (): Promise<WindowsHotspot> => (fakeHotspot ? { status: 'ok', ...fakeHotspot, active: true } : { status: 'unavailable', reason: 'failed' })
+      : async (): Promise<WindowsHotspot> => {
+          const read = readWindowsHotspot({ start: true })
+          starting = read
+          const hotspot = await read
+          startedHere ||= hotspot.status === 'ok' && hotspot.started === true
+          starting = null
+          return hotspot
+        }
+    const syncHotspot = (): Promise<void> =>
+      (syncing ??= syncWindowsHotspot({
+        read: readHotspot,
+        settings: share.settings,
+        syncWifi: share.syncWifi,
+        hotspotUp: () => flags.e2e || pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
+      })
+        .then((result) => share.setHotspotFailed(result === 'failed'))
+        .catch(() => share.setHotspotFailed(true))
+        .finally(() => {
+          syncing = null
+        }))
     if (!flags.e2e) {
       // Only a hotspot this session turned on goes off on quit; one that was already on stays. A quit
       // during the start waits for it, then stops it; the quit waits 6 s at most in all, then goes on.
-      let starting: Promise<unknown> | null = null
-      let startedHere = false
       let quitting = false
       app.on('before-quit', (event) => {
         if (quitting || (!starting && !startedHere)) return
@@ -88,21 +114,7 @@ if (!app.requestSingleInstanceLock()) {
         })()
         void Promise.race([stop, new Promise((resolve) => setTimeout(resolve, 6_000))]).finally(() => app.quit())
       })
-      void syncWindowsHotspot({
-        read: async () => {
-          const read = readWindowsHotspot({ start: true })
-          starting = read
-          const hotspot = await read
-          startedHere = hotspot.status === 'ok' && hotspot.started === true
-          starting = null
-          return hotspot
-        },
-        settings: share.settings,
-        syncWifi: share.syncWifi,
-        hotspotUp: () => pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
-      })
-        .then((result) => share.setHotspotFailed(result === 'failed'))
-        .catch(() => share.setHotspotFailed(true))
+      void syncHotspot()
     }
     app.on('will-quit', () => void share.stop())
     const printerHandle = createPrinter(flags, userData)
@@ -203,6 +215,7 @@ if (!app.requestSingleInstanceLock()) {
       updateStatus: updater.status,
       zoom,
       share,
+      syncHotspot,
       userData,
       desktop,
       isGuestWindow,

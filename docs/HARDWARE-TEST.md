@@ -90,7 +90,7 @@ Guests scan two QR codes on the TV print screen: first they join the party Wi-Fi
 ### Option A: Windows Mobile Hotspot
 
 1. Settings → Network & Internet → Mobile hotspot. Set **Network name** and **Network password** (Edit), band 2.4 GHz for older phones, and turn it **On**. The notebook gets `192.168.137.1` on that network.
-2. In the app, `Foto no celular`: tick `Mostrar QR code para baixar a foto`, click `Usar Hotspot do Windows` (or type the same SSID and password, at least 8 characters, security `WPA/WPA2`), leave `Endereço do notebook` empty (it detects `192.168.137.1`) and the port at `8787`. Click `Salvar`. The status line must say `Ativo em http://192.168.137.1:8787`.
+2. Open the app. On start it turns the hotspot on, saves its name and password and turns `Foto no celular` on by itself. The home row must say `Funcionando em <hotspot name>`. If it says `Não está funcionando`, turn the hotspot on in Windows, then `Configurar` → `Tentar de novo`.
 3. **Firewall prompt.** The first time the server starts, Windows Defender Firewall asks whether `Foto Mágica` may communicate on networks. Tick **Private networks** and click Allow. If it was dismissed or denied, phones will time out. Fix it in Windows Security → Firewall & network protection → Allow an app through firewall → `Foto Mágica` → tick Private, or in an admin PowerShell:
    `New-NetFirewallRule -DisplayName "Foto Magica photo" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private,Public`
    The hotspot network can be classed as Public. Use the rule above, or set the adapter to Private.
@@ -100,7 +100,7 @@ Guests scan two QR codes on the TV print screen: first they join the party Wi-Fi
 - **Loopback adapter:** in Device Manager → Action → Add legacy hardware → Network adapters → Microsoft → **Microsoft KM-TEST Loopback Adapter**. Then pick it under "Share my internet connection from". Windows treats it as a connection and the hotspot starts. This varies with the Windows build.
 - **Hosted network**, if the Wi-Fi card supports it: run `netsh wlan show drivers` and look for `Hosted network supported : Yes`. Then, in an admin prompt:
   `netsh wlan set hostednetwork mode=allow ssid=FotoMagica key=<password>` and `netsh wlan start hostednetwork`.
-  Most modern Wi-Fi drivers say `No`. The address is then usually `192.168.137.1` only after enabling Internet Connection Sharing on it, so check it with `ipconfig` and type it in `Endereço do notebook` if needed.
+  Most modern Wi-Fi drivers say `No`. The address is then usually `192.168.137.1` only after enabling Internet Connection Sharing on it, so check it with `ipconfig` and, if needed, set it as `share.hostOverride` in `config.json` with the app closed.
 
 ### Option B (reliable fallback): a standalone Wi-Fi router
 
@@ -108,20 +108,21 @@ A cheap travel router works with no internet uplink. Its DHCP is enough.
 
 1. Power the router, set its SSID and WPA2 password, and leave the WAN port empty.
 2. Connect the notebook to it by Wi-Fi or Ethernet. Ignore "No internet".
-3. Find the notebook's address: `ipconfig` in a prompt, under the adapter connected to the router, `IPv4 Address` (for example `192.168.0.105`). The app picks the first private address by itself. Type it in `Endereço do notebook` anyway if the notebook has several adapters (a VPN, a virtual switch, Ethernet and Wi-Fi). In the router's admin page, reserve that address for the notebook (DHCP reservation) so it does not change between events.
-4. Mark the network Private and allow the firewall prompt as in Option A.
+3. Find the notebook's address: `ipconfig` in a prompt, under the adapter connected to the router, `IPv4 Address` (for example `192.168.0.105`). The app picks the first private address by itself. Set it as `share.hostOverride` in `config.json` (app closed) if the notebook has several adapters (a VPN, a virtual switch, Ethernet and Wi-Fi). In the router's admin page, reserve that address for the notebook (DHCP reservation) so it does not change between events.
+4. The app has no Wi-Fi fields: with the app closed, put the router's SSID and password in `share.wifi` and `"enabled": true` in `config.json`. The home row then says `Não está funcionando` (no Windows hotspot) while the server still runs on the router.
+5. Mark the network Private and allow the firewall prompt as in Option A.
 
 ### Checks
 
 | # | Check | Expected |
 | --- | --- | --- |
-| P1 | Save the settings with the hotspot or router on | `Ativo em http://<address>:8787` |
+| P1 | Open the app with the hotspot available | `Funcionando em <hotspot name>` on the home row |
 | P2 | Print a round | The TV shows `1. Conecte-se ao Wi-Fi` and `2. Escaneie para baixar` with two QR codes |
 | P3 | Scan the first QR with an iPhone and an Android phone | The phone joins the Wi-Fi without typing the password |
 | P4 | Scan the second QR on an iPhone, then touch and hold an original | `Fotos da rodada` shows only that round's originals and the save instructions. Use the image menu to save to Photos and check that the original appears in the app |
 | P5 | `Nova rodada` | The QR codes leave the TV. The old link still opens on the phone |
 | P6 | `Encerrar evento`, then reload the page on the phone | `Não encontrado` |
-| P7 | Turn the hotspot off and save again | `Sem rede local. Ligue o hotspot ou conecte ao roteador`, and no QR on the TV or the laptop |
+| P7 | Turn the hotspot off in Windows and click `Configurar` → `Tentar de novo` | It turns the hotspot back on and says `Funcionando em <hotspot name>`; if Windows refuses, it says to turn the Mobile Hotspot on and reopen the app |
 | P8 | With an event open, look at the bottom of the laptop | `Galeria do evento no celular` and `Wi-Fi da festa` QR codes, fully visible at 1280×800 |
 | P9 | Scan the gallery QR after two prints and tap `Abrir foto` | `Fotos da festa <name>` lists the available originals by round. The link opens the full-size original. On iPhone, touch and hold it to save it to Photos. `Baixar arquivo` downloads the JPEG |
 | P10 | `Encerrar evento`, then reload the gallery on the phone | `Não encontrado`; a new event shows a different gallery QR |

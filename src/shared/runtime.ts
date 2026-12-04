@@ -36,6 +36,8 @@ export type RuntimeFlags = {
      * `userData` and the Desktop, so E2E never touches the real ones. `null` keeps Electron's path.
      */
     paths: { userData: string | null; desktop: string | null }
+    /** `FOTOMAGICA_FAKE_HOTSPOT` (`{"ssid":…,"password":…}`): the Windows hotspot `Tentar de novo` finds; unset, it fails. */
+    hotspot: { ssid: string; password: string } | null
   }
 }
 
@@ -63,6 +65,15 @@ function readSimulatedPrinter(env: Env): SimulatedPrinterFlags {
   }
 }
 
+function readHotspotFixture(value: string | undefined): RuntimeFlags['fixtures']['hotspot'] {
+  try {
+    const { ssid, password } = JSON.parse(value ?? '') as Record<string, unknown>
+    return typeof ssid === 'string' && typeof password === 'string' ? { ssid, password } : null
+  } catch {
+    return null
+  }
+}
+
 /** The path as given, or `null`: an empty variable must not turn into the current folder. */
 function readPath(value: string | undefined): string | null {
   return value && value.trim() !== '' ? value : null
@@ -79,6 +90,7 @@ export function readRuntimeFlags(env: Env): RuntimeFlags {
       displays: readDisplayFixture(env['FOTOMAGICA_DISPLAYS']),
       camera: readCameraFixture(env['FOTOMAGICA_FAKE_CAMERA']),
       paths: { userData: readPath(env['FOTOMAGICA_USER_DATA']), desktop: readPath(env['FOTOMAGICA_DESKTOP']) },
+      hotspot: readHotspotFixture(env['FOTOMAGICA_FAKE_HOTSPOT']),
     },
   }
 }

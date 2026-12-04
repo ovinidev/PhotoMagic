@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test as base, _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
@@ -12,6 +12,8 @@ export const TV_TITLE = 'Foto Mágica — TV'
 type Options = {
   /** Extra `FOTOMAGICA_*` variables for this test, e.g. `FOTOMAGICA_DISPLAYS` or `FOTOMAGICA_FAKE_CAMERA`. */
   appEnv: Record<string, string>
+  /** A `config.json` written into userData before the first launch, e.g. share settings no UI sets. */
+  appConfig: Record<string, unknown> | null
 }
 
 /** Per-test folders that replace Electron's `userData` and the Desktop (`FOTOMAGICA_USER_DATA`, `FOTOMAGICA_DESKTOP`). */
@@ -59,9 +61,15 @@ async function firstWindow(app: ElectronApplication): Promise<Page> {
  */
 export const test = base.extend<Options & Fixtures & Internal>({
   appEnv: [{}, { option: true }],
-  dirs: async ({}, provide) => {
+  appConfig: [null, { option: true }],
+  dirs: async ({ appConfig }, provide) => {
     const root = mkdtempSync(join(tmpdir(), 'fotomagica-e2e-'))
-    await provide({ userData: join(root, 'userData'), desktop: join(root, 'Desktop') })
+    const userData = join(root, 'userData')
+    if (appConfig) {
+      mkdirSync(userData, { recursive: true })
+      writeFileSync(join(userData, 'config.json'), JSON.stringify(appConfig))
+    }
+    await provide({ userData, desktop: join(root, 'Desktop') })
   },
   launched: async ({ appEnv, dirs }, provide) => {
     const launched = { current: await launchApp(dirs, appEnv) }

@@ -162,7 +162,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       getSettings: vi.fn(o.share?.getSettings ?? (() => Promise.resolve(defaultShareSettings()))),
       saveSettings: vi.fn(o.share?.saveSettings ?? (() => Promise.resolve<ShareState>(SHARE_OFF))),
       getState: vi.fn(o.share?.getState ?? (() => Promise.resolve<ShareState>(SHARE_OFF))),
-      readWindowsHotspot: vi.fn(o.share?.readWindowsHotspot ?? (() => Promise.resolve({ status: 'unavailable' as const, reason: 'no-profile' as const }))),
+      syncHotspot: vi.fn(o.share?.syncHotspot ?? (() => Promise.resolve<ShareState>({ ...SHARE_OFF, hotspotFailed: true }))),
       onState: vi.fn(o.share?.onState ?? share.add),
     },
   }

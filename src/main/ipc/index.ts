@@ -34,6 +34,7 @@ export function registerIpcHandlers(
     updateStatus: () => UpdateStatus
     zoom: OperatorZoom
     share: ShareService
+    syncHotspot: () => Promise<unknown>
   } & EventDeps,
 ): void {
   registerAppHandlers(deps)
