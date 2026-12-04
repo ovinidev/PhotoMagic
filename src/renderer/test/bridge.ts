@@ -2,7 +2,6 @@ import { defaultPrinterSettings } from '@shared/printerSettings'
 import { vi, type Mock } from 'vitest'
 import { SEED_LAYOUTS, guideBoxes } from '@shared/layout'
 import type { CameraSelectionState, CameraStatus, DisplayState, FotomagicaApi, PrinterStatus, SessionState, Templates, ShareState, UpdateStatus, WebcamState, ZoomState } from '@shared/ipc'
-import { defaultShareSettings } from '@shared/share'
 
 type Listener<T> = (value: T) => void
 
@@ -159,10 +158,9 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       onState: vi.fn(o.zoom?.onState ?? zoom.add),
     },
     share: {
-      getSettings: vi.fn(o.share?.getSettings ?? (() => Promise.resolve(defaultShareSettings()))),
-      saveSettings: vi.fn(o.share?.saveSettings ?? (() => Promise.resolve<ShareState>(SHARE_OFF))),
+      setEnabled: vi.fn(o.share?.setEnabled ?? ((enabled: boolean) => Promise.resolve<ShareState>(enabled ? { ...SHARE_OFF, status: 'error', error: 'no-address' } : SHARE_OFF))),
       getState: vi.fn(o.share?.getState ?? (() => Promise.resolve<ShareState>(SHARE_OFF))),
-      readWindowsHotspot: vi.fn(o.share?.readWindowsHotspot ?? (() => Promise.resolve({ status: 'unavailable' as const, reason: 'no-profile' as const }))),
+      syncHotspot: vi.fn(o.share?.syncHotspot ?? (() => Promise.resolve<ShareState>({ ...SHARE_OFF, hotspotFailed: true }))),
       onState: vi.fn(o.share?.onState ?? share.add),
     },
   }

@@ -39,15 +39,13 @@ import {
   templatesSchema,
   updateStatusSchema,
   zoomStateSchema,
-  shareSaveInputSchema,
-  shareSettingsOutputSchema,
+  shareSetEnabledInputSchema,
   shareStateSchema,
   zoomStepInputSchema,
   webcamReportSchema,
   webcamSetInputSchema,
   webcamStateSchema,
 } from './schemas'
-import { windowsHotspotSchema } from '../share/settings'
 
 /**
  * One entry per `invoke` channel: the Zod schema of what the renderer sends and of what main returns.
@@ -92,10 +90,9 @@ export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.updateGetStatus]: { input: noInputSchema, output: updateStatusSchema },
   [IPC_CHANNELS.zoomGet]: { input: noInputSchema, output: zoomStateSchema },
   [IPC_CHANNELS.zoomStep]: { input: zoomStepInputSchema, output: zoomStateSchema },
-  [IPC_CHANNELS.shareGetSettings]: { input: noInputSchema, output: shareSettingsOutputSchema },
-  [IPC_CHANNELS.shareSaveSettings]: { input: shareSaveInputSchema, output: shareStateSchema },
+  [IPC_CHANNELS.shareSetEnabled]: { input: shareSetEnabledInputSchema, output: shareStateSchema },
   [IPC_CHANNELS.shareGetState]: { input: noInputSchema, output: shareStateSchema },
-  [IPC_CHANNELS.shareReadWindowsHotspot]: { input: noInputSchema, output: windowsHotspotSchema },
+  [IPC_CHANNELS.shareSyncHotspot]: { input: noInputSchema, output: shareStateSchema },
 } as const satisfies Record<string, { input: z.ZodType; output: z.ZodType }>
 
 /** Renderer → main, fire and forget. The preload validates before sending, main again on arrival. */

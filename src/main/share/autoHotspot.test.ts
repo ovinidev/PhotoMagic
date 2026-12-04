@@ -22,7 +22,7 @@ function setup(saved: ShareSettings, { before = ROUTER, delay = 0 }: { before?: 
   const sync = (hotspot: WindowsHotspot = HOTSPOT) =>
     syncWindowsHotspot({
       read: async () => hotspot,
-      settings: share.settings,
+      toggles: share.toggles,
       syncWifi: share.syncWifi,
       hotspotUp: () => Object.values(interfaces).flat().some((entry) => entry.address === WINDOWS_HOTSPOT_IP),
       sleep: async () => {
@@ -36,19 +36,17 @@ function setup(saved: ShareSettings, { before = ROUTER, delay = 0 }: { before?: 
 const enabled = (wifi = defaultShareSettings().wifi): ShareSettings => ({ ...defaultShareSettings(), enabled: true, port: 0, wifi })
 
 describe('syncWindowsHotspot (DESIGN §17)', () => {
-  it('first boot: saves the hotspot Wi-Fi, keeping the other settings, and moves the server to the hotspot address', async () => {
+  it('first boot: never binds the home router, then saves the hotspot Wi-Fi, keeping the port, and binds the hotspot address', async () => {
     const { share, writes, sync } = setup(enabled(), { delay: 3 })
-    await share.start()
-    expect(share.state().host).toBe('192.168.0.20')
+    expect(await share.start()).toMatchObject({ host: null, error: 'no-address' })
     await expect(sync()).resolves.toBe('ok')
     expect(writes).toEqual([{ ...enabled(), wifi: HOTSPOT_WIFI }])
     expect(share.state()).toMatchObject({ host: WINDOWS_HOTSPOT_IP, ssid: 'NOTEBOOK 1234' })
   })
 
-  it('later boot: nothing to save, yet the server moves from the router to the hotspot address', async () => {
+  it('later boot: nothing to save, and the server binds the hotspot address once it is up', async () => {
     const { share, writes, sync } = setup(enabled(HOTSPOT_WIFI), { delay: 2 })
-    await share.start()
-    expect(share.state().host).toBe('192.168.0.20')
+    expect((await share.start()).host).toBeNull()
     await expect(sync()).resolves.toBe('ok')
     expect(writes).toEqual([])
     expect(share.state().host).toBe(WINDOWS_HOTSPOT_IP)
@@ -73,23 +71,24 @@ describe('syncWindowsHotspot (DESIGN §17)', () => {
     expect(share.state().error).not.toBe('no-address')
   })
 
-  it('merges an operator save made while the hotspot was read: the fields the operator changed win, the sync applies the rest', async () => {
-    const home = { ...defaultShareSettings(), enabled: true, port: 0, wifi: { ssid: 'Casa', password: 'senha-de-casa', security: 'WPA' as const, hidden: false } }
-    const run = async (mine: ShareSettings) => {
-      const { share, writes } = setup(home)
-      let release!: (hotspot: WindowsHotspot) => void
-      const running = syncWindowsHotspot({ read: () => new Promise((resolve) => (release = resolve)), settings: share.settings, syncWifi: share.syncWifi, hotspotUp: () => true })
-      await share.apply(mine)
-      release(HOTSPOT)
-      await running
-      return { final: share.settings(), writes }
-    }
-    // Only the port: the sync still saves the hotspot Wi-Fi.
-    const port = await run({ ...home, port: 9000 })
-    expect(port.final).toEqual({ ...home, port: 9000, wifi: HOTSPOT_WIFI })
-    // The password and the share switch turned off: the operator's values stay, the hotspot name still comes in.
-    const mine = await run({ ...home, enabled: false, wifi: { ...home.wifi, password: 'minha-senha' } })
-    expect(mine.final).toEqual({ ...home, enabled: false, wifi: { ...HOTSPOT_WIFI, password: 'minha-senha' } })
+  it('the operator switch used while the hotspot was read wins: on then off ends off', async () => {
+    const home = { ...defaultShareSettings(), port: 0, wifi: HOTSPOT_WIFI }
+    const { share } = setup(home)
+    let release!: (hotspot: WindowsHotspot) => void
+    const running = syncWindowsHotspot({ read: () => new Promise((resolve) => (release = resolve)), toggles: share.toggles, syncWifi: share.syncWifi, hotspotUp: () => true })
+    await share.setEnabled(true)
+    await share.setEnabled(false)
+    release(HOTSPOT)
+    await expect(running).resolves.toBe('ok')
+    expect(share.settings().enabled).toBe(false)
+    expect(share.state().status).toBe('off')
+  })
+
+  it('clears a stale hostOverride once the hotspot works, so it can never block the sync', async () => {
+    const { share, writes, sync } = setup({ ...enabled(HOTSPOT_WIFI), hostOverride: '10.9.9.9' })
+    await expect(sync()).resolves.toBe('ok')
+    expect(writes).toEqual([enabled(HOTSPOT_WIFI)])
+    expect(share.state().host).toBe(WINDOWS_HOTSPOT_IP)
   })
 
   it('leaves the saved settings untouched when the hotspot stayed off or never got its address', async () => {

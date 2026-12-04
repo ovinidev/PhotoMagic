@@ -4,7 +4,6 @@ import type { DisplayInfo, GuestChoice } from '../displays'
 import { WEBCAM_CONTROL_IDS, WHITE_BALANCE_MODES, type WebcamCapabilities, type WebcamValues } from '../webcam'
 import { EVENT_NAME_MAX_LENGTH, isMontageFileName } from '../files'
 import { FRAMING_ROTATION_RANGE, PRINT_MODES, ZOOM_RANGE, type Framing } from '../layout'
-import { hasInvalidWpaPassword, shareSettingsSchema } from '../share/settings'
 
 /** `app:get-version` takes no input. */
 export const appGetVersionInputSchema = z.undefined()
@@ -59,16 +58,16 @@ export const shareStateSchema = z.strictObject({
   url: z.string().max(200).nullable(),
   /** The open event's gallery link for the operator's QR (`/e/<token>`); `null` with no event or no server. */
   galleryUrl: z.string().max(200).nullable(),
-  /** The automatic Windows hotspot setup at app start could not read it or turn it on (laptop notice). */
+  /** The last hotspot sync (app start or `Tentar de novo`) could not read it or turn it on (laptop notice). */
   hotspotFailed: z.boolean(),
-  /** Bumped on every saved settings change (operator or hotspot sync): the laptop dialog reloads on it. */
+  /** Bumped on every saved settings change (operator switch or hotspot sync). */
   revision: z.number().int().min(0),
 })
 
 export type ShareState = z.infer<typeof shareStateSchema>
 
-export const shareSettingsOutputSchema = shareSettingsSchema
-export const shareSaveInputSchema = shareSettingsSchema.refine((settings) => !hasInvalidWpaPassword(settings), { path: ['wifi', 'password'], message: 'WPA password needs 8 to 63 printable ASCII characters' })
+/** The operator's `Mostrar QR code` switch; the only share setting the laptop changes by hand. */
+export const shareSetEnabledInputSchema = z.boolean()
 
 /** Channels that take no input. */
 export const noInputSchema = z.undefined()

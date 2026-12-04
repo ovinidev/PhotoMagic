@@ -39,7 +39,7 @@ export function hasInvalidWpaPassword({ enabled, wifi }: ShareSettings): boolean
   return !WPA_PASSPHRASE.test(wifi.password)
 }
 
-/** What `share:read-windows-hotspot` answers: the Windows Mobile Hotspot's own name and passphrase. */
+/** What `readWindowsHotspot` (`src/main/share/windowsHotspot.ts`) answers: the Windows Mobile Hotspot's own name and passphrase. */
 export const windowsHotspotSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('ok'), ssid: z.string().min(1).max(32), password: z.string().max(63), active: z.boolean(), started: z.boolean().optional() }),
   z.strictObject({ status: z.literal('unavailable'), reason: z.enum(['not-windows', 'no-profile', 'failed']) }),

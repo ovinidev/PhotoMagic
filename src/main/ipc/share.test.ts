@@ -1,9 +1,7 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '@shared/ipc'
-import { defaultShareSettings } from '@shared/share'
 import type { ShareService } from '../share'
-import { readWindowsHotspot } from '../share/windowsHotspot'
 import { registerShareHandlers } from './share'
 
 const handlers = vi.hoisted(() => new Map<string, (event: unknown, payload: unknown) => Promise<unknown>>())
@@ -11,38 +9,40 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: (channel: string, handler: (event: unknown, payload: unknown) => Promise<unknown>) => handlers.set(channel, handler), on: () => {} },
 }))
-vi.mock('../share/windowsHotspot', () => ({ readWindowsHotspot: vi.fn() }))
 
 const tv = {} as WebContents
 const laptop = {} as WebContents
 const invoke = (channel: string, sender: WebContents, payload?: unknown) => handlers.get(channel)!({ sender }, payload)
 
 let share: ShareService
+const syncHotspot = vi.fn(() => Promise.resolve())
 
 beforeEach(() => {
   vi.clearAllMocks()
-  share = { apply: vi.fn(), state: vi.fn(), settings: vi.fn(), setHotspotFailed: vi.fn() } as unknown as ShareService
-  registerShareHandlers({ share, isGuestWindow: (contents) => contents === tv })
+  share = { setEnabled: vi.fn(), state: vi.fn() } as unknown as ShareService
+  registerShareHandlers({ share, isGuestWindow: (contents) => contents === tv, syncHotspot })
 })
 
-describe('share:read-windows-hotspot', () => {
-  const found = { status: 'ok', ssid: 'Festa', password: 'senha-de-teste', active: true } as const
-
-  it('answers the laptop with what Windows has', async () => {
-    vi.mocked(readWindowsHotspot).mockResolvedValue(found)
-    await expect(invoke(IPC_CHANNELS.shareReadWindowsHotspot, laptop)).resolves.toEqual(found)
+describe('share:sync-hotspot', () => {
+  it('runs the hotspot sync for the laptop', async () => {
+    await invoke(IPC_CHANNELS.shareSyncHotspot, laptop).catch(() => {})
+    expect(syncHotspot).toHaveBeenCalledTimes(1)
   })
 
-  it('never hands the passphrase to the TV', async () => {
-    await expect(invoke(IPC_CHANNELS.shareReadWindowsHotspot, tv)).resolves.toEqual({ status: 'unavailable', reason: 'failed' })
-    expect(readWindowsHotspot).not.toHaveBeenCalled()
+  it('never lets the TV turn the hotspot on', async () => {
+    await invoke(IPC_CHANNELS.shareSyncHotspot, tv).catch(() => {})
+    expect(syncHotspot).not.toHaveBeenCalled()
   })
 })
 
-describe('share:save-settings', () => {
-  it('refuses a WPA password shorter than 8 characters', async () => {
-    const settings = { ...defaultShareSettings(), enabled: true, wifi: { ssid: 'evento', password: '123', security: 'WPA' as const, hidden: false } }
-    await expect(invoke(IPC_CHANNELS.shareSaveSettings, laptop, settings)).rejects.toThrow('8 to 63')
-    expect(share.apply).not.toHaveBeenCalled()
+describe('share:set-enabled', () => {
+  it('saves the switch from the laptop, whatever password is stored', async () => {
+    await invoke(IPC_CHANNELS.shareSetEnabled, laptop, true).catch(() => {})
+    expect(share.setEnabled).toHaveBeenCalledWith(true)
+  })
+
+  it('ignores the TV', async () => {
+    await invoke(IPC_CHANNELS.shareSetEnabled, tv, true).catch(() => {})
+    expect(share.setEnabled).not.toHaveBeenCalled()
   })
 })

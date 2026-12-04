@@ -1,6 +1,5 @@
 import type { GuideBox, Layouts, PhotoIndex, PrintMode } from '../layout'
 import type { PrinterReport, PrinterSettings } from '../printerSettings'
-import type { ShareSettings, WindowsHotspot } from '../share/settings'
 import type { CameraPreference } from '../capture'
 import type { WebcamValues } from '../webcam'
 import type {
@@ -162,13 +161,11 @@ export type FotomagicaApi = {
     onState: (listener: (state: ZoomState) => void) => Unsubscribe
   }
   share: {
-    /** The operator's offline download settings: on/off, port, address override, hotspot Wi-Fi (DESIGN §17). */
-    getSettings: () => Promise<ShareSettings>
-    /** Saves the settings and restarts the local server; returns the new state. Laptop only. */
-    saveSettings: (settings: ShareSettings) => Promise<ShareState>
+    /** The `Mostrar QR code` switch (DESIGN §17): saved and applied at once; returns the new state. Laptop only. */
+    setEnabled: (enabled: boolean) => Promise<ShareState>
     getState: () => Promise<ShareState>
-    /** The Windows Mobile Hotspot's current name and passphrase, to fill the form. Laptop only. */
-    readWindowsHotspot: () => Promise<WindowsHotspot>
+    /** Runs the app-start Windows hotspot sync again (turn on, read, save); returns the new state. Laptop only. */
+    syncHotspot: () => Promise<ShareState>
     /** Pushed when the server starts or stops and when a round's photo link appears or goes. */
     onState: (listener: (state: ShareState) => void) => Unsubscribe
   }

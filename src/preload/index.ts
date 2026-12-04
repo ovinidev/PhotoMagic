@@ -119,10 +119,9 @@ const api: FotomagicaApi = {
     onState: (listener) => subscribe(IPC_CHANNELS.zoomState, listener),
   },
   share: {
-    getSettings: () => invoke(IPC_CHANNELS.shareGetSettings, undefined),
-    saveSettings: (settings) => invoke(IPC_CHANNELS.shareSaveSettings, settings),
+    setEnabled: (enabled) => invoke(IPC_CHANNELS.shareSetEnabled, enabled),
     getState: () => invoke(IPC_CHANNELS.shareGetState, undefined),
-    readWindowsHotspot: () => invoke(IPC_CHANNELS.shareReadWindowsHotspot, undefined),
+    syncHotspot: () => invoke(IPC_CHANNELS.shareSyncHotspot, undefined),
     onState: (listener) => subscribe(IPC_CHANNELS.shareState, listener),
   },
 }

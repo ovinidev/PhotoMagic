@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readRuntimeFlags } from './runtime'
 
-const defaultFixtures = { displays: 'portrait-tv', camera: { kind: 'pattern' }, paths: { userData: null, desktop: null } }
+const defaultFixtures = { displays: 'portrait-tv', camera: { kind: 'pattern' }, paths: { userData: null, desktop: null }, hotspot: null }
 const simulatedPrinter = { status: 'ready', cut: 'supported', delayMs: 0 }
 
 describe('readRuntimeFlags', () => {
@@ -43,6 +43,13 @@ describe('readRuntimeFlags', () => {
       desktop: '/tmp/d',
     })
     expect(readRuntimeFlags({ FOTOMAGICA_USER_DATA: ' ', FOTOMAGICA_DESKTOP: '' }).fixtures.paths).toEqual({ userData: null, desktop: null })
+  })
+
+  it('reads the fake Windows hotspot, ignoring anything but a name and a passphrase', () => {
+    expect(readRuntimeFlags({ FOTOMAGICA_FAKE_HOTSPOT: '{"ssid":"Festa","password":"festa2026"}' }).fixtures.hotspot).toEqual({ ssid: 'Festa', password: 'festa2026' })
+    expect(readRuntimeFlags({}).fixtures.hotspot).toBeNull()
+    expect(readRuntimeFlags({ FOTOMAGICA_FAKE_HOTSPOT: '{"ssid":1}' }).fixtures.hotspot).toBeNull()
+    expect(readRuntimeFlags({ FOTOMAGICA_FAKE_HOTSPOT: 'not json' }).fixtures.hotspot).toBeNull()
   })
 
   it('reads what the simulated printer answers', () => {

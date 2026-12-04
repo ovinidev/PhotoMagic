@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import type { DisplayFixture, SimulatedPrinterFlags } from '@shared/runtime'
 import { readRuntimeFlags } from '@shared/runtime'
-import { WINDOWS_HOTSPOT_IP, pickLanIp } from '@shared/share'
+import { WINDOWS_HOTSPOT_IP, hasAddress, type WindowsHotspot } from '@shared/share'
 import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
@@ -64,19 +64,68 @@ if (!app.requestSingleInstanceLock()) {
     const share = createShareService({
       settings: (await readConfig(userData)).share,
       interfaces: networkInterfaces,
+      // E2E's fake hotspot lives on loopback, so the test can fetch the links; CI machines have no hotspot.
+      hotspotIp: flags.e2e && flags.fixtures.hotspot ? '127.0.0.1' : WINDOWS_HOTSPOT_IP,
       onChange: broadcastShareState,
       persist: (next) => saveShare(userData, next),
       log: (message, error) => console.warn(`[share] ${message}`, error),
     })
     void share.start()
-    // On every start the Windows Mobile Hotspot is turned on, and once it has its address the share
-    // Wi-Fi follows it with the share on (DESIGN §17). Never awaited: PowerShell is killed after 30 s
-    // and startup goes on. E2E never touches the real hotspot.
+    // On every start, and on `Tentar de novo`, the Windows Mobile Hotspot is turned on, and once it has
+    // its address the share Wi-Fi follows it with the share on (DESIGN §17). The start is never awaited:
+    // PowerShell is killed after 30 s and startup goes on. One sync at a time: a click during the start
+    // waits for it. E2E never touches the real hotspot: no sync at start, and `Tentar de novo` reads
+    // `FOTOMAGICA_FAKE_HOTSPOT` instead.
+    let starting: Promise<unknown> | null = null
+    let startedHere = false
+    let syncing: Promise<void> | null = null
+    const fakeHotspot = flags.fixtures.hotspot
+    const readHotspot = flags.e2e
+      ? async (): Promise<WindowsHotspot> => (fakeHotspot ? { status: 'ok', ...fakeHotspot, active: true } : { status: 'unavailable', reason: 'failed' })
+      : async (): Promise<WindowsHotspot> => {
+          const read = readWindowsHotspot({ start: true })
+          starting = read
+          const hotspot = await read
+          startedHere ||= hotspot.status === 'ok' && hotspot.started === true
+          starting = null
+          return hotspot
+        }
+    const syncHotspot = (): Promise<void> => {
+      if (syncing) return syncing
+      const since = share.toggles()
+      return (syncing = syncWindowsHotspot({
+        read: readHotspot,
+        toggles: share.toggles,
+        syncWifi: share.syncWifi,
+        hotspotUp: () => flags.e2e || hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP),
+      })
+        .then((result) => share.setHotspotFailed(result === 'failed', since))
+        .catch(() => share.setHotspotFailed(true, since))
+        .finally(() => {
+          syncing = null
+        }))
+    }
+    // `Tentar de novo` always runs a sync of its own, after any running one, so it turns sharing on
+    // even when the operator switched it off during the start-up sync.
+    const retryHotspot = async (): Promise<void> => {
+      await syncing
+      await syncHotspot()
+    }
+    // The hotspot can be turned off or on in Windows at any time: a cheap address check every 3 s (no
+    // PowerShell) rebinds, retries a failed bind or stops the server, so the status says what the guests
+    // get. When the operator turns the hotspot on in Windows after a failed sync, one sync reads its
+    // name and password, so the TV gets the Wi-Fi QR.
+    let hadHotspot = hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP)
+    const network = setInterval(() => {
+      share.refreshNetwork()
+      const has = !flags.e2e && hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP)
+      if (has && !hadHotspot && share.state().hotspotFailed) void syncHotspot()
+      hadHotspot = has
+    }, 3_000)
+    network.unref()
     if (!flags.e2e) {
       // Only a hotspot this session turned on goes off on quit; one that was already on stays. A quit
       // during the start waits for it, then stops it; the quit waits 6 s at most in all, then goes on.
-      let starting: Promise<unknown> | null = null
-      let startedHere = false
       let quitting = false
       app.on('before-quit', (event) => {
         if (quitting || (!starting && !startedHere)) return
@@ -88,23 +137,12 @@ if (!app.requestSingleInstanceLock()) {
         })()
         void Promise.race([stop, new Promise((resolve) => setTimeout(resolve, 6_000))]).finally(() => app.quit())
       })
-      void syncWindowsHotspot({
-        read: async () => {
-          const read = readWindowsHotspot({ start: true })
-          starting = read
-          const hotspot = await read
-          startedHere = hotspot.status === 'ok' && hotspot.started === true
-          starting = null
-          return hotspot
-        },
-        settings: share.settings,
-        syncWifi: share.syncWifi,
-        hotspotUp: () => pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,
-      })
-        .then((result) => share.setHotspotFailed(result === 'failed'))
-        .catch(() => share.setHotspotFailed(true))
+      void syncHotspot()
     }
-    app.on('will-quit', () => void share.stop())
+    app.on('will-quit', () => {
+      clearInterval(network)
+      void share.stop()
+    })
     const printerHandle = createPrinter(flags, userData)
     const printerMonitor = createPrinterMonitor({ printer: printerHandle.printer, intervalMs: printerHandle.pollMs, onChange: broadcastPrinterStatus })
     // The operator's printer screen: the cut per mode and whether the Windows preferences go back.
@@ -203,6 +241,7 @@ if (!app.requestSingleInstanceLock()) {
       updateStatus: updater.status,
       zoom,
       share,
+      syncHotspot: retryHotspot,
       userData,
       desktop,
       isGuestWindow,
