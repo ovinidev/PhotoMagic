@@ -54,6 +54,17 @@ describe('syncWindowsHotspot (DESIGN §17)', () => {
     expect(share.state().host).toBe(WINDOWS_HOTSPOT_IP)
   })
 
+  it('turns the share on and replaces a saved home-router Wi-Fi', async () => {
+    const home = { ...defaultShareSettings(), port: 0, wifi: { ssid: 'Casa', password: 'senha-de-casa', security: 'WPA' as const, hidden: true } }
+    const { writes, sync } = setup(home)
+    await expect(sync()).resolves.toBe('ok')
+    expect(writes).toEqual([{ ...home, enabled: true, wifi: HOTSPOT_WIFI }])
+    // Already on and matching: a later boot writes nothing.
+    const again = setup({ ...home, enabled: true, wifi: HOTSPOT_WIFI })
+    await again.sync()
+    expect(again.writes).toEqual([])
+  })
+
   it('later boot with no router: from no-address to the hotspot address once it is up', async () => {
     const { share, sync } = setup(enabled(HOTSPOT_WIFI), { before: {}, delay: 2 })
     expect((await share.start()).error).toBe('no-address')

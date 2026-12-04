@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseHotspotOutput, readWindowsHotspot } from './windowsHotspot'
+import { parseHotspotOutput, readWindowsHotspot, stopWindowsHotspot } from './windowsHotspot'
 
 const OUTPUT = '{"ssid":"Festa 1234","password":"senha-de-teste","state":"On"}\r\n'
 
@@ -24,6 +24,20 @@ describe('readWindowsHotspot (DESIGN §17)', () => {
       [false, true, 15_000],
       [true, true, 30_000],
     ])
+  })
+
+  it('says when this run turned the hotspot on', () => {
+    expect(parseHotspotOutput(OUTPUT.replace('}', ',"started":true}'))).toMatchObject({ active: true, started: true })
+    expect(parseHotspotOutput(OUTPUT.replace('}', ',"started":false}'))).not.toHaveProperty('started')
+  })
+
+  it('turns the hotspot off on quit within 6 s, and never fails the quit', async () => {
+    const run = vi.fn(async (_script: string, _timeout: number) => '')
+    await stopWindowsHotspot({ platform: 'win32', run })
+    expect(run).toHaveBeenCalledWith(expect.stringContaining('StopTetheringAsync'), 6_000)
+    await expect(stopWindowsHotspot({ platform: 'win32', run: () => Promise.reject(new Error('timeout')) })).resolves.toBeUndefined()
+    await stopWindowsHotspot({ platform: 'linux', run })
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
   it('never runs PowerShell outside Windows', async () => {

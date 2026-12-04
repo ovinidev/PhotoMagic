@@ -93,15 +93,16 @@ export function createShareService(deps: ShareServiceDeps) {
       }),
     revision: () => revision,
     /**
-     * The Windows hotspot sync (DESIGN §17): saves its Wi-Fi unless the operator saved since `since`
-     * (the later save wins), and always restarts the server so it binds the hotspot address, also on
+     * The Windows hotspot sync (DESIGN §17): saves its Wi-Fi and turns the share on (client,
+     * 2026-12-03: the operator touches nothing) unless the operator saved since `since` (the later
+     * save wins), and always restarts the server so it binds the hotspot address, also on
      * a later boot when nothing changed.
      */
     syncWifi: (wifi: ShareSettings['wifi'], since: number) =>
       run(async () => {
-        const same = Object.entries(wifi).every(([key, value]) => settings.wifi[key as keyof typeof wifi] === value)
+        const same = settings.enabled && Object.entries(wifi).every(([key, value]) => settings.wifi[key as keyof typeof wifi] === value)
         if (revision === since && !same) {
-          const next = { ...settings, wifi }
+          const next = { ...settings, enabled: true, wifi }
           await deps.persist?.(next)
           settings = next
           revision += 1

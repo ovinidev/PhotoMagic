@@ -9,7 +9,7 @@ import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, withPrinterSettings, type Printer } from './print'
 import { readConfig, saveShare } from './persist'
 import { createSession, saveFramedPhotos, saveMontage } from './session'
-import { createShareService, readWindowsHotspot, syncWindowsHotspot } from './share'
+import { createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
 import { createUpdater } from './updater'
 import {
   createFixtureDisplaySource,
@@ -72,8 +72,21 @@ if (!app.requestSingleInstanceLock()) {
     // The share Wi-Fi follows the Windows Mobile Hotspot, which is turned on if it is off (DESIGN §17).
     // Never awaited: PowerShell is killed after 30 s and startup goes on. E2E never touches the real hotspot.
     if (!flags.e2e) {
+      // Only a hotspot this session turned on goes off on quit; one that was already on stays. The quit
+      // waits for it at most 6 s (`stopWindowsHotspot` never rejects), then goes on.
+      let startedHere = false
+      app.on('before-quit', (event) => {
+        if (!startedHere) return
+        startedHere = false
+        event.preventDefault()
+        void stopWindowsHotspot().finally(() => app.quit())
+      })
       void syncWindowsHotspot({
-        read: () => readWindowsHotspot({ start: true }),
+        read: async () => {
+          const hotspot = await readWindowsHotspot({ start: true })
+          startedHere = hotspot.status === 'ok' && hotspot.started === true
+          return hotspot
+        },
         revision: share.revision,
         syncWifi: share.syncWifi,
         hotspotUp: () => pickLanIp(networkInterfaces()) === WINDOWS_HOTSPOT_IP,

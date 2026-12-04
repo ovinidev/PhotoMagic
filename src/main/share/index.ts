@@ -1,3 +1,3 @@
 export { createShareService, type ShareService } from './service'
 export { syncWindowsHotspot } from './autoHotspot'
-export { readWindowsHotspot } from './windowsHotspot'
+export { readWindowsHotspot, stopWindowsHotspot } from './windowsHotspot'
