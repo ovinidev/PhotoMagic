@@ -42,7 +42,7 @@ describe('LayoutEditor (RF03)', () => {
     expect(field('Angle de Cima 3').value).toBe('270')
     expect(screen.getByTestId('cut-line')).toHaveTextContent('Linha de corte')
     // A solid light stroke with a dark outline, readable on any template; never a dashed border.
-    expect(screen.getByTestId('cut-line-stroke')).toHaveClass('bg-white', 'shadow-[0_0_0_1px_rgb(0_0_0/0.8)]')
+    expect(screen.getByTestId('cut-line-stroke')).toHaveClass('border-t-2', 'border-white', 'shadow-[0_0_0_1px_rgb(0_0_0/0.8)]')
     expect(screen.getByTestId('cut-line').innerHTML).not.toContain('dashed')
   })
 

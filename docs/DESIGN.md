@@ -242,7 +242,7 @@ The montage test expects the light bar at the top of the upright photos and at t
 
 After the mode's slots, `sharp` writes a quality-95 JPEG, density 300, 1844×1240. This is the `HH-mm-ss.jpg` file.
 
-The cut line used by the editor, only in the 2-strip layout, is y = 620. It falls in the 576–733 gap of the client's 2 tiras artwork and is to be confirmed on a test sheet. A slot that crosses this line does not prevent saving, and the editor shows a warning. The 1-strip layout does not draw this line. On screen it is a solid 2 px white line with a 1 px dark outline, labelled `Linha de corte` in white on a dark tag, so it shows on dark and light templates. It is solid and has no transform, so it stays crisp at any window size or zoom. It is only an editor guide: the montage and the print never contain it, and the framing preview and the TV do not draw it.
+The cut line used by the editor, only in the 2-strip layout, is y = 620. It falls in the 576–733 gap of the client's 2 tiras artwork and is to be confirmed on a test sheet. A slot that crosses this line does not prevent saving, and the editor shows a warning. The 1-strip layout does not draw this line. On screen it is a solid 2 px white line with a 1 px dark outline, labelled `Linha de corte` in white on a dark tag, so it shows on dark and light templates. It is solid and has no transform, so it stays crisp at any window size or zoom. The stroke is a border, so Windows high-contrast mode (forced colors), which drops backgrounds and shadows, still draws it in the system text color. It is only an editor guide: the montage and the print never contain it, and the framing preview and the TV do not draw it.
 
 ### Editor model
 
