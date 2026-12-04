@@ -121,7 +121,7 @@ function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMod
 /**
  * Round framing on the laptop (RF09, DESIGN §8), drawn over the montage preview. The slots stay
  * still: clicking a filled slot selects it, dragging moves the photo inside, the wheel zooms, and the
- * small ink handle below the slot turns the photo (snaps to 0° within 3°, Alt turns snap off).
+ * small ink handle at the bottom middle of the selected box turns the photo (snaps to 0° within 3°, Alt turns snap off).
  * The buttons do the same in steps. Each slot has its own framing, also when two share a capture.
  * Changes go to main, which recomposes the preview the TV shows. Returns the overlay (drawn over
  * the montage image) and the controls (under it), which share the selection.
@@ -190,8 +190,9 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     const overlay = overlayRef.current
     if (!overlay) return
     const onWheel = (event: WheelEvent) => {
-      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-slot-id]')
-      const slotId = target?.dataset.slotId
+      // The rotate handle zooms its slot too, and never scrolls the page.
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-slot-id], [data-handle-for]')
+      const slotId = target?.dataset.slotId ?? target?.dataset.handleFor
       const { filled: slots, framingOf: current, apply: change } = wheelState.current
       if (!slotId || !slots.some((slot) => slot.id === slotId)) return
       event.preventDefault()
@@ -212,11 +213,16 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     if (event.button !== 0) return
     event.stopPropagation()
     setSelected(slot.id)
+    if (kind === 'rotate') {
+      // The handle is no focus target: keep focus on its slot instead of dropping it to the page.
+      event.preventDefault()
+      overlayRef.current?.querySelector<HTMLElement>(`[data-slot-id="${slot.id}"]`)?.focus({ preventScroll: true })
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     const point = toSheet(event)
     const running = gesture.current
-    // A second finger on the photo being dragged: pinch to zoom, twist to turn, both move it.
-    if (kind === 'pan' && running?.kind === 'pan' && running.slot.id === slot.id && running.pointerId !== event.pointerId) {
+    // A second finger on the same slot, on its photo or its handle: pinch to zoom, twist to turn, both move it.
+    if (running && running.kind !== 'pinch' && running.slot.id === slot.id && running.pointerId !== event.pointerId) {
       const first = pointers.current.get(running.pointerId) ?? running.start
       pointers.current.set(event.pointerId, point)
       gesture.current = { kind: 'pinch', slot: running.slot, origin: framingOf(slot.id), start: [first, point], pointerIds: [running.pointerId, event.pointerId] }
@@ -266,6 +272,14 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     if (selectedSlot && current) apply(selectedSlot.id, change(current), true)
   }
 
+  // Each tap area is the fixed box its photo is drawn in (DESIGN §6), not the card: the card can be
+  // turned (2 tiras bottom cards stand at 270° over lying boxes) or moved, the photo never leaves the box.
+  const areas = filled.flatMap((slot) => {
+    const box = photoInBox(session.mode, slot, session.slots.findIndex((each) => each.id === slot.id), DEFAULT_FRAMING, session.boxes)?.box
+    return box ? [{ slot, box }] : []
+  })
+  const selectedArea = areas.find(({ slot }) => slot.id === selected)
+
   const overlay = (
       <div ref={overlayRef} data-testid="framing-overlay" data-close-hold-ignore="" className="absolute inset-0">
         {filled.map((slot) => {
@@ -273,9 +287,10 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
           const index = session.slots.findIndex((each) => each.id === slot.id)
           return photo ? <BoxPhoto key={`photo-${slot.id}`} mode={session.mode} boxes={session.boxes} slot={slot} index={index} photo={photo} framing={framingOf(slot.id)} /> : null
         })}
-        {filled.map((slot) => {
+        {areas.map(({ slot, box }) => {
           const isSelected = slot.id === selected
           const label = LAYOUT_COPY.slotLabel(slot.id)
+          const radius = cssRadius(box.radius, box.rect.width, box.rect.height)
           return (
             <button
               key={slot.id}
@@ -289,11 +304,11 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
               onPointerCancel={end}
               className="group absolute cursor-move touch-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               style={{
-                left: pct(slot.left, SHEET.width),
-                top: pct(slot.top, SHEET.height),
-                width: pct(slot.width, SHEET.width),
-                height: pct(slot.height, SHEET.height),
-                transform: `rotate(${slot.angle}deg)`,
+                left: pct(box.rect.left, SHEET.width),
+                top: pct(box.rect.top, SHEET.height),
+                width: pct(box.rect.width, SHEET.width),
+                height: pct(box.rect.height, SHEET.height),
+                borderRadius: radius,
               }}
             >
               <span
@@ -308,25 +323,39 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
                       ? 'border-2 border-ink'
                       : 'border border-white/70 group-hover:border-ink/70',
                 )}
-                style={{ borderRadius: cornerRadius(slot) }}
+                style={{ borderRadius: radius }}
               />
-              {isSelected ? (
-                <span
-                  role="presentation"
-                  data-testid="framing-rotate-handle"
-                  onPointerDown={begin('rotate', slot)}
-                  onPointerMove={move}
-                  onPointerUp={end}
-                  onPointerCancel={end}
-                  className={cn(
-                    'absolute top-full left-1/2 -translate-x-1/2 cursor-grab touch-none rounded-full shadow',
-                    tv ? 'mt-4 size-12 border-4 border-ink bg-white' : 'mt-3 size-5 border-2 border-white bg-ink',
-                  )}
-                />
-              ) : null}
             </button>
           )
         })}
+        {selectedArea ? (
+          // Drawn after every tap area so nothing covers it, and inside the selected box (bottom
+          // middle) so it never reaches a neighbor's box or leaves the sheet.
+          <span
+            aria-hidden
+            className="pointer-events-none absolute"
+            style={{
+              left: pct(selectedArea.box.rect.left, SHEET.width),
+              top: pct(selectedArea.box.rect.top, SHEET.height),
+              width: pct(selectedArea.box.rect.width, SHEET.width),
+              height: pct(selectedArea.box.rect.height, SHEET.height),
+            }}
+          >
+            <span
+              role="presentation"
+              data-testid="framing-rotate-handle"
+              data-handle-for={selectedArea.slot.id}
+              onPointerDown={begin('rotate', selectedArea.slot)}
+              onPointerMove={move}
+              onPointerUp={end}
+              onPointerCancel={end}
+              className={cn(
+                'pointer-events-auto absolute left-1/2 -translate-x-1/2 cursor-grab touch-none rounded-full shadow',
+                tv ? 'bottom-4 size-12 border-4 border-ink bg-white' : 'bottom-2 size-5 border-2 border-white bg-ink',
+              )}
+            />
+          </span>
+        ) : null}
       </div>
   )
 

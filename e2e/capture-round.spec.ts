@@ -7,6 +7,41 @@ import { expect, test } from './fixtures'
 import { PHOTO_TIMEOUT, PRINT_TIMEOUT, startEvent, montagesIn, takePhotos } from './event'
 import { writeY4m } from './y4m'
 
+/** What the window really hits at a point: the slot id of the tap area, or `handle`. */
+const hitAt = (page: Page, x: number, y: number) =>
+  page.evaluate(([px, py]) => {
+    const hit = document.elementFromPoint(px!, py!)
+    if (hit?.closest('[data-testid="framing-rotate-handle"]')) return 'handle'
+    return hit?.closest<HTMLElement>('[data-slot-id]')?.dataset.slotId ?? null
+  }, [x, y])
+
+/**
+ * Every point of each photo (center and near its corners) hits that photo's tap area; then the
+ * selected slot's handle is the topmost element under its center and a drag on it turns the photo.
+ */
+async function expectHitAreas(page: Page, slotIds: readonly string[], label: string): Promise<void> {
+  const overlay = page.getByTestId('framing-overlay')
+  for (const slotId of slotIds) {
+    const photo = overlay.locator(`[data-mask-for="${slotId}"]`)
+    await expect(photo).toBeVisible()
+    const box = (await photo.boundingBox())!
+    for (const [fx, fy] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]] as const) {
+      expect(await hitAt(page, box.x + box.width * fx, box.y + box.height * fy), `${slotId} at ${fx},${fy}`).toBe(slotId)
+    }
+  }
+  await page.getByRole('button', { name: `Enquadrar ${label}` }).click()
+  await expect(page.getByTestId('framing-readout')).toHaveText(`${label}: zoom 1× · giro 0°`)
+  const handle = (await page.getByTestId('framing-rotate-handle').boundingBox())!
+  const at = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }
+  expect(await hitAt(page, at.x, at.y)).toBe('handle')
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 80, at.y - 40, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByTestId('framing-readout')).not.toHaveText(`${label}: zoom 1× · giro 0°`)
+  await expect(page.getByTestId('framing-readout')).toContainText(`${label}: zoom 1×`)
+}
+
 test.describe('capture round', () => {
   test('RF09 frames a slot without moving it and keeps shared captures independent', async ({ app, operatorWindow }) => {
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
@@ -118,6 +153,24 @@ test.describe('capture round', () => {
     await expect(tv.getByRole('button', { name: 'Tirar foto' })).toHaveCount(0)
     await expect(operatorWindow.getByTestId('round-status')).toHaveText('As 3 fotos estão prontas. Imprima ou cancele na TV.')
     await expect(operatorWindow.getByTestId('montage-preview')).toBeVisible()
+  })
+
+  test('RF09 each tap area is its photo and the selected handle is on top, in both modes and windows', async ({ app, operatorWindow }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
+    await takePhotos(tv, 3)
+    await expect(tv.getByTestId('print-preview')).toBeVisible()
+    const slots = ['top-1', 'top-2', 'top-3', 'bottom-1', 'bottom-2']
+    await expectHitAreas(operatorWindow, slots, 'Cima 1')
+    await expectHitAreas(tv, slots, 'Cima 2')
+  })
+
+  test('RF09 the 1 tira handle can be grabbed', async ({ app, operatorWindow }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'one-strip' })
+    await takePhotos(tv, 3)
+    await expect(tv.getByTestId('print-preview')).toBeVisible()
+    const slots = ['photo-1', 'photo-2', 'photo-3']
+    await expectHitAreas(operatorWindow, slots, 'Foto 2')
+    await expectHitAreas(tv, slots, 'Foto 3')
   })
 
   test('RF09 frames a photo on the TV print screen and the laptop follows', async ({ app, operatorWindow }) => {
