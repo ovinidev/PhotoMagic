@@ -9,14 +9,13 @@ The foundation scaffold (shell windows, typed IPC, tooling, CI) is in place, plu
 ## Language and tooling rules (read first)
 
 - **Language.** Code, identifiers, comments, commit messages, branch names, PR titles and descriptions, and documentation are all in **English**. The only exception is end-user UI strings (everything the operator or guests see on screen), which are **pt-BR**.
-- **Tooling.** All coding for this project is done with the **Claude Code CLI**. **Never use Grok models.**
+- **Tooling.** The agent that owns this repo writes the code directly in its own chat with its own shell and file tools. **Never use the Claude Code CLI or Grok models to write code.**
 
 ## Session rule
 
-- Each new task = a new PR = a new, clean Claude Code session.
+- Each new task = a new PR = a new, clean agent task/chat.
 - Start every session with a short plan that names the files it will touch and its done criteria.
 - Sonnet is the default model. Use Opus (medium effort) only for a genuinely hard bug, and say why in the PR.
-- Launch headless sessions with `claude -p --max-turns 25`. If a task hits the cap, end the session and continue in a fresh one with a short written handoff: what's done, what's left, which files.
 - Auto-compact runs at 30% of context. Never keep a long session that rereads the whole history on every step (it drains the shared usage limit).
 - While iterating, run only the affected unit test or spec (`pnpm vitest run <files> --reporter=dot`, `pnpm playwright test <specs> --reporter=dot`). Run the full Playwright E2E at most once, at the end, with `--reporter=line`, and show only failures. The pre-push hook runs the full suite.
 
