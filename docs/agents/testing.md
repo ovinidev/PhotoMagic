@@ -1,12 +1,3 @@
----
-paths:
-  - "**/*.test.ts"
-  - "**/*.test.tsx"
-  - "**/*.spec.ts"
-  - "**/*.spec.tsx"
-  - "e2e/**"
-  - "playwright.config.ts"
----
 
 # Tests
 

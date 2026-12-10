@@ -2,7 +2,7 @@
 
 Status: proposal. No code moves in this PR. Written 2026-11-18 against `main` at `457de32`.
 
-Reference: PilatePay `AGENTS.md` ("Code organization"), `.claude/rules/structure.md`, `docs/DESIGN.md` §8, and [PilatePay#42](https://github.com/ovinidev/PilatePay/pull/42) ("move every src module into its own folder": 214 `git mv` moves, an `index.ts` per folder, no behavior change).
+Reference: PilatePay `AGENTS.md` ("Code organization"), `docs/agents/structure.md`, `docs/DESIGN.md` §8, and [PilatePay#42](https://github.com/ovinidev/PilatePay/pull/42) ("move every src module into its own folder": 214 `git mv` moves, an `index.ts` per folder, no behavior change).
 
 PhotoMagic already follows PilatePay's **feature-based** layout (DESIGN §13). What it lacks is PilatePay's second rule, **folder per module**. This refactor adds that rule and nothing else. No renames, no merges, no behavior changes, no new aliases.
 

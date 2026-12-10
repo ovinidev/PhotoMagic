@@ -1,11 +1,7 @@
----
-paths:
-  - "src/**"
----
 
 # Project structure
 
-Feature-based Electron app. Full layout in [docs/DESIGN.md](../../docs/DESIGN.md#13-folders).
+Feature-based Electron app. Full layout in [docs/DESIGN.md](../DESIGN.md#13-folders).
 
 - `src/main/`: main process (windows, IPC, disk, printing, auto-update).
 - `src/preload/`: `contextBridge` only. The only bridge from the renderer to Node.
