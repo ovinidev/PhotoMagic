@@ -20,6 +20,16 @@ The foundation scaffold (shell windows, typed IPC, tooling, CI) is in place, plu
 - While iterating, run only the affected unit test or spec (`pnpm vitest run <files> --reporter=dot`, `pnpm playwright test <specs> --reporter=dot`). Run the full Playwright E2E at most once, at the end, with `--reporter=line`, and show only failures. The pre-push hook runs the full suite.
 - Use Node 24 LTS by default (see `.nvmrc`; Node 22+ is also supported). `vitest.config.mts` disables V8 Maglev on Node 24 so local runs and `git push` work directly on the system Node. Never skip the Husky hooks.
 
+## Area rules
+
+Read the matching doc before you edit files in these areas:
+
+| Files | Read before editing |
+| --- | --- |
+| `src/**` | [docs/agents/structure.md](docs/agents/structure.md) |
+| `**/*.test.ts`, `**/*.test.tsx`, `**/*.spec.ts`, `**/*.spec.tsx`, `e2e/**`, `playwright.config.ts` | [docs/agents/testing.md](docs/agents/testing.md) |
+| `src/renderer/**/*.tsx`, `src/renderer/**/*.css` | [docs/agents/ui.md](docs/agents/ui.md) |
+
 ## Stack
 
 - Electron + React + strict TypeScript, Windows 10/11
