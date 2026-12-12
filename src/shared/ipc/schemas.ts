@@ -403,6 +403,17 @@ export const eventStartResultSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(false), reason: eventStartErrorSchema }),
 ])
 
+export const eventImportInputSchema = z.strictObject({
+  mode: printModeSchema,
+})
+
+export const eventImportErrorSchema = z.enum(['cancelled', 'invalid-folder', 'missing', 'landscape', 'already-open'])
+
+export const eventImportResultSchema = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(true), session: sessionStateSchema }),
+  z.strictObject({ ok: z.literal(false), reason: eventImportErrorSchema }),
+])
+
 export const setTimerInputSchema = z.strictObject({ timer: timerSchema })
 export const setCopiesInputSchema = z.strictObject({ copies: copiesSchema })
 /** `session:set-framing`: pan, zoom and rotation of one slot of the round (RF09). */
@@ -503,6 +514,9 @@ export type EventSession = Extract<SessionState, { kind: 'event' }>
 export type EventStartInput = z.infer<typeof eventStartInputSchema>
 export type EventStartError = z.infer<typeof eventStartErrorSchema>
 export type EventStartResult = z.infer<typeof eventStartResultSchema>
+export type EventImportInput = z.infer<typeof eventImportInputSchema>
+export type EventImportError = z.infer<typeof eventImportErrorSchema>
+export type EventImportResult = z.infer<typeof eventImportResultSchema>
 export type SessionPhoto = z.infer<typeof sessionPhotoSchema>
 export type SetFramingInput = z.infer<typeof setFramingInputSchema>
 export type SessionPreview = z.infer<typeof sessionPreviewSchema>

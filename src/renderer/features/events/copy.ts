@@ -1,5 +1,5 @@
 import type { EventNameError } from '@shared/files'
-import type { EventStartError } from '@shared/ipc'
+import type { EventImportError, EventStartError } from '@shared/ipc'
 import type { PrintMode } from '@shared/layout'
 
 /** pt-BR copy of the create-event screen (PRD §6.1). */
@@ -42,6 +42,8 @@ export const EVENTS_COPY = {
   tv: 'Tela da TV',
   start: 'Iniciar evento',
   starting: 'Iniciando…',
+  import: 'Importar evento',
+  importing: 'Importando…',
   startErrors: {
     'invalid-name': 'Confira o nome do evento.',
     missing: 'A TV não foi encontrada. Conecte a TV e tente de novo.',
@@ -50,6 +52,13 @@ export const EVENTS_COPY = {
     'already-open': 'Já existe um evento aberto.',
   } satisfies Record<EventStartError, string>,
   startFailed: 'Não foi possível iniciar o evento. Tente de novo.',
+  importErrors: {
+    'invalid-folder': 'Esta pasta não é um evento do Foto Mágica. Escolha uma pasta que já tenha fotos do evento.',
+    missing: 'A TV não foi encontrada. Conecte a TV e tente de novo.',
+    landscape: 'A TV não está na vertical. Gire a tela para retrato nas configurações de vídeo do Windows.',
+    'already-open': 'Já existe um evento aberto.',
+  } satisfies Record<Exclude<EventImportError, 'cancelled'>, string>,
+  importFailed: 'Não foi possível importar o evento. Tente de novo.',
   /** Under a disabled `Iniciar evento`: the first thing still missing. */
   blocked: {
     name: 'Digite o nome do evento para começar.',
