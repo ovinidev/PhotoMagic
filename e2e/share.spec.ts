@@ -82,52 +82,6 @@ test.describe('offline photo download (DESIGN §17)', () => {
     })
   })
 
-  test.describe('event gallery', () => {
-    test.use(shareE2E({ ssid: 'Festa', password: 'festa2026' }))
-
-    test('during an event the laptop shows the event gallery QR, and the gallery lists the montage until Encerrar evento', async ({ app, operatorWindow }) => {
-      await enableShare(operatorWindow)
-      await expect(operatorWindow.getByTestId('event-gallery-qr')).toHaveCount(0)
-      const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
-
-      const footer = operatorWindow.getByTestId('event-gallery-qr')
-      await expect(footer).toBeVisible()
-      await expect(footer.getByTestId('event-gallery-qr-wifi')).toHaveAttribute('data-qr-text', 'WIFI:T:WPA;S:Festa;P:festa2026;;')
-      const url = await footer.getByTestId('event-gallery-qr-link').getAttribute('data-qr-text')
-      expect(url).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${E2E_SHARE_PORT}/e/[A-Za-z0-9_-]{22}$`))
-      expect(await (await fetch(url!)).text()).toContain('Ainda não há fotos')
-
-      await takePhotos(tv, 3)
-      await tv.getByRole('button', { name: 'Imprimir' }).click()
-      await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-      // The guest QR codes on the TV are untouched by the laptop's gallery QR.
-      await expect(tv.getByTestId('share-qr-link')).toBeVisible()
-
-      const html = await (await fetch(url!)).text()
-      const file = html.match(/\/e\/[A-Za-z0-9_-]{22}\/f\/(\d{2}-\d{2}-\d{2}(?:-\d+)?\.jpg)\/1/)?.[1]
-      expect(file).toBeTruthy()
-      expect(html).toContain('3 fotos. Rede local da festa, sem internet.')
-      expect(html).toContain('Abrir foto 3')
-      expect(html).toContain('Baixar arquivo da foto 3')
-      const photo = await fetch(`${url}/f/${file}/2`)
-      expect(photo.headers.get('content-type')).toBe('image/jpeg')
-      const meta = await sharp(Buffer.from(await photo.arrayBuffer())).metadata()
-      expect(`${meta.width}x${meta.height}`).not.toBe('1844x1240')
-      expect((await fetch(`${url}/t/${file}/2`)).status).toBe(200)
-      // The montage itself is never served to guests.
-      expect((await fetch(`${url}/f/${file}`)).status).toBe(404)
-      expect((await fetch(`${url}/f/..%2F${file}/1`)).status).toBe(404)
-      // The same link for the whole event.
-      await tv.getByRole('button', { name: 'Nova rodada' }).click()
-      await expect(footer.getByTestId('event-gallery-qr-link')).toHaveAttribute('data-qr-text', url!)
-
-      await operatorWindow.getByRole('button', { name: 'Encerrar evento' }).click()
-      await expect(operatorWindow.getByRole('heading', { name: 'Novo evento' })).toBeVisible()
-      await expect(operatorWindow.getByTestId('event-gallery-qr')).toHaveCount(0)
-      expect((await fetch(url!)).status).toBe(404)
-    })
-  })
-
   test.describe('Foto no celular dialog, hotspot found', () => {
     test.use(shareE2E({ ssid: 'Festa', password: 'festa2026' }))
 

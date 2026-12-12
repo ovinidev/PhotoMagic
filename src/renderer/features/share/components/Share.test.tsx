@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ShareState } from '@shared/ipc'
 import { SHARE_OFF, stubBridge } from '@renderer/test/bridge'
-import { EventGalleryQr } from './EventGalleryQr'
 import { ShareQrPanel } from './ShareQrPanel'
 import { ShareSettingsCard } from './ShareSettingsCard'
 
@@ -14,7 +13,6 @@ const RUNNING: ShareState = {
   ssid: 'Festa',
   wifiQr: 'WIFI:T:WPA;S:Festa;P:segredo;;',
   url: 'http://192.168.137.1:8787/p/abc',
-  galleryUrl: 'http://192.168.137.1:8787/e/xyz',
   hotspotFailed: false,
   revision: 0,
 }
@@ -160,27 +158,5 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     openDialog()
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Ligue o Hotspot móvel nas Configurações do Windows'))
-  })
-})
-
-describe('EventGalleryQr (DESIGN §17)', () => {
-  it('shows nothing without an event gallery link', () => {
-    const { container } = render(<EventGalleryQr state={{ ...RUNNING, galleryUrl: null }} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('shows the gallery QR and the Wi-Fi QR beside it', () => {
-    stubBridge()
-    render(<EventGalleryQr state={RUNNING} />)
-    expect(screen.getByText('Galeria do evento no celular')).toBeInTheDocument()
-    expect(screen.getByTestId('event-gallery-qr-link')).toHaveAttribute('data-qr-text', RUNNING.galleryUrl)
-    expect(screen.getByTestId('event-gallery-qr-wifi')).toHaveAttribute('data-qr-text', RUNNING.wifiQr)
-  })
-
-  it('leaves the Wi-Fi QR out with no SSID', () => {
-    stubBridge()
-    render(<EventGalleryQr state={{ ...RUNNING, ssid: '', wifiQr: null }} />)
-    expect(screen.getByTestId('event-gallery-qr-link')).toBeInTheDocument()
-    expect(screen.queryByTestId('event-gallery-qr-wifi')).toBeNull()
   })
 })

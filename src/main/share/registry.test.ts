@@ -22,4 +22,15 @@ describe('share registry', () => {
     registry.clear()
     expect(registry.size).toBe(0)
   })
+
+  it('keeps 600+ rounds alive by default until clear', () => {
+    const registry = createShareRegistry()
+    const first = registry.add({ fileName: '00-00-01.jpg', photos: [] })
+    for (let i = 0; i < 605; i++) registry.add({ fileName: `00-00-${i}.jpg`, photos: [] })
+    expect(registry.size).toBe(606)
+    expect(registry.get(first)?.fileName).toBe('00-00-01.jpg')
+    registry.clear()
+    expect(registry.get(first)).toBeNull()
+    expect(registry.size).toBe(0)
+  })
 })
