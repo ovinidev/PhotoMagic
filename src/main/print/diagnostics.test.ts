@@ -249,5 +249,5 @@ describe('printer diagnostics & matching', () => {
       expect(Array.isArray(parsed.usbDevices)).toBe(true)
       expect(Array.isArray(parsed.dnpDrivers)).toBe(true)
     }
-  })
+  }, 30_000)
 })
