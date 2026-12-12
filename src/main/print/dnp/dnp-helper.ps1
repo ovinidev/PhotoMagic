@@ -86,6 +86,12 @@ function New-PsfNamespaces([System.Xml.XmlDocument]$document) {
 }
 
 function Get-Queue([string]$name) {
+  # Direct GetPrintQueue loads the real per-user UserPrintTicket (Printing Preferences);
+  # GetPrintQueues() populates UserPrintTicket from DefaultPrintTicket (Printing Defaults),
+  # which drops per-user settings like the DS-RX1 2inch cut.
+  try {
+    return $server.GetPrintQueue($name)
+  } catch { }
   foreach ($queue in $server.GetPrintQueues($queueTypes)) {
     if ($queue.FullName -eq $name -or $queue.Name -eq $name) { return $queue }
     $queue.Dispose()
