@@ -6,7 +6,7 @@ import { WINDOWS_HOTSPOT_IP, hasAddress, type WindowsHotspot } from '@shared/sha
 import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
-import { createPrinter, createPrinterMonitor, withPrinterSettings, type Printer } from './print'
+import { createPrinter, createPrinterMonitor, type Printer } from './print'
 import { readConfig, saveShare } from './persist'
 import { createSession, saveFramedPhotos, saveMontage } from './session'
 import { createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
@@ -145,15 +145,12 @@ if (!app.requestSingleInstanceLock()) {
     })
     const printerHandle = createPrinter(flags, userData, app.getVersion())
     const printerMonitor = createPrinterMonitor({ printer: printerHandle.printer, intervalMs: printerHandle.pollMs, onChange: broadcastPrinterStatus })
-    // The operator's printer screen: the cut per mode and whether the Windows preferences go back.
-    let printerSettings = (await readConfig(userData)).printer
     // After every send the line on both screens shows what the spooler says now, not 5 s later.
-    const configured = withPrinterSettings(printerHandle.printer, () => printerSettings)
     const printer: Printer = {
       status: printerMonitor.refresh,
-      inspect: configured.inspect,
+      inspect: printerHandle.printer.inspect,
       print: async (ticket) => {
-        const result = await configured.print(ticket)
+        const result = await printerHandle.printer.print(ticket)
         void printerMonitor.refresh()
         return result
       },
@@ -232,12 +229,6 @@ if (!app.requestSingleInstanceLock()) {
       session,
       printerMonitor,
       printer,
-      printerSettings: {
-        get: () => printerSettings,
-        set: (next) => {
-          printerSettings = next
-        },
-      },
       updateStatus: updater.status,
       zoom,
       share,

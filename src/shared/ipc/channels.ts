@@ -31,8 +31,6 @@ export const IPC_CHANNELS = {
   boxesGet: 'boxes:get',
   boxesSave: 'boxes:save',
   printerStatus: 'printer:status',
-  printerGetSettings: 'printer:get-settings',
-  printerSaveSettings: 'printer:save-settings',
   printerInspect: 'printer:inspect',
   printerOpenLogs: 'printer:open-logs',
   galleryList: 'gallery:list',

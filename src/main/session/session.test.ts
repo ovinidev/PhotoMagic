@@ -101,7 +101,7 @@ describe('session', () => {
     // The round's originals go along, in photo order, with the composition the guests' framed photos are cut from (DESIGN §17).
     const input = render.mock.calls.find(([, output]) => output.kind === 'montage')![0]
     expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, new Uint8Array([9]), [[1, jpeg(1)], [2, jpeg(2)], [3, jpeg(3)]], input)
-    expect(print).toHaveBeenCalledWith({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 2, mode: 'two-strips', cut: true })
+    expect(print).toHaveBeenCalledWith({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 2, mode: 'two-strips' })
   })
 
   it('announces the real print steps in order: saving, sending, then printed (DESIGN §14)', async () => {

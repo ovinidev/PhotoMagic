@@ -86,6 +86,12 @@ function New-PsfNamespaces([System.Xml.XmlDocument]$document) {
 }
 
 function Get-Queue([string]$name) {
+  # Direct GetPrintQueue loads the real per-user UserPrintTicket (Printing Preferences);
+  # GetPrintQueues() populates UserPrintTicket from DefaultPrintTicket (Printing Defaults),
+  # which drops per-user settings like the DS-RX1 2inch cut.
+  try {
+    return $server.GetPrintQueue($name)
+  } catch { }
   foreach ($queue in $server.GetPrintQueues($queueTypes)) {
     if ($queue.FullName -eq $name -or $queue.Name -eq $name) { return $queue }
     $queue.Dispose()
@@ -241,56 +247,13 @@ function Invoke-Capabilities([string]$name) {
   }
 }
 
-function New-DeltaTicket($settings) {
-  $prefixes = @{}
-  $index = 0
-  foreach ($setting in $settings) {
-    foreach ($uri in @($setting.feature.ns, $setting.option.ns)) {
-      if (-not $prefixes.ContainsKey($uri)) { $prefixes[$uri] = "n$index"; $index++ }
-    }
-  }
-  $xml = New-Object System.Text.StringBuilder
-  [void]$xml.Append('<?xml version="1.0" encoding="UTF-8"?><psf:PrintTicket version="1" xmlns:psf="' + $PSF + '"')
-  foreach ($uri in $prefixes.Keys) { [void]$xml.Append(' xmlns:' + $prefixes[$uri] + '="' + [Security.SecurityElement]::Escape($uri) + '"') }
-  [void]$xml.Append('>')
-  foreach ($setting in $settings) {
-    $feature = $prefixes[$setting.feature.ns] + ':' + $setting.feature.name
-    $option = $prefixes[$setting.option.ns] + ':' + $setting.option.name
-    [void]$xml.Append('<psf:Feature name="' + $feature + '"><psf:Option name="' + $option + '"/></psf:Feature>')
-  }
-  [void]$xml.Append('</psf:PrintTicket>')
-  $stream = New-Object System.IO.MemoryStream -ArgumentList (, [Text.Encoding]::UTF8.GetBytes($xml.ToString()))
-  return (New-Object System.Printing.PrintTicket -ArgumentList $stream)
-}
-
-function Find-SelectedOption([System.Xml.XmlDocument]$document, $namespaces, $wanted) {
-  foreach ($feature in $document.SelectNodes('//psf:Feature', $namespaces)) {
-    $q = Resolve-QName $feature $feature.GetAttribute('name')
-    if (-not $q -or $q.ns -ne $wanted.ns -or $q.name -ne $wanted.name) { continue }
-    foreach ($option in $feature.ChildNodes) {
-      if (Test-PsfChild $option 'Option') { return (Resolve-QName $option $option.GetAttribute('name')) }
-    }
-    return $null
-  }
-  return $null
-}
-
-function Send-Job([string]$printer, [byte[]]$devmode, $request) {
+function Send-Job([string]$printer, $request) {
   $image = [System.Drawing.Image]::FromFile($request.jpegPath)
   $document = New-Object System.Drawing.Printing.PrintDocument
-  $handle = [IntPtr]::Zero
   try {
     $document.PrinterSettings.PrinterName = $printer
     if (-not $document.PrinterSettings.IsValid) { return (Fail 'not-found' "printer settings invalid for $printer") }
-    # With $devmode null the job runs on the queue's printing preferences, which Invoke-Print just set:
-    # that is how the 2inch cut reaches the DS-RX1 (as when the operator picks it in the driver dialog).
-    # A DEVMODE passed through System.Drawing reached the driver without it, and the sheet came out uncut.
-    if ($devmode) {
-      $handle = [Runtime.InteropServices.Marshal]::AllocHGlobal($devmode.Length)
-      [Runtime.InteropServices.Marshal]::Copy($devmode, 0, $handle, $devmode.Length)
-      $document.PrinterSettings.SetHdevmode($handle)
-      $document.DefaultPageSettings.SetHdevmode($handle)
-    }
+    # Use the queue's Windows Printing Preferences as-is: no DEVMODE or PrintTicket override.
     $document.PrinterSettings.Copies = 1
     $document.DocumentName = $request.documentName
     # StandardPrintController: no "Printing page 1" window either.
@@ -321,7 +284,6 @@ function Send-Job([string]$printer, [byte[]]$devmode, $request) {
     }
     return @{ ok = $true; page = @{ width = $bounds.Width; height = $bounds.Height } }
   } finally {
-    if ($handle -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($handle) }
     $global:fmJobImage = $null
     $document.Dispose()
     $image.Dispose()
@@ -332,62 +294,7 @@ function Invoke-Print($request) {
   $queue = Get-Queue $request.printer
   if (-not $queue) { return (Fail 'not-found' "queue not found: $($request.printer)") }
   try {
-    $base = $queue.UserPrintTicket
-    if (-not $base) { $base = $queue.DefaultPrintTicket }
-    $merged = $queue.MergeAndValidatePrintTicket($base, (New-DeltaTicket $request.settings))
-    $ticket = $merged.ValidatedPrintTicket
-
-    # The driver may resolve a conflict by changing an option: a required one changed stops here.
-    $document = New-Object System.Xml.XmlDocument
-    $document.Load($ticket.GetXmlStream())
-    $namespaces = New-PsfNamespaces $document
-    foreach ($setting in $request.settings) {
-      if (-not $setting.required) { continue }
-      $got = Find-SelectedOption $document $namespaces $setting.feature
-      if (-not $got -or $got.ns -ne $setting.option.ns -or $got.name -ne $setting.option.name) {
-        $kept = 'nothing'
-        if ($got) { $kept = $got.name }
-        $response = Fail 'rejected' ("driver kept {0} for {1} instead of {2}" -f $kept, $setting.feature.name, $setting.option.name)
-        $response['role'] = $setting.role
-        $response['got'] = $got
-        return $response
-      }
-    }
-
-    # Save the ticket as this user's printing preferences for the queue; the job then prints on them.
-    # If Windows refuses (rights), fall back to a DEVMODE converted from the same ticket.
-    $devmode = $null
-    $previous = $null
-    $saved = $false
-    try {
-      # No per-user ticket yet: the queue's default is what other programs print with, so restore that.
-      $previous = $queue.UserPrintTicket
-      if (-not $previous) { $previous = $queue.DefaultPrintTicket }
-      $queue.UserPrintTicket = $ticket
-      $queue.Commit()
-      $saved = $true
-    } catch {
-      [Console]::Error.WriteLine("preferences not saved, using a DEVMODE: $($_.Exception.Message)")
-      $converter = New-Object System.Printing.Interop.PrintTicketConverter -ArgumentList $queue.FullName, ([System.Printing.Interop.PrintTicketConverter]::MaxPrintSchemaVersion)
-      try {
-        $devmode = $converter.ConvertPrintTicketToDevMode($ticket, [System.Printing.Interop.BaseDevModeType]::UserDefault)
-      } finally {
-        $converter.Dispose()
-      }
-    }
-    try {
-      return (Send-Job $queue.FullName $devmode $request)
-    } finally {
-      # The spooled job carries its own settings, so the operator's earlier preferences can go back.
-      if ($request.restore -and $saved -and $previous) {
-        try {
-          $queue.UserPrintTicket = $previous
-          $queue.Commit()
-        } catch {
-          [Console]::Error.WriteLine("preferences not restored: $($_.Exception.Message)")
-        }
-      }
-    }
+    return (Send-Job $queue.FullName $request)
   } finally {
     $queue.Dispose()
   }

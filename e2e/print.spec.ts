@@ -52,7 +52,7 @@ test.describe('print', () => {
     // The status line reaches its end only on the printer's answer (DESIGN §14, Print progress).
     await expect(tv.getByTestId('print-message')).toHaveText('Sua foto está pronta!')
     const [file] = montagesIn(join(dirs.desktop, 'Festa'))
-    expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Festa', file!), copies: 2, mode: 'two-strips', cut: true, restorePreferences: true }])
+    expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Festa', file!), copies: 2, mode: 'two-strips' }])
   })
 
   test('the print status follows the job: Imprimindo… while the printer holds it, ready only on its answer, no animation', async ({ app, operatorWindow }) => {
@@ -72,7 +72,7 @@ test.describe('print', () => {
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-    expect(await simulatedTickets(dirs.userData)).toEqual([expect.objectContaining({ copies: 1, mode: 'one-strip', cut: false })])
+    expect(await simulatedTickets(dirs.userData)).toEqual([expect.objectContaining({ copies: 1, mode: 'one-strip' })])
   })
 
   test('RF12 saves a single HH-mm-ss.jpg montage of 1844×1240 at 300 DPI', async ({ app, operatorWindow, dirs }) => {
@@ -145,7 +145,7 @@ test.describe('print', () => {
       await setSimulatedPrinter(app, { cut: 'supported' })
       await tv.getByRole('button', { name: 'Tentar novamente' }).click()
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Festa', files[0]!), copies: 1, mode: 'two-strips', cut: true, restorePreferences: true }])
+      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Festa', files[0]!), copies: 1, mode: 'two-strips' }])
       expect(montagesIn(join(dirs.desktop, 'Festa'))).toEqual(files)
     })
   })
@@ -171,7 +171,7 @@ test.describe('print', () => {
       await tv.getByRole('button', { name: 'Tentar novamente' }).click()
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
       await expect(operatorWindow.getByTestId('round-status')).toHaveText(`Impresso: ${files[0]}`)
-      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Festa', files[0]!), copies: 1, mode: 'one-strip', cut: false, restorePreferences: true }])
+      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Festa', files[0]!), copies: 1, mode: 'one-strip' }])
       expect(montagesIn(join(dirs.desktop, 'Festa'))).toEqual(files)
     })
   })
