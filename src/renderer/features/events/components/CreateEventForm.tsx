@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { checkEventName } from '@shared/files'
-import type { EventStartError } from '@shared/ipc'
+import type { EventImportError } from '@shared/ipc'
 import { DEFAULT_PRINT_MODE, PRINT_MODES, type PrintMode } from '@shared/layout'
 import { TvStatus, useDisplayState } from '@renderer/features/camera'
 import { Button } from '@renderer/shared/components/ui/button'
@@ -28,8 +28,8 @@ export function CreateEventForm({
   const nameHintId = useId()
   const [name, setName] = useState('')
   const [mode, setMode] = useState<PrintMode>(DEFAULT_PRINT_MODE)
-  const [pending, setPending] = useState(false)
-  const [startError, setStartError] = useState<EventStartError | 'failed' | null>(null)
+  const [pending, setPending] = useState<'start' | 'import' | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [display] = useDisplayState()
   const { templates, imports, importFile } = useTemplates()
 
@@ -42,23 +42,41 @@ export function CreateEventForm({
   // No template is fine: the sheet is plain white with the standard boxes (PRD §6.1). A rejected file
   // blocks the start only when no valid template is already loaded; otherwise the valid template stays usable.
   const rejectedWithoutTemplate = imports[mode].status === 'rejected' && template === null
-  const canStart = nameCheck.ok && templates.status === 'ready' && imports[mode].status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
+  const canImport = templates.status === 'ready' && imports[mode].status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
+  const canStart = nameCheck.ok && canImport
   const modeLabel = EVENTS_COPY.modes[mode].label
   // Why `Iniciar evento` is disabled, so the operator never faces a grey button without a reason.
   const blocked = pending || templates.status !== 'ready' || imports[mode].status === 'loading' ? null : !nameCheck.ok ? 'name' : rejectedWithoutTemplate ? 'template' : !tvReady ? 'tv' : null
 
   const start = async () => {
     if (!canStart) return
-    setPending(true)
-    setStartError(null)
+    setPending('start')
+    setErrorMessage(null)
     try {
       const result = await window.fotomagica.event.start({ name, mode })
       // On success main pushes `session:state` and the app moves to the event screen.
-      if (!result.ok) setStartError(result.reason)
+      if (!result.ok) setErrorMessage(EVENTS_COPY.startErrors[result.reason])
     } catch {
-      setStartError('failed')
+      setErrorMessage(EVENTS_COPY.startFailed)
     } finally {
-      setPending(false)
+      setPending(null)
+    }
+  }
+
+  const importEvent = async () => {
+    if (!canImport) return
+    setPending('import')
+    setErrorMessage(null)
+    try {
+      const result = await window.fotomagica.event.import({ mode })
+      if (!result.ok && result.reason !== 'cancelled') {
+        const reason: Exclude<EventImportError, 'cancelled'> = result.reason
+        setErrorMessage(EVENTS_COPY.importErrors[reason])
+      }
+    } catch {
+      setErrorMessage(EVENTS_COPY.importFailed)
+    } finally {
+      setPending(null)
     }
   }
 
@@ -141,16 +159,21 @@ export function CreateEventForm({
           <TvStatus view={display} />
         </div>
 
-        {startError ? (
+        {errorMessage ? (
           <p role="alert" className="text-sm text-danger">
-            {startError === 'failed' ? EVENTS_COPY.startFailed : EVENTS_COPY.startErrors[startError]}
+            {errorMessage}
           </p>
         ) : null}
 
         <div className="flex flex-col items-end gap-2">
-          <Button type="submit" disabled={!canStart} aria-describedby={blocked ? `${nameHintId}-blocked` : undefined} className="min-h-12 px-8 text-base">
-            {pending ? EVENTS_COPY.starting : EVENTS_COPY.start}
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Button type="button" variant="ghost" disabled={!canImport} onClick={() => void importEvent()} className="min-h-12 px-6 text-base">
+              {pending === 'import' ? EVENTS_COPY.importing : EVENTS_COPY.import}
+            </Button>
+            <Button type="submit" disabled={!canStart} aria-describedby={blocked ? `${nameHintId}-blocked` : undefined} className="min-h-12 px-8 text-base">
+              {pending === 'start' ? EVENTS_COPY.starting : EVENTS_COPY.start}
+            </Button>
+          </div>
           {blocked ? (
             <p id={`${nameHintId}-blocked`} data-testid="start-blocked" className="text-sm text-ink-soft">
               {EVENTS_COPY.blocked[blocked]}

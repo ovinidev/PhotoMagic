@@ -10,6 +10,8 @@ import type {
   CameraSelectionState,
   CameraStatus,
   DisplayState,
+  EventImportInput,
+  EventImportResult,
   EventStartInput,
   EventStartResult,
   GalleryGetInput,
@@ -84,6 +86,8 @@ export type FotomagicaApi = {
   event: {
     /** Checks the name and the template, opens the TV and creates or reuses `Desktop\<name>` (RF01, RF02, RF04). */
     start: (input: EventStartInput) => Promise<EventStartResult>
+    /** Picks an existing event folder (starting on Desktop) and resumes it. */
+    import: (input: EventImportInput) => Promise<EventImportResult>
     /** Closes the TV and forgets the unprinted round (RF16). */
     end: () => Promise<SessionState>
   }
