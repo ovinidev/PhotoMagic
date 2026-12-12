@@ -136,9 +136,9 @@ export type HelperError = z.infer<typeof helperErrorSchema>
  */
 export function helperCommand(scriptPath: string, systemRoot = 'C:\\Windows'): { file: string; args: string[] } {
   const literal = scriptPath.replace(/'/g, "''")
-  const bootstrap = `$ErrorActionPreference = 'Stop'; & ([ScriptBlock]::Create([IO.File]::ReadAllText('${literal}', [Text.Encoding]::UTF8)))`
+  const bootstrap = `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; & ([ScriptBlock]::Create([IO.File]::ReadAllText('${literal}', [Text.Encoding]::UTF8)))`
   return {
     file: `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
-    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(bootstrap, 'utf16le').toString('base64')],
+    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-OutputFormat', 'Text', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(bootstrap, 'utf16le').toString('base64')],
   }
 }

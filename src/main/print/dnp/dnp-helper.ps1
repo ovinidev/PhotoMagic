@@ -17,6 +17,7 @@
 # Choosing the options is not done here: main decides from the capabilities, in tested TypeScript.
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Printing
 Add-Type -AssemblyName ReachFramework
 Add-Type -AssemblyName System.Drawing

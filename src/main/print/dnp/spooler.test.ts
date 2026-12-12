@@ -13,6 +13,45 @@ describe('pickDnpQueue (RF11)', () => {
     expect(pickDnpQueue([{ name: 'DNP DS620' }, { name: 'DNP DS-R1' }])).toBeNull()
     expect(pickDnpQueue([])).toBeNull()
   })
+
+  it('prefers an online queue over an offline duplicate like (Copiar 1)', () => {
+    expect(
+      pickDnpQueue([
+        { name: 'DS-RX1 (Copiar 1)', driverName: 'DS-RX1', portName: 'USB002', status: 0, workOffline: true, isDefault: false, queuedJobs: 1 },
+        { name: 'DS-RX1', driverName: 'DS-RX1', portName: 'USB001', status: 0, workOffline: false, isDefault: true, queuedJobs: 0 },
+      ]),
+    ).toBe('DS-RX1')
+
+    expect(
+      pickDnpQueue([
+        { name: 'DS-RX1 (Copy 1)', status: S.offline, workOffline: false, isDefault: true, queuedJobs: 0 },
+        { name: 'DS-RX1', status: 0, workOffline: false, isDefault: false, queuedJobs: 0 },
+      ]),
+    ).toBe('DS-RX1')
+  })
+
+  it('breaks online ties by default printer, non-duplicate name, then fewer queued jobs', () => {
+    expect(
+      pickDnpQueue([
+        { name: 'DS-RX1', status: 0, workOffline: false, isDefault: false, queuedJobs: 0 },
+        { name: 'DS-RX1 (Copy 1)', status: 0, workOffline: false, isDefault: true, queuedJobs: 2 },
+      ]),
+    ).toBe('DS-RX1 (Copy 1)')
+
+    expect(
+      pickDnpQueue([
+        { name: 'DS-RX1 (Copiar 1)', status: 0, workOffline: false, isDefault: false, queuedJobs: 0 },
+        { name: 'DS-RX1', status: 0, workOffline: false, isDefault: false, queuedJobs: 1 },
+      ]),
+    ).toBe('DS-RX1')
+
+    expect(
+      pickDnpQueue([
+        { name: 'DS-RX1 A', status: 0, workOffline: false, isDefault: false, queuedJobs: 3 },
+        { name: 'DS-RX1 B', status: 0, workOffline: false, isDefault: false, queuedJobs: 0 },
+      ]),
+    ).toBe('DS-RX1 B')
+  })
 })
 
 describe('statusFromSpooler (RNF10)', () => {
