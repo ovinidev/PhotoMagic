@@ -9,8 +9,6 @@ describe('helper protocol', () => {
       jpegPath: 'C:\\Users\\Op\\Desktop\\Aniversário AJ\\21-45-08.jpg',
       copies: 2,
       documentName: 'Foto Mágica 21-45-08.jpg',
-      settings: [],
-      restore: false,
     })
     expect(line.endsWith('\n')).toBe(true)
     expect(line.trimEnd()).not.toMatch(/[^\x20-\x7e]/)

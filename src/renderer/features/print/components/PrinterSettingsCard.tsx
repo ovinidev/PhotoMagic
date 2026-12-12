@@ -1,53 +1,24 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { PRINT_MODES } from '@shared/layout'
-import type { PrinterReport, PrinterSettings } from '@shared/printerSettings'
+import type { PrinterReport } from '@shared/printerSettings'
 import { Button } from '@renderer/shared/components/ui/button'
-import { cn } from '@renderer/shared/utils/cn'
 import { PRINTER_SETTINGS_COPY as C, PRINT_COPY } from '../copy'
 import { usePrinterStatus } from '../hooks/usePrinterStatus'
 
 type Read = { status: 'idle' } | { status: 'reading' } | { status: 'done'; report: PrinterReport } | { status: 'error' }
 
-function Check({ checked, onChange, label, hint, testId }: { checked: boolean; onChange: (next: boolean) => void; label: string; hint?: string; testId: string }) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
-      <input type="checkbox" data-testid={testId} className="mt-0.5 size-5 cursor-pointer accent-ink" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span>
-        <span className="block font-medium">{label}</span>
-        {hint ? <span className="block text-xs text-ink-soft">{hint}</span> : null}
-      </span>
-    </label>
-  )
-}
-
 /**
  * Laptop card for the DS-RX1 (DESIGN §10, printer screen): one row on the home page (title, state,
- * `Configurar`) that opens a panel with the 2" cut per mode, whether the app puts the Windows
- * printing preferences back after each print, and `Ler impressora`, a read of the queue and of the
- * preferences Windows has saved for it now, which changes nothing. The page is never rotated or
- * stretched; these settings only choose the cut and what stays in Windows.
+ * `Configurar`) that opens a read-only panel showing the Windows queue, its saved Printing
+ * Preferences (paper, orientation, 2" cut), and `Abrir pasta de logs`. Cut and paper are configured
+ * only in Windows; the app never modifies printer preferences.
  */
 export function PrinterSettingsCard() {
   const status = usePrinterStatus()
-  const [settings, setSettings] = useState<PrinterSettings | null>(null)
-  const [loadError, setLoadError] = useState(false)
   const [open, setOpen] = useState(false)
-  const [notice, setNotice] = useState<'saved' | 'error' | null>(null)
   const [read, setRead] = useState<Read>({ status: 'idle' })
   const [logsState, setLogsState] = useState<'idle' | 'opening' | 'opened' | 'error'>('idle')
   const titleId = useId()
-
-  useEffect(() => {
-    let active = true
-    window.fotomagica.printer
-      .getSettings()
-      .then((value) => active && setSettings(value))
-      .catch(() => active && setLoadError(true))
-    return () => {
-      active = false
-    }
-  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -72,26 +43,9 @@ export function PrinterSettingsCard() {
       .catch(() => setLogsState('error'))
   }, [])
 
-  const save = (next: PrinterSettings) => {
-    setSettings(next)
-    setNotice(null)
-    window.fotomagica.printer
-      .saveSettings(next)
-      .then((saved) => {
-        setSettings(saved)
-        setNotice('saved')
-      })
-      .catch(() => setNotice('error'))
-  }
-
-  if (loadError) return <p className="text-sm text-danger">{C.loadError}</p>
-  if (!settings) return <p className="text-sm text-ink-soft">{C.loading}</p>
-
   const line = (
     <p role="status" data-testid="printer-settings-status" className="min-w-0 text-sm text-ink-soft">
       {status ? PRINT_COPY.status[status.kind] : PRINT_COPY.status.checking}
-      {' · '}
-      {C.summary(settings)}
     </p>
   )
 
@@ -108,7 +62,6 @@ export function PrinterSettingsCard() {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
-          // Opening the panel reads the printer once, so the saved preferences show right away.
           setOpen(true)
           inspect()
         }}
@@ -123,31 +76,6 @@ export function PrinterSettingsCard() {
                   {C.title}
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">{C.description}</p>
-
-                <fieldset className="mt-5 flex flex-col gap-1">
-                  <legend className="eyebrow mb-2">{C.cutLegend}</legend>
-                  {PRINT_MODES.map((mode) => (
-                    <Check
-                      key={mode}
-                      testId={`printer-cut-${mode}`}
-                      checked={settings.cut[mode]}
-                      onChange={(cut) => save({ ...settings, cut: { ...settings.cut, [mode]: cut } })}
-                      label={C.cut(mode)}
-                      hint={C.cutHint[mode]}
-                    />
-                  ))}
-                </fieldset>
-
-                <fieldset className="mt-4 flex flex-col gap-1">
-                  <legend className="eyebrow mb-2">{C.windowsLegend}</legend>
-                  <Check
-                    testId="printer-restore"
-                    checked={settings.restorePreferences}
-                    onChange={(restorePreferences) => save({ ...settings, restorePreferences })}
-                    label={C.restore}
-                    hint={C.restoreHint}
-                  />
-                </fieldset>
 
                 <div className="mt-5 rounded-[var(--radius-field)] border border-line p-4" data-testid="printer-report">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,10 +121,7 @@ export function PrinterSettingsCard() {
                   <p className="mt-2 text-xs text-ink-soft">{C.readHint}</p>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <p role="status" className={cn('text-sm', notice === 'error' ? 'text-danger' : 'text-ink-soft')} data-testid="printer-settings-notice">
-                    {notice === 'saved' ? C.saved : notice === 'error' ? C.saveError : ''}
-                  </p>
+                <div className="mt-4 flex justify-end">
                   <Button onClick={() => setOpen(false)}>{C.close}</Button>
                 </div>
               </div>

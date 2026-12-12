@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { printerReportSchema, printerSettingsSchema } from '../printerSettings'
+import { printerReportSchema } from '../printerSettings'
 import { IPC_CHANNELS } from './channels'
 import {
   getPhotoInputSchema,
@@ -83,8 +83,6 @@ export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.boxesGet]: { input: noInputSchema, output: fixedBoxesSchema },
   [IPC_CHANNELS.boxesSave]: { input: boxesSaveInputSchema, output: boxesSaveResultSchema },
   [IPC_CHANNELS.printerStatus]: { input: noInputSchema, output: printerStatusSchema },
-  [IPC_CHANNELS.printerGetSettings]: { input: noInputSchema, output: printerSettingsSchema },
-  [IPC_CHANNELS.printerSaveSettings]: { input: printerSettingsSchema, output: printerSettingsSchema },
   [IPC_CHANNELS.printerInspect]: { input: noInputSchema, output: printerReportSchema },
   [IPC_CHANNELS.printerOpenLogs]: { input: noInputSchema, output: openLogsResultSchema },
   [IPC_CHANNELS.galleryList]: { input: noInputSchema, output: galleryListSchema },

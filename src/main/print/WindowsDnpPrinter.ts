@@ -4,7 +4,7 @@ import { arch, platform, release } from 'node:os'
 import { join, win32 } from 'node:path'
 import helperScript from './dnp/dnp-helper.ps1?raw'
 import { createHelperBridge, type HelperBridge } from './dnp/bridge'
-import { describePreferences, planTicket, type Capabilities } from './dnp/capabilities'
+import { describePreferences, type Capabilities } from './dnp/capabilities'
 import { capabilitiesResponseSchema, helperCommand, listResponseSchema, preferencesResponseSchema, printResponseSchema, type HelperRequest } from './dnp/protocol'
 import { dnpStatus } from './dnp/spooler'
 import {
@@ -139,11 +139,6 @@ export function createDnpPrinter({
     if (stop) return stop
     // `unknown` goes ahead: the spooler not knowing is not a reason to keep the guests waiting.
 
-    const capabilities = await readCapabilities(queue)
-    if ('error' in capabilities) return capabilities.error
-    const plan = planTicket(capabilities, ticket.cut)
-    if (!plan.ok) return plan
-
     const response = printResponseSchema.parse(
       await bridge.request({
         action: 'print',
@@ -151,12 +146,10 @@ export function createDnpPrinter({
         jpegPath: ticket.jpegPath,
         copies: ticket.copies,
         documentName: `Foto Mágica ${win32.basename(ticket.jpegPath)}`,
-        settings: plan.settings,
-        restore: ticket.restorePreferences ?? false,
       }),
     )
     if (response.ok) {
-      log(`printed ×${ticket.copies} on ${queue}, cut ${ticket.cut ? 'on' : 'off'}, page ${response.page.width}x${response.page.height}`)
+      log(`printed ×${ticket.copies} on ${queue}, page ${response.page.width}x${response.page.height}`)
       return { ok: true }
     }
     capabilitiesCache.delete(queue)

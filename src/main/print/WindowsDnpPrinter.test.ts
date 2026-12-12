@@ -56,7 +56,7 @@ function fakeBridge(script: Script = {}) {
 const printRequests = (requests: HelperRequest[]) => requests.filter((req) => req.action === 'print')
 
 describe('WindowsDnpPrinter print (RF11)', () => {
-  it('2 tiras sends the JPG to the DS-RX1 queue with the cut Enable, 6x4 and Portrait, N copies', async () => {
+  it('sends the JPG to the DS-RX1 queue using Windows driver preferences as-is, N copies', async () => {
     const { bridge, requests } = fakeBridge()
     const printer = createDnpPrinter({ bridge })
     expect(await printer.print(ticketFor(JPEG, 3, 'two-strips'))).toEqual({ ok: true })
@@ -67,35 +67,9 @@ describe('WindowsDnpPrinter print (RF11)', () => {
         jpegPath: JPEG,
         copies: 3,
         documentName: 'Foto Mágica 21-45-08.jpg',
-        settings: [
-          { role: 'cut', feature: { ns: DNP, name: 'Cut' }, option: { ns: DNP, name: 'On' }, required: true },
-          { role: 'media', feature: { ns: PSK, name: 'PageMediaSize' }, option: { ns: DNP, name: 'PC_6x4' }, required: true },
-          { role: 'orientation', feature: { ns: PSK, name: 'PageOrientation' }, option: { ns: PSK, name: 'Portrait' }, required: true },
-        ],
-        restore: false,
       },
     ])
-  })
-
-  it('asks the helper to put the Windows preferences back when the ticket says so (printer screen)', async () => {
-    const { bridge, requests } = fakeBridge()
-    await createDnpPrinter({ bridge }).print({ ...ticketFor(JPEG, 1, 'two-strips'), restorePreferences: true })
-    expect(requests.filter((request) => request.action === 'print')).toEqual([expect.objectContaining({ restore: true })])
-  })
-
-  it('1 tira asks for the cut Disable', async () => {
-    const { bridge, requests } = fakeBridge()
-    await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'one-strip'))
-    const [sent] = printRequests(requests)
-    expect(sent?.action === 'print' && sent.settings[0]).toMatchObject({ role: 'cut', option: { name: 'Off' } })
-  })
-
-  it('reads the capabilities once, not on every print', async () => {
-    const { bridge, requests } = fakeBridge()
-    const printer = createDnpPrinter({ bridge })
-    await printer.print(ticketFor(JPEG, 1, 'two-strips'))
-    await printer.print(ticketFor(JPEG, 1, 'two-strips'))
-    expect(requests.filter((req) => req.action === 'capabilities')).toHaveLength(1)
+    expect(requests.filter((req) => req.action === 'capabilities')).toHaveLength(0)
   })
 })
 
@@ -117,22 +91,11 @@ describe('WindowsDnpPrinter refuses before spooling', () => {
     expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'not-found' })
     expect(printRequests(requests)).toEqual([])
   })
-
-  it('is cut-unavailable when the driver has no cut setting', async () => {
-    const { bridge, requests } = fakeBridge({ features: FEATURES.slice(1) })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'one-strip'))).toMatchObject({ ok: false, reason: 'cut-unavailable' })
-    expect(printRequests(requests)).toEqual([])
-  })
 })
 
 describe('WindowsDnpPrinter after the helper answers', () => {
-  it('is cut-unavailable when the driver changes the cut while validating', async () => {
-    const { bridge } = fakeBridge({ print: { ok: false, stage: 'rejected', role: 'cut', got: { ns: DNP, name: 'Off' }, message: 'driver kept Off for Cut instead of On' } })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toEqual({ ok: false, reason: 'cut-unavailable', detail: 'driver kept Off for Cut instead of On' })
-  })
-
-  it('a changed paper size is a plain failure', async () => {
-    const { bridge } = fakeBridge({ print: { ok: false, stage: 'rejected', role: 'media', got: null, message: 'x' } })
+  it('a page mismatch is a plain failure', async () => {
+    const { bridge } = fakeBridge({ print: { ok: false, stage: 'page', message: 'driver page is 413x615' } })
     expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'failed' })
   })
 
@@ -154,14 +117,6 @@ describe('WindowsDnpPrinter after the helper answers', () => {
       },
     })
     expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'unreported', detail: 'print helper exited (1)' })
-  })
-
-  it('reads the capabilities again after a failed print', async () => {
-    const { bridge, requests } = fakeBridge({ print: { ok: false, stage: 'page', message: 'driver page is 413x615' } })
-    const printer = createDnpPrinter({ bridge })
-    expect(await printer.print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'failed' })
-    await printer.print(ticketFor(JPEG, 1, 'two-strips'))
-    expect(requests.filter((req) => req.action === 'capabilities')).toHaveLength(2)
   })
 })
 

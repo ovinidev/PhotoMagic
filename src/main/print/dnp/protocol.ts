@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { SettingRole, TicketSetting } from './capabilities'
+import type { SettingRole } from './capabilities'
 
 /**
  * Line protocol between main and `dnp-helper.ps1` (DESIGN §10). Main writes one JSON request per
@@ -13,7 +13,7 @@ export const RESPONSE_PREFIX = 'FMJ '
 export type HelperRequest =
   | { action: 'list' }
   | { action: 'capabilities'; printer: string }
-  | { action: 'print'; printer: string; jpegPath: string; copies: number; documentName: string; settings: TicketSetting[]; restore: boolean }
+  | { action: 'print'; printer: string; jpegPath: string; copies: number; documentName: string }
   | { action: 'preferences'; printer: string }
 
 const asciiJson = (value: unknown) => JSON.stringify(value).replace(/[\u007f-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)

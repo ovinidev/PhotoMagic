@@ -19,7 +19,7 @@ describe('SimulatedPrinter', () => {
     expect(await printer.print(ticketFor(jpegPath, 3, 'two-strips'))).toEqual({ ok: true })
     expect(await printer.print(ticketFor(jpegPath, 1, 'two-strips'))).toEqual({ ok: true })
     expect((await readdir(dir)).sort()).toEqual(['001-21-45-08.jpg', '001-21-45-08.json', '002-21-45-08.jpg', '002-21-45-08.json'])
-    expect(JSON.parse(await readFile(join(dir, '001-21-45-08.json'), 'utf8'))).toEqual({ jpegPath, copies: 3, mode: 'two-strips', cut: true })
+    expect(JSON.parse(await readFile(join(dir, '001-21-45-08.json'), 'utf8'))).toEqual({ jpegPath, copies: 3, mode: 'two-strips' })
   })
 
   it.each(['offline', 'no-paper', 'no-ribbon'] as const)('reports %s and prints nothing', async (status) => {
@@ -47,15 +47,4 @@ describe('SimulatedPrinter', () => {
     printer.setFlags({ cut: 'supported', delayMs: 0 })
     expect(await printer.print(ticketFor(jpegPath, 1, 'two-strips'))).toEqual({ ok: true })
   })
-
-  it('keeps the last cut in its saved preferences unless the ticket asks to restore them (printer screen)', async () => {
-    const { jpegPath, dir } = await setup()
-    const printer = createSimulatedPrinter({ dir, flags: { status: 'ready', cut: 'supported', delayMs: 0 } })
-    expect((await printer.inspect()).preferences?.cut).toBe('Disable')
-    await printer.print({ ...ticketFor(jpegPath, 1, 'two-strips'), restorePreferences: true })
-    expect((await printer.inspect()).preferences?.cut).toBe('Disable')
-    await printer.print({ ...ticketFor(jpegPath, 1, 'two-strips'), restorePreferences: false })
-    expect((await printer.inspect()).preferences).toEqual({ paper: '(6x4)', orientation: 'Retrato', cut: 'Enable (Printer V.1.10 or later)' })
-  })
 })
-
