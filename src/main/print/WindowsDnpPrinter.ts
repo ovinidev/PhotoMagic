@@ -81,7 +81,19 @@ export function createDnpPrinter({
       const response = listResponseSchema.parse(await bridge.request({ action: 'list' }))
       if (!response.ok) throw new Error(`${response.stage}: ${response.message}`)
       const result = dnpStatus(response.printers)
-      logDetection({ ok: true, source, printers: response.printers, matchedQueue: result.queue, status: result.status }, forceLog)
+      logDetection(
+        {
+          ok: true,
+          source,
+          printers: response.printers,
+          matchedQueue: result.queue,
+          status: result.status,
+          spoolerService: response.spoolerService,
+          usbDevices: response.usbDevices,
+          dnpDrivers: response.dnpDrivers,
+        },
+        forceLog,
+      )
       return result
     } catch (error) {
       logDetection({ ok: false, source, helperState: 'error', error: message(error) }, forceLog)
@@ -116,12 +128,13 @@ export function createDnpPrinter({
   const print = async (ticket: Parameters<Printer['print']>[0]): Promise<PrintResult> => {
     let current: Awaited<ReturnType<typeof readStatus>>
     try {
-      current = await readStatus('print')
+      // Always log on print attempts so a failed or blocked print has a fresh spooler/USB snapshot.
+      current = await readStatus('print', true)
     } catch (error) {
       return { ok: false, reason: 'failed', detail: `could not read the printers: ${message(error)}` }
     }
     const { queue, status } = current
-    if (!queue) return { ok: false, reason: 'not-found', detail: 'no queue whose name contains DS-RX1' }
+    if (!queue) return { ok: false, reason: 'not-found', detail: 'no queue matching DS-RX1 (name, driverName, or DNP USB)' }
     const stop = blocked(status)
     if (stop) return stop
     // `unknown` goes ahead: the spooler not knowing is not a reason to keep the guests waiting.
@@ -143,7 +156,7 @@ export function createDnpPrinter({
       }),
     )
     if (response.ok) {
-      log(`printed ${ticket.jpegPath} ×${ticket.copies} on ${queue}, cut ${ticket.cut ? 'on' : 'off'}, page ${response.page.width}x${response.page.height}`)
+      log(`printed ×${ticket.copies} on ${queue}, cut ${ticket.cut ? 'on' : 'off'}, page ${response.page.width}x${response.page.height}`)
       return { ok: true }
     }
     capabilitiesCache.delete(queue)

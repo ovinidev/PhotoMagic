@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { detectionFingerprint, formatDetectionDiagnostic, formatStartupDiagnostic } from './diagnostics'
+import { dnpStatus, evaluateDnpMatch, PRINTER_ATTRIBUTES, PRINTER_STATUS } from './dnp/spooler'
 import { createDnpPrinter } from './WindowsDnpPrinter'
 
 const ENV = { appVersion: '2.1.0', os: 'win32 10.0.22631 (x64)' }
 
-describe('printer diagnostics', () => {
-  it('formats a startup line with app version, OS, mode and match rule', () => {
+describe('printer diagnostics & matching', () => {
+  it('formats a startup line with app version, OS, mode and match rules', () => {
     const line = formatStartupDiagnostic(ENV, 'windows')
     expect(line.startsWith('startup ')).toBe(true)
-    expect(JSON.parse(line.slice('startup '.length))).toEqual({
+    expect(JSON.parse(line.slice('startup '.length))).toMatchObject({
       appVersion: '2.1.0',
       os: 'win32 10.0.22631 (x64)',
       mode: 'windows',
@@ -16,36 +17,136 @@ describe('printer diagnostics', () => {
     })
   })
 
-  it('formats a not-found detection with full OS printer list and driver hint', () => {
+  it('matches a renamed queue by driverName and reports offline instead of not-found when workOffline is true', () => {
+    const queues = [
+      {
+        name: 'Microsoft Print to PDF',
+        status: 0,
+        workOffline: false,
+        isDefault: true,
+        driverName: 'Microsoft Print To PDF',
+        portName: 'PORTPROMPT:',
+        portType: 'PORTPROMPT',
+      },
+      {
+        name: 'Impressora Cabine',
+        status: PRINTER_STATUS.offline,
+        attributes: PRINTER_ATTRIBUTES.local | PRINTER_ATTRIBUTES.workOffline,
+        workOffline: true,
+        isDefault: false,
+        driverName: 'DNP DS-RX1',
+        driverVersion: '1.0.4.0',
+        portName: 'USB001',
+        portType: 'USB',
+        queuedJobs: 0,
+      },
+    ]
+
+    const evaluation = evaluateDnpMatch(queues)
+    expect(evaluation.queue).toBe('Impressora Cabine')
+    expect(evaluation.matchReason).toBe('driverName matches /DS-RX1/i')
+    expect(evaluation.candidates).toEqual([
+      {
+        name: 'Microsoft Print to PDF',
+        driverName: 'Microsoft Print To PDF',
+        portName: 'PORTPROMPT:',
+        accepted: false,
+        reason: 'name, driverName and pnpDeviceId did not match /DS-RX1/i or VID_1452',
+      },
+      {
+        name: 'Impressora Cabine',
+        driverName: 'DNP DS-RX1',
+        portName: 'USB001',
+        accepted: true,
+        reason: 'driverName matches /DS-RX1/i',
+      },
+    ])
+
+    const result = dnpStatus(queues)
+    expect(result).toEqual({ queue: 'Impressora Cabine', status: { kind: 'offline' } })
+  })
+
+  it('formats full OS metadata, spooler service, USB devices, DNP drivers and match decisions', () => {
     const line = formatDetectionDiagnostic(ENV, {
       ok: true,
       source: 'inspect',
-      printers: [
-        { name: 'Microsoft Print to PDF', status: 0, workOffline: false, isDefault: true, driverName: 'Microsoft Print To PDF' },
-        { name: 'Impressora Cabine', status: 0x80, workOffline: true, isDefault: false, driverName: 'DNP DS-RX1' },
+      spoolerService: { status: 'Running', startType: 'Automatic' },
+      usbDevices: [
+        {
+          name: 'USB Printing Support',
+          manufacturer: 'Dai Nippon Printing',
+          deviceId: 'USB\\VID_1452&PID_9001\\RX12345',
+          vid: '1452',
+          pid: '9001',
+          status: 'OK',
+          isDnp: true,
+        },
       ],
-      matchedQueue: null,
-      status: { kind: 'not-found' },
+      dnpDrivers: [{ name: 'DNP DS-RX1', version: '1.0.4.0' }],
+      printers: [
+        {
+          name: 'Microsoft Print to PDF',
+          status: 0,
+          workOffline: false,
+          isDefault: true,
+          driverName: 'Microsoft Print To PDF',
+          portName: 'PORTPROMPT:',
+          portType: 'PORTPROMPT',
+        },
+        {
+          name: 'Impressora Cabine',
+          status: PRINTER_STATUS.offline,
+          attributes: PRINTER_ATTRIBUTES.local | PRINTER_ATTRIBUTES.workOffline,
+          workOffline: true,
+          isDefault: false,
+          driverName: 'DNP DS-RX1',
+          driverVersion: '1.0.4.0',
+          shareName: 'Cabine',
+          portName: 'USB001',
+          portType: 'USB',
+          printProcessor: 'winprint',
+          queuedJobs: 2,
+          location: 'Salao',
+          comment: 'RX1',
+          pnpDeviceId: 'USB\\VID_1452&PID_9001\\RX12345',
+        },
+      ],
+      matchedQueue: 'Impressora Cabine',
+      status: { kind: 'offline' },
     })
+
     const payload = JSON.parse(line.slice('detect '.length))
     expect(payload).toMatchObject({
       source: 'inspect',
       appVersion: '2.1.0',
       os: 'win32 10.0.22631 (x64)',
-      matchRule: '/DS-RX1/i',
       helperState: 'ok',
+      spoolerService: { status: 'Running', startType: 'Automatic' },
       dnpDriverDetected: true,
-      matchedQueue: null,
-      status: { kind: 'not-found' },
+      dnpUsbDetected: true,
+      matchedQueue: 'Impressora Cabine',
+      matchReason: 'driverName matches /DS-RX1/i',
+      status: { kind: 'offline' },
       error: null,
     })
-    expect(payload.printers).toEqual([
-      { name: 'Microsoft Print to PDF', status: '0x0', flags: [], workOffline: false, isDefault: true, driverName: 'Microsoft Print To PDF' },
-      { name: 'Impressora Cabine', status: '0x80', flags: ['offline'], workOffline: true, isDefault: false, driverName: 'DNP DS-RX1' },
-    ])
+    expect(payload.printers[1]).toMatchObject({
+      name: 'Impressora Cabine',
+      portName: 'USB001',
+      portType: 'USB',
+      driverName: 'DNP DS-RX1',
+      driverVersion: '1.0.4.0',
+      status: '0x80',
+      statusFlags: ['offline'],
+      attributes: '0x440',
+      attributeFlags: ['local', 'workOffline'],
+      queuedJobs: 2,
+    })
+    expect(payload.usbDevices).toHaveLength(1)
+    expect(payload.dnpDrivers).toEqual([{ name: 'DNP DS-RX1', version: '1.0.4.0' }])
+    expect(payload.matchDecisions).toHaveLength(2)
   })
 
-  it('suppresses duplicate poll logs when unchanged, logs on change, and always logs on inspect', async () => {
+  it('suppresses duplicate poll logs when unchanged, logs on change, and always logs on inspect and print', async () => {
     const lines: string[] = []
     let printers = [{ name: 'Microsoft Print to PDF', status: 0, workOffline: false, isDefault: true, driverName: 'Microsoft Print To PDF' }]
     const request = vi.fn(async () => ({ ok: true as const, printers }))
@@ -65,11 +166,18 @@ describe('printer diagnostics', () => {
     expect(lines).toHaveLength(2)
     expect(lines[1]).toContain('"source":"inspect"')
 
-    // A change in the printer list logs again on poll.
-    printers = [...printers, { name: 'DNP DS-RX1', status: 0, workOffline: false, isDefault: false, driverName: 'DNP DS-RX1' }]
-    await printer.status()
+    // Every print attempt logs even when the list did not change, and never logs customer JPEG paths.
+    const printResult = await printer.print({ jpegPath: 'C:\\Events\\Casamento Ana\\21-45-08.jpg', copies: 1, mode: 'two-strips', cut: true })
+    expect(printResult.ok).toBe(false)
     expect(lines).toHaveLength(3)
-    expect(lines[2]).toContain('"matchedQueue":"DNP DS-RX1"')
+    expect(lines[2]).toContain('"source":"print"')
+    expect(lines[2]).not.toContain('Casamento Ana')
+
+    // A change in the printer list logs again on poll.
+    printers = [...printers, { name: 'Impressora Cabine', status: 0, workOffline: false, isDefault: false, driverName: 'DNP DS-RX1' }]
+    await printer.status()
+    expect(lines).toHaveLength(4)
+    expect(lines[3]).toContain('"matchedQueue":"Impressora Cabine"')
   })
 
   it('logs helper errors and changes fingerprint on recovery', async () => {
