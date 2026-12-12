@@ -38,8 +38,8 @@ describe('useFramingEditor (RF09)', () => {
     expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: 0 } })
     expect(screen.getByTestId('framing-readout')).toHaveTextContent('Baixo 1: zoom 1,25× · giro 0°')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Girar para a direita' }))
-    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: 5 } })
+    await userEvent.click(screen.getByRole('button', { name: 'Mover para cima' }))
+    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0.2, rotation: 0 } })
     expect(api.session.setFraming.mock.calls.every(([input]) => input.slotId === 'bottom-1')).toBe(true)
   })
 
@@ -52,8 +52,8 @@ describe('useFramingEditor (RF09)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enquadrar Baixo 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Aproximar' }))
     expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: 0 } })
-    await userEvent.click(screen.getByRole('button', { name: 'Girar para a esquerda' }))
-    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: -5 } })
+    await userEvent.click(screen.getByRole('button', { name: 'Mover para baixo' }))
+    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: -0.2, rotation: 0 } })
     expect(screen.getByTestId('framing-rotate-handle')).toBeInTheDocument()
   })
 

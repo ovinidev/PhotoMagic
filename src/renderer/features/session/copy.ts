@@ -25,8 +25,8 @@ export const SESSION_COPY = {
       `${label}: zoom ${zoom.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}× · giro ${rotation.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}°`,
     zoomIn: 'Aproximar',
     zoomOut: 'Afastar',
-    turnLeft: 'Girar para a esquerda',
-    turnRight: 'Girar para a direita',
+    moveUp: 'Mover para cima',
+    moveDown: 'Mover para baixo',
     reset: 'Restaurar enquadramento',
   },
 } as const

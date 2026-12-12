@@ -179,10 +179,10 @@ test.describe('capture round', () => {
     await expect(tv.getByTestId('print-preview')).toBeVisible()
     await tv.getByRole('button', { name: 'Enquadrar Cima 2' }).click()
     await tv.getByRole('button', { name: 'Aproximar' }).click()
-    await tv.getByRole('button', { name: 'Girar para a direita' }).click()
-    await expect(tv.getByTestId('framing-readout')).toHaveText('Cima 2: zoom 1,25× · giro 5°')
+    await tv.getByRole('button', { name: 'Mover para cima' }).click()
+    await expect(tv.getByTestId('framing-readout')).toHaveText('Cima 2: zoom 1,25× · giro 0°')
     await operatorWindow.getByRole('button', { name: 'Enquadrar Cima 2' }).click()
-    await expect(operatorWindow.getByTestId('framing-readout')).toHaveText('Cima 2: zoom 1,25× · giro 5°')
+    await expect(operatorWindow.getByTestId('framing-readout')).toHaveText('Cima 2: zoom 1,25× · giro 0°')
   })
 
   test('RF06 laptop shutter triggers the same capture as the TV button', async ({ app, operatorWindow }) => {

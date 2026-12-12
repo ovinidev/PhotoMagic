@@ -19,6 +19,9 @@ export const ASSUMED_PHOTO: Size = { width: 1080, height: 1920 }
 /** Rotation snaps to 0° within this many degrees, so a straight photo is easy to get back. */
 export const FRAMING_ROTATION_SNAP = 3
 
+/** Vertical pan step per button press, in -1..1 (5 presses from center to edge). */
+export const FRAMING_PAN_STEP = 0.2
+
 /**
  * The framing after dragging the photo by `delta` on the sheet. The photo follows the pointer: the
  * delta is read in the photo's own axes (slot angle plus framing rotation) and turned into pan, so a
@@ -35,6 +38,12 @@ export function panFraming(origin: Framing, slot: PhotoSlot, delta: Point, photo
     panX: spareX > 0 ? origin.panX - local.x / spareX : origin.panX,
     panY: spareY > 0 ? origin.panY - local.y / spareY : origin.panY,
   })
+}
+
+/** The framing shifted vertically by `deltaPanY` in -1..1 (positive moves the photo up, negative down). */
+export function moveFramingVertical(origin: Framing, deltaPanY: number): Framing {
+  const panY = Math.round((origin.panY + deltaPanY) * 100) / 100
+  return clampFraming({ ...origin, panY })
 }
 
 /** The framing zoomed by `factor` (wheel or buttons), kept in 1..3. */

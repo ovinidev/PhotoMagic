@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FRAMING } from './geometry'
-import { panFraming, pinchFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'
+import { FRAMING_PAN_STEP, moveFramingVertical, panFraming, pinchFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'
 import { TWO_STRIPS_SEED } from './seed'
 
 /** A lying slot at Angle 0 (Baixo 1 as it was before its card stood up). */
@@ -78,5 +78,14 @@ describe('pinchFraming (RF09, touch)', () => {
     const origin = { ...DEFAULT_FRAMING, zoom: 2 }
     const moved = pinchFraming(origin, bottom1, [a, b], [{ x: 450, y: 900 }, { x: 650, y: 900 }])
     expect(moved).toEqual(panFraming(origin, bottom1, { x: 50, y: 0 }))
+  })
+})
+
+describe('moveFramingVertical', () => {
+  it('shifts panY up/down by step and clamps to -1..1', () => {
+    expect(moveFramingVertical(DEFAULT_FRAMING, FRAMING_PAN_STEP)).toEqual({ ...DEFAULT_FRAMING, panY: 0.2 })
+    expect(moveFramingVertical(DEFAULT_FRAMING, -FRAMING_PAN_STEP)).toEqual({ ...DEFAULT_FRAMING, panY: -0.2 })
+    expect(moveFramingVertical({ ...DEFAULT_FRAMING, panY: 0.9 }, FRAMING_PAN_STEP).panY).toBe(1)
+    expect(moveFramingVertical({ ...DEFAULT_FRAMING, panY: -0.9 }, -FRAMING_PAN_STEP).panY).toBe(-1)
   })
 })
