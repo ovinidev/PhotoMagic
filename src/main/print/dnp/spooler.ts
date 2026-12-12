@@ -104,17 +104,55 @@ function matchQueueRule(queue: Pick<SpoolerQueue, 'name' | 'driverName' | 'pnpDe
  * Evaluates every reported queue against the DS-RX1 match rules (queue name, driverName, or DNP
  * USB VID_1452) and returns the winning queue plus per-candidate reasons for diagnostic logs.
  */
-export function evaluateDnpMatch(queues: readonly Pick<SpoolerQueue, 'name' | 'driverName' | 'portName' | 'pnpDeviceId'>[]): DnpMatchEvaluation {
-  let best: { name: string; priority: number; reason: string } | null = null
+/** Windows duplicate queue suffix created when a USB printer is plugged into another port. */
+const DUPLICATE_QUEUE_PATTERN = /\((?:copy|copiar|cópia)\s+\d+\)\s*$/i
+
+export type MatchableQueue = Pick<SpoolerQueue, 'name' | 'driverName' | 'portName' | 'pnpDeviceId' | 'isDefault' | 'queuedJobs'> & {
+  status?: number | undefined
+  workOffline?: boolean | null | undefined
+}
+
+function isQueueOffline(queue: MatchableQueue): boolean {
+  const status = queue.status ?? 0
+  return Boolean(queue.workOffline) || (status & (PRINTER_STATUS.offline | PRINTER_STATUS.notAvailable)) !== 0
+}
+
+function isBetterCandidate(
+  candidate: { queue: MatchableQueue; priority: number },
+  current: { queue: MatchableQueue; priority: number },
+): boolean {
+  const candidateOffline = isQueueOffline(candidate.queue) ? 1 : 0
+  const currentOffline = isQueueOffline(current.queue) ? 1 : 0
+  if (candidateOffline !== currentOffline) return candidateOffline < currentOffline
+
+  if (candidate.priority !== current.priority) return candidate.priority < current.priority
+
+  const candidateDefault = candidate.queue.isDefault ? 0 : 1
+  const currentDefault = current.queue.isDefault ? 0 : 1
+  if (candidateDefault !== currentDefault) return candidateDefault < currentDefault
+
+  const candidateDuplicate = DUPLICATE_QUEUE_PATTERN.test(candidate.queue.name) ? 1 : 0
+  const currentDuplicate = DUPLICATE_QUEUE_PATTERN.test(current.queue.name) ? 1 : 0
+  if (candidateDuplicate !== currentDuplicate) return candidateDuplicate < currentDuplicate
+
+  const candidateJobs = candidate.queue.queuedJobs ?? 0
+  const currentJobs = current.queue.queuedJobs ?? 0
+  if (candidateJobs !== currentJobs) return candidateJobs < currentJobs
+
+  return false
+}
+
+export function evaluateDnpMatch(queues: readonly MatchableQueue[]): DnpMatchEvaluation {
+  let best: { queue: MatchableQueue; priority: number; reason: string } | null = null
   const evaluated = queues.map((queue) => {
     const hit = matchQueueRule(queue)
-    if (hit && (!best || hit.priority < best.priority)) {
-      best = { name: queue.name, priority: hit.priority, reason: hit.reason }
+    if (hit && (!best || isBetterCandidate({ queue, priority: hit.priority }, best))) {
+      best = { queue, priority: hit.priority, reason: hit.reason }
     }
     return { queue, hit }
   })
 
-  const winnerName = best ? (best as { name: string }).name : null
+  const winnerName = best ? (best as { queue: MatchableQueue }).queue.name : null
   const winnerReason = best ? (best as { reason: string }).reason : null
   const candidates: MatchCandidate[] = evaluated.map(({ queue, hit }) => ({
     name: queue.name,
@@ -132,7 +170,7 @@ export function evaluateDnpMatch(queues: readonly Pick<SpoolerQueue, 'name' | 'd
 }
 
 /** The queue name the app prints to: matches `DS-RX1` in queue name or driverName, or DNP VID_1452. */
-export function pickDnpQueue(queues: readonly Pick<SpoolerQueue, 'name' | 'driverName' | 'pnpDeviceId'>[]): string | null {
+export function pickDnpQueue(queues: readonly MatchableQueue[]): string | null {
   return evaluateDnpMatch(queues).queue
 }
 

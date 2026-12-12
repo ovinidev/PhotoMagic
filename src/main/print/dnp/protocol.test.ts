@@ -35,13 +35,14 @@ describe('helperCommand', () => {
   it('runs Windows PowerShell 5.1 from System32 with no profile and no prompt', () => {
     const { file, args } = helperCommand('C:\\x\\dnp-helper.ps1', 'C:\\WINDOWS')
     expect(file).toBe('C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
-    expect(args.slice(0, 6)).toEqual(['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass'])
-    expect(args[6]).toBe('-EncodedCommand')
+    expect(args.slice(0, 8)).toEqual(['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-OutputFormat', 'Text', '-ExecutionPolicy', 'Bypass'])
+    expect(args[8]).toBe('-EncodedCommand')
   })
 
   it('loads the script by path, quoting apostrophes and keeping accents (UTF-16 base64)', () => {
     const { args } = helperCommand("C:\\Users\\D'Ávila\\AppData\\Roaming\\Foto Mágica\\helpers\\dnp-helper.ps1")
-    const decoded = Buffer.from(args[7]!, 'base64').toString('utf16le')
+    const decoded = Buffer.from(args[9]!, 'base64').toString('utf16le')
+    expect(decoded).toContain("$ProgressPreference = 'SilentlyContinue'")
     expect(decoded).toContain("ReadAllText('C:\\Users\\D''Ávila\\AppData\\Roaming\\Foto Mágica\\helpers\\dnp-helper.ps1'")
     expect(decoded).toContain('[ScriptBlock]::Create(')
   })
