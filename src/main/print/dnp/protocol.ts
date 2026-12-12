@@ -116,6 +116,7 @@ export const printResponseSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
     page: z.object({ width: z.number(), height: z.number() }),
+    spoolWait: z.enum(['completed', 'not-seen', 'timeout', 'error']).optional(),
   }),
   helperErrorSchema,
 ])

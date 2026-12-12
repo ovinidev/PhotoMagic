@@ -71,6 +71,14 @@ describe('WindowsDnpPrinter print (RF11)', () => {
     ])
     expect(requests.filter((req) => req.action === 'capabilities')).toHaveLength(0)
   })
+
+  it('logs spoolWait status when the helper waits for the spooler queue', async () => {
+    const logs: string[] = []
+    const { bridge } = fakeBridge({ print: { ok: true, page: { width: 400, height: 600 }, spoolWait: 'completed' } })
+    const printer = createDnpPrinter({ bridge, log: (line) => logs.push(line) })
+    expect(await printer.print(ticketFor(JPEG, 1, 'two-strips'))).toEqual({ ok: true })
+    expect(logs.some((line) => line.includes('spoolWait=completed'))).toBe(true)
+  })
 })
 
 describe('WindowsDnpPrinter refuses before spooling', () => {

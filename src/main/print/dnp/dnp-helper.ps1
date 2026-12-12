@@ -247,12 +247,58 @@ function Invoke-Capabilities([string]$name) {
   }
 }
 
-function Send-Job([string]$printer, $request) {
+function Wait-SpoolJob($queue, [string]$documentName, [int]$timeoutMs = 90000, [int]$pollMs = 500, [int]$appearGraceMs = 2000) {
+  $deadline = [DateTime]::UtcNow.AddMilliseconds($timeoutMs)
+  $appearDeadline = [DateTime]::UtcNow.AddMilliseconds($appearGraceMs)
+  $seen = $false
+
+  while ([DateTime]::UtcNow -lt $deadline) {
+    $matched = 0
+    $active = 0
+    $failedMessage = $null
+    try {
+      $queue.Refresh()
+      $collection = $queue.GetPrintJobInfoCollection()
+      foreach ($job in $collection) {
+        try {
+          if ($job.Name -ne $documentName) { continue }
+          $matched++
+          if (-not $failedMessage -and ($job.IsInError -or $job.IsPaperOut -or $job.IsOffline -or $job.IsBlocked)) {
+            $failedMessage = "spooler job $($job.JobIdentifier) failed: $($job.JobStatus)"
+          }
+          if (-not ($job.IsCompleted -or $job.IsPrinted -or $job.IsDeleted)) {
+            $active++
+          }
+        } finally {
+          $job.Dispose()
+        }
+      }
+    } catch {
+      return @{ status = 'error'; message = $_.Exception.Message }
+    }
+
+    if ($matched -gt 0) {
+      $seen = $true
+      if ($failedMessage) { return @{ status = 'failed'; message = $failedMessage } }
+      if ($active -eq 0) { return @{ status = 'completed' } }
+    } elseif ($seen) {
+      return @{ status = 'completed' }
+    } elseif ([DateTime]::UtcNow -ge $appearDeadline) {
+      return @{ status = 'not-seen' }
+    }
+
+    Start-Sleep -Milliseconds $pollMs
+  }
+
+  return @{ status = 'timeout' }
+}
+
+function Send-Job($queue, $request) {
   $image = [System.Drawing.Image]::FromFile($request.jpegPath)
   $document = New-Object System.Drawing.Printing.PrintDocument
   try {
-    $document.PrinterSettings.PrinterName = $printer
-    if (-not $document.PrinterSettings.IsValid) { return (Fail 'not-found' "printer settings invalid for $printer") }
+    $document.PrinterSettings.PrinterName = $queue.FullName
+    if (-not $document.PrinterSettings.IsValid) { return (Fail 'not-found' "printer settings invalid for $($queue.FullName)") }
     # Use the queue's Windows Printing Preferences as-is: no DEVMODE or PrintTicket override.
     $document.PrinterSettings.Copies = 1
     $document.DocumentName = $request.documentName
@@ -282,7 +328,9 @@ function Send-Job([string]$printer, $request) {
     } catch {
       return (Fail 'spool' $_.Exception.Message)
     }
-    return @{ ok = $true; page = @{ width = $bounds.Width; height = $bounds.Height } }
+    $wait = Wait-SpoolJob $queue $request.documentName
+    if ($wait.status -eq 'failed') { return (Fail 'spool' $wait.message) }
+    return @{ ok = $true; page = @{ width = $bounds.Width; height = $bounds.Height }; spoolWait = $wait.status }
   } finally {
     $global:fmJobImage = $null
     $document.Dispose()
@@ -294,7 +342,7 @@ function Invoke-Print($request) {
   $queue = Get-Queue $request.printer
   if (-not $queue) { return (Fail 'not-found' "queue not found: $($request.printer)") }
   try {
-    return (Send-Job $queue.FullName $request)
+    return (Send-Job $queue $request)
   } finally {
     $queue.Dispose()
   }
