@@ -38,11 +38,21 @@ describe('PrinterSettingsCard (printer screen)', () => {
     expect(await screen.findByTestId('printer-settings-notice')).toHaveTextContent('Salvo. Vale a partir da próxima impressão.')
   })
 
-  it('reports a printer that could not be read', async () => {
-    stubBridge({ printer: { inspect: () => Promise.resolve({ queue: null, preferences: null, detail: 'Nenhuma impressora com DS-RX1 no nome.' }) } })
+  it('reports a printer that could not be read, points to the logs button, and opens the logs folder', async () => {
+    const { api } = stubBridge({
+      printer: {
+        inspect: () => Promise.resolve({ queue: null, preferences: null, detail: 'Nenhuma impressora com DS-RX1 no nome.' }),
+      },
+    })
     render(<PrinterSettingsCard />)
     await userEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
     expect(await screen.findByTestId('printer-report-queue')).toHaveTextContent('Nenhuma DS-RX1 encontrada')
+    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('Abrir pasta de logs')
+    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('print.log')
     expect(screen.getByText(/Detalhe técnico: Nenhuma impressora/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('printer-open-logs'))
+    expect(api.printer.openLogs).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId('printer-logs-notice')).toHaveTextContent('print.log')
   })
 })

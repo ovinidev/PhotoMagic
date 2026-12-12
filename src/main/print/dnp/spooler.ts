@@ -5,7 +5,19 @@ import type { PrinterStatus } from '../types'
  * (the same bits as .NET's `PrintQueueStatus`); `workOffline` is the "Use printer offline" switch
  * (`PRINTER_ATTRIBUTE_WORK_OFFLINE`), `null` when it could not be read.
  */
-export type SpoolerQueue = { name: string; status: number; workOffline: boolean | null }
+export type SpoolerQueue = {
+  name: string
+  status: number
+  workOffline: boolean | null
+  isDefault?: boolean | null | undefined
+  driverName?: string | null | undefined
+}
+
+/** The match rule used to pick the DNP DS-RX1 queue (RF11). */
+export const DNP_QUEUE_PATTERN = /DS-RX1/i
+
+/** Broad pattern to spot any DNP driver or queue even if renamed. */
+const DNP_DRIVER_PATTERN = /DNP|DS-RX1/i
 
 /** `PRINTER_STATUS_*` bits from winspool.h. */
 export const PRINTER_STATUS = {
@@ -38,7 +50,19 @@ export const PRINTER_STATUS = {
 
 /** The queue name the app prints to: the first whose name contains `DS-RX1` (RF11), any case. */
 export function pickDnpQueue(queues: readonly Pick<SpoolerQueue, 'name'>[]): string | null {
-  return queues.find((queue) => /DS-RX1/i.test(queue.name))?.name ?? null
+  return queues.find((queue) => DNP_QUEUE_PATTERN.test(queue.name))?.name ?? null
+}
+
+/** True when any reported queue name or driver name mentions DNP or DS-RX1. */
+export function hasDnpDriver(queues: readonly Pick<SpoolerQueue, 'name' | 'driverName'>[]): boolean {
+  return queues.some((queue) => DNP_DRIVER_PATTERN.test(queue.name) || (queue.driverName != null && DNP_DRIVER_PATTERN.test(queue.driverName)))
+}
+
+/** Human-readable names of every set `PRINTER_STATUS_*` bit, for diagnostic logs. */
+export function decodeStatusFlags(status: number): string[] {
+  return Object.entries(PRINTER_STATUS)
+    .filter(([, bit]) => (status & bit) !== 0)
+    .map(([name]) => name)
 }
 
 /** Flags that stop a sheet from coming out but are none of the named states. English, for the log and the detail. */

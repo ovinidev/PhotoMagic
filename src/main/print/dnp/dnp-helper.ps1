@@ -1,4 +1,4 @@
-# Foto Mágica print helper for the DNP DS-RX1 (DESIGN §10).
+﻿# Foto Mágica print helper for the DNP DS-RX1 (DESIGN §10).
 #
 # Started once by main (WindowsDnpPrinter) with Windows PowerShell 5.1, kept alive, and fed one JSON
 # request per line on stdin. Each answer is one line on stdout prefixed with 'FMJ '. Both directions
@@ -93,18 +93,28 @@ function Get-Queue([string]$name) {
 }
 
 function Invoke-List {
-  $workOffline = @{}
+  $cimByName = @{}
   try {
-    foreach ($printer in (Get-CimInstance -ClassName Win32_Printer -Property Name, WorkOffline -ErrorAction Stop)) {
-      $workOffline[$printer.Name] = [bool]$printer.WorkOffline
+    foreach ($printer in (Get-CimInstance -ClassName Win32_Printer -Property Name, WorkOffline, Default, DriverName -ErrorAction Stop)) {
+      $cimByName[$printer.Name] = @{
+        workOffline = [bool]$printer.WorkOffline
+        isDefault = [bool]$printer.Default
+        driverName = if ($null -ne $printer.DriverName) { [string]$printer.DriverName } else { $null }
+      }
     }
   } catch { }
   $printers = New-Object System.Collections.ArrayList
   foreach ($queue in $server.GetPrintQueues($queueTypes)) {
-    $offline = $null
-    if ($workOffline.ContainsKey($queue.FullName)) { $offline = $workOffline[$queue.FullName] }
-    elseif ($workOffline.ContainsKey($queue.Name)) { $offline = $workOffline[$queue.Name] }
-    [void]$printers.Add(@{ name = $queue.FullName; status = [int]$queue.QueueStatus; workOffline = $offline })
+    $meta = $null
+    if ($cimByName.ContainsKey($queue.FullName)) { $meta = $cimByName[$queue.FullName] }
+    elseif ($cimByName.ContainsKey($queue.Name)) { $meta = $cimByName[$queue.Name] }
+    [void]$printers.Add(@{
+      name = $queue.FullName
+      status = [int]$queue.QueueStatus
+      workOffline = if ($null -ne $meta) { $meta.workOffline } else { $null }
+      isDefault = if ($null -ne $meta) { $meta.isDefault } else { $null }
+      driverName = if ($null -ne $meta) { $meta.driverName } else { $null }
+    })
     $queue.Dispose()
   }
   return @{ ok = $true; printers = $printers }

@@ -18,6 +18,7 @@ import type {
   GalleryReprintResult,
   LayoutSaveInput,
   LayoutSaveResult,
+  OpenLogsResult,
   PrinterStatus,
   SessionPhoto,
   SessionPreview,
@@ -145,6 +146,8 @@ export type FotomagicaApi = {
     saveSettings: (settings: PrinterSettings) => Promise<PrinterSettings>
     /** Reads the queue and its saved Windows printing preferences; changes nothing. */
     inspect: () => Promise<PrinterReport>
+    /** Laptop only: opens `<userData>/logs` in the OS file manager so the operator can send `print.log`. */
+    openLogs: () => Promise<OpenLogsResult>
   }
   update: {
     /** Background auto-update (DESIGN §11): a download in progress or one that installs on quit. */

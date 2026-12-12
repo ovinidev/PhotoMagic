@@ -18,6 +18,11 @@ export function PrinterStatusLine() {
       <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', DOT[tone])} />
       <div>
         <p className={cn('font-medium', tone === 'danger' ? 'text-danger' : 'text-ink')}>{title}</p>
+        {status?.kind === 'not-found' ? (
+          <p data-testid="printer-not-found-hint" className="text-sm text-ink-soft">
+            {PRINT_COPY.notFoundHint}
+          </p>
+        ) : null}
         {detail ? <p className="text-sm text-ink-soft">{PRINT_COPY.technicalDetail(detail)}</p> : null}
       </div>
     </div>

@@ -35,6 +35,7 @@ export function PrinterSettingsCard() {
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<'saved' | 'error' | null>(null)
   const [read, setRead] = useState<Read>({ status: 'idle' })
+  const [logsState, setLogsState] = useState<'idle' | 'opening' | 'opened' | 'error'>('idle')
   const titleId = useId()
 
   useEffect(() => {
@@ -61,6 +62,14 @@ export function PrinterSettingsCard() {
       .inspect()
       .then((report) => setRead({ status: 'done', report }))
       .catch(() => setRead({ status: 'error' }))
+  }, [])
+
+  const openLogs = useCallback(() => {
+    setLogsState('opening')
+    window.fotomagica.printer
+      .openLogs()
+      .then((result) => setLogsState(result.ok ? 'opened' : 'error'))
+      .catch(() => setLogsState('error'))
   }, [])
 
   const save = (next: PrinterSettings) => {
@@ -141,12 +150,22 @@ export function PrinterSettingsCard() {
                 </fieldset>
 
                 <div className="mt-5 rounded-[var(--radius-field)] border border-line p-4" data-testid="printer-report">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="eyebrow">{C.readTitle}</h3>
-                    <Button variant="ghost" onClick={inspect} disabled={read.status === 'reading'}>
-                      {read.status === 'reading' ? C.reading : C.read}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="ghost" data-testid="printer-open-logs" onClick={openLogs} disabled={logsState === 'opening'}>
+                        {logsState === 'opening' ? C.openingLogs : C.openLogs}
+                      </Button>
+                      <Button variant="ghost" onClick={inspect} disabled={read.status === 'reading'}>
+                        {read.status === 'reading' ? C.reading : C.read}
+                      </Button>
+                    </div>
                   </div>
+                  {(read.status === 'done' && !read.report.queue) || status?.kind === 'not-found' ? (
+                    <p role="alert" data-testid="printer-not-found-help" className="mt-2 text-sm text-danger">
+                      {C.notFoundHelp}
+                    </p>
+                  ) : null}
                   {read.status === 'done' ? (
                     <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
                       <dt className="text-ink-soft">{C.queue}</dt>
@@ -161,6 +180,16 @@ export function PrinterSettingsCard() {
                   ) : null}
                   {read.status === 'done' && read.report.detail ? <p className="mt-2 text-xs text-ink-soft">{PRINT_COPY.technicalDetail(read.report.detail)}</p> : null}
                   {read.status === 'error' ? <p className="mt-2 text-sm text-danger">{C.readError}</p> : null}
+                  {logsState === 'opened' ? (
+                    <p role="status" data-testid="printer-logs-notice" className="mt-2 text-xs text-ink-soft">
+                      {C.logsOpened}
+                    </p>
+                  ) : null}
+                  {logsState === 'error' ? (
+                    <p role="alert" data-testid="printer-logs-notice" className="mt-2 text-xs text-danger">
+                      {C.logsError}
+                    </p>
+                  ) : null}
                   <p className="mt-2 text-xs text-ink-soft">{C.readHint}</p>
                 </div>
 

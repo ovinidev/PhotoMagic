@@ -51,7 +51,15 @@ export const helperErrorSchema = z.object({
 export const listResponseSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
-    printers: z.array(z.object({ name: z.string(), status: z.number().int().nonnegative(), workOffline: z.boolean().nullable() })),
+    printers: z.array(
+      z.object({
+        name: z.string(),
+        status: z.number().int().nonnegative(),
+        workOffline: z.boolean().nullable(),
+        isDefault: z.boolean().nullable().optional(),
+        driverName: z.string().nullable().optional(),
+      }),
+    ),
   }),
   helperErrorSchema,
 ])

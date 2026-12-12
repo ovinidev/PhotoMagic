@@ -147,6 +147,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
         o.printer?.inspect ??
           (() => Promise.resolve({ queue: 'DS-RX1', preferences: { paper: '(6x4)', orientation: 'Retrato', cut: 'Disable' }, detail: null })),
       ),
+      openLogs: vi.fn(o.printer?.openLogs ?? (() => Promise.resolve({ ok: true, path: 'C:\\userData\\logs' }))),
     },
     update: {
       getStatus: vi.fn(o.update?.getStatus ?? (() => Promise.resolve<UpdateStatus>({ kind: 'idle' }))),

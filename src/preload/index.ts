@@ -108,6 +108,7 @@ const api: FotomagicaApi = {
     getSettings: () => invoke(IPC_CHANNELS.printerGetSettings, undefined),
     saveSettings: (settings) => invoke(IPC_CHANNELS.printerSaveSettings, settings),
     inspect: () => invoke(IPC_CHANNELS.printerInspect, undefined),
+    openLogs: () => invoke(IPC_CHANNELS.printerOpenLogs, undefined),
   },
   update: {
     getStatus: () => invoke(IPC_CHANNELS.updateGetStatus, undefined),
