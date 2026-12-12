@@ -1,4 +1,4 @@
-# Foto Mágica print helper for the DNP DS-RX1 (DESIGN §10).
+﻿# Foto Mágica print helper for the DNP DS-RX1 (DESIGN §10).
 #
 # Started once by main (WindowsDnpPrinter) with Windows PowerShell 5.1, kept alive, and fed one JSON
 # request per line on stdin. Each answer is one line on stdout prefixed with 'FMJ '. Both directions
@@ -92,22 +92,126 @@ function Get-Queue([string]$name) {
   return $null
 }
 
-function Invoke-List {
-  $workOffline = @{}
+function Get-PortType([string]$portName) {
+  if ([string]::IsNullOrWhiteSpace($portName)) { return $null }
+  if ($portName -match '^USB') { return 'USB' }
+  if ($portName -match '^WSD') { return 'WSD' }
+  if ($portName -match '^(IP_|TCP|Standard TCP)') { return 'TCP' }
+  if ($portName -match '^LPT') { return 'LPT' }
+  if ($portName -match '^COM') { return 'COM' }
+  if ($portName -match '^FILE:') { return 'FILE' }
+  if ($portName -match '^PORTPROMPT:') { return 'PORTPROMPT' }
+  return 'OTHER'
+}
+
+function Get-SpoolerService {
   try {
-    foreach ($printer in (Get-CimInstance -ClassName Win32_Printer -Property Name, WorkOffline -ErrorAction Stop)) {
-      $workOffline[$printer.Name] = [bool]$printer.WorkOffline
+    $svc = Get-Service -Name Spooler -ErrorAction Stop
+    return @{ status = [string]$svc.Status; startType = [string]$svc.StartType }
+  } catch {
+    return $null
+  }
+}
+
+function Get-UsbPrinterDevices {
+  $devices = New-Object System.Collections.ArrayList
+  try {
+    $entities = Get-CimInstance -ClassName Win32_PnPEntity -Filter "DeviceID LIKE 'USB%' OR PNPClass = 'Printer' OR PNPClass = 'PrintQueue'" -ErrorAction Stop
+    foreach ($dev in $entities) {
+      $id = if ($null -ne $dev.DeviceID) { [string]$dev.DeviceID } else { '' }
+      $name = if ($null -ne $dev.Name) { [string]$dev.Name } else { '' }
+      $mfr = if ($null -ne $dev.Manufacturer) { [string]$dev.Manufacturer } else { '' }
+      $cls = if ($null -ne $dev.PNPClass) { [string]$dev.PNPClass } else { '' }
+      $vid = if ($id -match 'VID_([0-9A-Fa-f]{4})') { $Matches[1].ToUpperInvariant() } else { $null }
+      $pid = if ($id -match 'PID_([0-9A-Fa-f]{4})') { $Matches[1].ToUpperInvariant() } else { $null }
+      $isDnp = ($vid -eq '1452') -or ($name -match 'DNP|DS-RX1') -or ($mfr -match 'DNP|Dai Nippon')
+      $relevant = $isDnp -or ($cls -in @('Printer', 'PrintQueue', 'Image')) -or ($name -match 'Printer|Impressora|USB Printing Support')
+      if (-not $relevant) { continue }
+      [void]$devices.Add(@{
+        name = if ($name) { $name } else { $null }
+        manufacturer = if ($mfr) { $mfr } else { $null }
+        deviceId = if ($id) { $id } else { $null }
+        vid = $vid
+        pid = $pid
+        status = if ($null -ne $dev.Status) { [string]$dev.Status } else { $null }
+        isDnp = [bool]$isDnp
+      })
+      if ($devices.Count -ge 25) { break }
     }
   } catch { }
+  return ,$devices
+}
+
+function Invoke-List {
+  $driverVersions = @{}
+  $dnpDrivers = New-Object System.Collections.ArrayList
+  try {
+    foreach ($drv in (Get-CimInstance -ClassName Win32_PrinterDriver -ErrorAction Stop)) {
+      $rawName = if ($null -ne $drv.Name) { [string]$drv.Name } else { '' }
+      $shortName = ($rawName -split ',')[0].Trim()
+      $ver = if ($null -ne $drv.Version) { [string]$drv.Version } else { $null }
+      if ($shortName -and -not $driverVersions.ContainsKey($shortName)) { $driverVersions[$shortName] = $ver }
+      if ($shortName -match 'DNP|DS-RX1') {
+        [void]$dnpDrivers.Add(@{ name = $shortName; version = $ver })
+      }
+    }
+  } catch { }
+
+  $cimByName = @{}
+  try {
+    foreach ($printer in (Get-CimInstance -ClassName Win32_Printer -ErrorAction Stop)) {
+      $drvName = if ($null -ne $printer.DriverName) { [string]$printer.DriverName } else { $null }
+      $portName = if ($null -ne $printer.PortName) { [string]$printer.PortName } else { $null }
+      $cimByName[$printer.Name] = @{
+        shareName = if ($printer.ShareName) { [string]$printer.ShareName } else { $null }
+        portName = $portName
+        portType = (Get-PortType $portName)
+        driverName = $drvName
+        driverVersion = if ($drvName -and $driverVersions.ContainsKey($drvName)) { $driverVersions[$drvName] } else { $null }
+        printProcessor = if ($printer.PrintProcessor) { [string]$printer.PrintProcessor } else { $null }
+        attributes = if ($null -ne $printer.Attributes) { [int]$printer.Attributes } else { $null }
+        workOffline = [bool]$printer.WorkOffline
+        isDefault = [bool]$printer.Default
+        location = if ($printer.Location) { [string]$printer.Location } else { $null }
+        comment = if ($printer.Comment) { [string]$printer.Comment } else { $null }
+        pnpDeviceId = if ($printer.PSObject.Properties['PNPDeviceID'] -and $printer.PNPDeviceID) { [string]$printer.PNPDeviceID } else { $null }
+      }
+    }
+  } catch { }
+
   $printers = New-Object System.Collections.ArrayList
   foreach ($queue in $server.GetPrintQueues($queueTypes)) {
-    $offline = $null
-    if ($workOffline.ContainsKey($queue.FullName)) { $offline = $workOffline[$queue.FullName] }
-    elseif ($workOffline.ContainsKey($queue.Name)) { $offline = $workOffline[$queue.Name] }
-    [void]$printers.Add(@{ name = $queue.FullName; status = [int]$queue.QueueStatus; workOffline = $offline })
+    $meta = $null
+    if ($cimByName.ContainsKey($queue.FullName)) { $meta = $cimByName[$queue.FullName] }
+    elseif ($cimByName.ContainsKey($queue.Name)) { $meta = $cimByName[$queue.Name] }
+    $jobs = $null
+    try { $jobs = [int]$queue.NumberOfJobs } catch { }
+    [void]$printers.Add(@{
+      name = $queue.FullName
+      status = [int]$queue.QueueStatus
+      workOffline = if ($null -ne $meta) { $meta.workOffline } else { $null }
+      isDefault = if ($null -ne $meta) { $meta.isDefault } else { $null }
+      driverName = if ($null -ne $meta) { $meta.driverName } else { $null }
+      driverVersion = if ($null -ne $meta) { $meta.driverVersion } else { $null }
+      shareName = if ($null -ne $meta) { $meta.shareName } else { $null }
+      portName = if ($null -ne $meta) { $meta.portName } else { $null }
+      portType = if ($null -ne $meta) { $meta.portType } else { $null }
+      printProcessor = if ($null -ne $meta) { $meta.printProcessor } else { $null }
+      attributes = if ($null -ne $meta) { $meta.attributes } else { $null }
+      queuedJobs = $jobs
+      location = if ($null -ne $meta) { $meta.location } else { $null }
+      comment = if ($null -ne $meta) { $meta.comment } else { $null }
+      pnpDeviceId = if ($null -ne $meta) { $meta.pnpDeviceId } else { $null }
+    })
     $queue.Dispose()
   }
-  return @{ ok = $true; printers = $printers }
+  return @{
+    ok = $true
+    printers = $printers
+    spoolerService = (Get-SpoolerService)
+    usbDevices = (Get-UsbPrinterDevices)
+    dnpDrivers = $dnpDrivers
+  }
 }
 
 function Invoke-Capabilities([string]$name) {

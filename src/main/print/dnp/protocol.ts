@@ -48,10 +48,55 @@ export const helperErrorSchema = z.object({
   got: qnameSchema.nullable().optional(),
 })
 
+const spoolerServiceSchema = z.object({
+  status: z.string(),
+  startType: z.string(),
+})
+
+const usbDeviceSchema = z.object({
+  name: z.string().nullable().optional(),
+  manufacturer: z.string().nullable().optional(),
+  deviceId: z.string().nullable().optional(),
+  vid: z.string().nullable().optional(),
+  pid: z.string().nullable().optional(),
+  status: z.string().nullable().optional(),
+  isDnp: z.boolean(),
+})
+
+const installedDriverSchema = z.object({
+  name: z.string(),
+  version: z.string().nullable().optional(),
+})
+
+export type SpoolerServiceInfo = z.infer<typeof spoolerServiceSchema>
+export type UsbPrinterDevice = z.infer<typeof usbDeviceSchema>
+export type InstalledDriverInfo = z.infer<typeof installedDriverSchema>
+
 export const listResponseSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
-    printers: z.array(z.object({ name: z.string(), status: z.number().int().nonnegative(), workOffline: z.boolean().nullable() })),
+    printers: z.array(
+      z.object({
+        name: z.string(),
+        status: z.number().int().nonnegative(),
+        workOffline: z.boolean().nullable(),
+        isDefault: z.boolean().nullable().optional(),
+        driverName: z.string().nullable().optional(),
+        driverVersion: z.string().nullable().optional(),
+        shareName: z.string().nullable().optional(),
+        portName: z.string().nullable().optional(),
+        portType: z.string().nullable().optional(),
+        printProcessor: z.string().nullable().optional(),
+        attributes: z.number().int().nullable().optional(),
+        queuedJobs: z.number().int().nonnegative().nullable().optional(),
+        location: z.string().nullable().optional(),
+        comment: z.string().nullable().optional(),
+        pnpDeviceId: z.string().nullable().optional(),
+      }),
+    ),
+    spoolerService: spoolerServiceSchema.nullable().optional(),
+    usbDevices: z.array(usbDeviceSchema).optional(),
+    dnpDrivers: z.array(installedDriverSchema).optional(),
   }),
   helperErrorSchema,
 ])

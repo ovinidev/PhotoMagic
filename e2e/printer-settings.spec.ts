@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from './fixtures'
 import { PRINT_TIMEOUT, simulatedTickets, startEvent, takePhotos } from './event'
 
@@ -29,5 +31,27 @@ test.describe('printer screen (DESIGN §10)', () => {
     await operatorWindow.getByRole('button', { name: 'Encerrar evento' }).click()
     await operatorWindow.getByTestId('printer-settings').getByRole('button', { name: 'Configurar' }).click()
     await expect(operatorWindow.getByTestId('printer-report-cut')).toHaveText('Disable')
+  })
+
+  test('writes startup diagnostics to print.log, shows not-found guidance, and opens the logs folder', async ({ app, operatorWindow, dirs }) => {
+    // Startup wrote the diagnostic header to userData/logs/print.log.
+    const logPath = join(dirs.userData, 'logs', 'print.log')
+    await expect.poll(async () => readFile(logPath, 'utf8').catch(() => '')).toContain('startup ')
+    const logContent = await readFile(logPath, 'utf8')
+    expect(logContent).toContain('"matchRule":"/DS-RX1/i"')
+
+    // Switch simulated printer to not-found and open the printer panel.
+    await app.evaluate(() => {
+      const hook = (globalThis as { __fotomagicaE2E?: { setPrinter: (next: { status: string }) => void } }).__fotomagicaE2E
+      hook?.setPrinter({ status: 'not-found' })
+    })
+    await operatorWindow.getByTestId('printer-settings').getByRole('button', { name: 'Configurar' }).click()
+    const panel = operatorWindow.getByRole('dialog', { name: 'Impressora' })
+    await expect(panel.getByTestId('printer-not-found-help')).toContainText('Abrir pasta de logs')
+    await expect(panel.getByTestId('printer-not-found-help')).toContainText('print.log')
+
+    // Clicking "Abrir pasta de logs" succeeds and shows the confirmation notice.
+    await panel.getByTestId('printer-open-logs').click()
+    await expect(panel.getByTestId('printer-logs-notice')).toContainText('Pasta de logs aberta')
   })
 })

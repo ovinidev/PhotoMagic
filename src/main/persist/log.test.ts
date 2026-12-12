@@ -24,6 +24,19 @@ describe('createFileLog', () => {
     expect(lines.at(-1)).toMatch(/\[warn\] \{"code":7\}$/)
   })
 
+  it('rotates to <fileName>.1 once the log exceeds maxBytes', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fm-log-'))
+    const log = createFileLog(dir, 'print.log', { maxBytes: 80 })
+    log('info', 'first-line-1234567890')
+    log('info', 'second-line-1234567890')
+    await log.flushed()
+    const current = await readFile(join(dir, LOGS_DIR, 'print.log'), 'utf8')
+    const rotated = await readFile(join(dir, LOGS_DIR, 'print.log.1'), 'utf8')
+    expect(rotated).toContain('first-line-1234567890')
+    expect(current).toContain('second-line-1234567890')
+    expect(current).not.toContain('first-line-1234567890')
+  })
+
   it('never throws when the folder cannot be created', async () => {
     dir = await mkdtemp(join(tmpdir(), 'fm-log-'))
     const blocker = join(dir, 'file')

@@ -143,7 +143,7 @@ if (!app.requestSingleInstanceLock()) {
       clearInterval(network)
       void share.stop()
     })
-    const printerHandle = createPrinter(flags, userData)
+    const printerHandle = createPrinter(flags, userData, app.getVersion())
     const printerMonitor = createPrinterMonitor({ printer: printerHandle.printer, intervalMs: printerHandle.pollMs, onChange: broadcastPrinterStatus })
     // The operator's printer screen: the cut per mode and whether the Windows preferences go back.
     let printerSettings = (await readConfig(userData)).printer

@@ -1,11 +1,19 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { arch, platform, release } from 'node:os'
 import { join, win32 } from 'node:path'
 import helperScript from './dnp/dnp-helper.ps1?raw'
 import { createHelperBridge, type HelperBridge } from './dnp/bridge'
 import { describePreferences, planTicket, type Capabilities } from './dnp/capabilities'
 import { capabilitiesResponseSchema, helperCommand, listResponseSchema, preferencesResponseSchema, printResponseSchema, type HelperRequest } from './dnp/protocol'
 import { dnpStatus } from './dnp/spooler'
+import {
+  detectionFingerprint,
+  formatDetectionDiagnostic,
+  type DetectionSnapshot,
+  type DetectionSource,
+  type DiagnosticEnv,
+} from './diagnostics'
 import type { PrintFailure, Printer, PrinterStatus, PrintResult } from './types'
 
 /**
@@ -42,15 +50,55 @@ function blocked(status: PrinterStatus): PrintResult | null {
   return { ok: false, reason, detail: 'detail' in status ? status.detail : `spooler: ${status.kind}` }
 }
 
+const defaultEnv = (): DiagnosticEnv => ({
+  appVersion: 'unknown',
+  os: `${platform()} ${release()} (${arch()})`,
+})
+
 /** The printer over any helper bridge; the tests hand in a fake one. */
-export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<HelperBridge, 'request'>; log?: (line: string) => void }): Printer {
+export function createDnpPrinter({
+  bridge,
+  log = () => {},
+  env = defaultEnv(),
+}: {
+  bridge: Pick<HelperBridge, 'request'>
+  log?: (line: string) => void
+  env?: DiagnosticEnv | undefined
+}): Printer {
   /** PrintCapabilities do not change while the app runs; a failed print drops the cache anyway. */
   const capabilitiesCache = new Map<string, Capabilities>()
+  let lastFingerprint: string | null = null
 
-  const readStatus = async () => {
-    const response = listResponseSchema.parse(await bridge.request({ action: 'list' }))
-    if (!response.ok) throw new Error(`${response.stage}: ${response.message}`)
-    return dnpStatus(response.printers)
+  const logDetection = (snapshot: DetectionSnapshot, force: boolean) => {
+    const fp = detectionFingerprint(snapshot)
+    if (!force && lastFingerprint === fp) return
+    lastFingerprint = fp
+    log(formatDetectionDiagnostic(env, snapshot))
+  }
+
+  const readStatus = async (source: DetectionSource, forceLog = false) => {
+    try {
+      const response = listResponseSchema.parse(await bridge.request({ action: 'list' }))
+      if (!response.ok) throw new Error(`${response.stage}: ${response.message}`)
+      const result = dnpStatus(response.printers)
+      logDetection(
+        {
+          ok: true,
+          source,
+          printers: response.printers,
+          matchedQueue: result.queue,
+          status: result.status,
+          spoolerService: response.spoolerService,
+          usbDevices: response.usbDevices,
+          dnpDrivers: response.dnpDrivers,
+        },
+        forceLog,
+      )
+      return result
+    } catch (error) {
+      logDetection({ ok: false, source, helperState: 'error', error: message(error) }, forceLog)
+      throw error
+    }
   }
 
   const readCapabilities = async (queue: string): Promise<Capabilities | { error: PrintResult }> => {
@@ -68,7 +116,7 @@ export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<Help
   /** After a send that failed, the spooler may now say why; if it does not, say the driver did not report it. */
   const explain = async (detail: string): Promise<PrintResult> => {
     try {
-      const { status } = await readStatus()
+      const { status } = await readStatus('print')
       const known = blocked(status)
       if (known) return { ...known, detail } as PrintResult
     } catch {
@@ -80,12 +128,13 @@ export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<Help
   const print = async (ticket: Parameters<Printer['print']>[0]): Promise<PrintResult> => {
     let current: Awaited<ReturnType<typeof readStatus>>
     try {
-      current = await readStatus()
+      // Always log on print attempts so a failed or blocked print has a fresh spooler/USB snapshot.
+      current = await readStatus('print', true)
     } catch (error) {
       return { ok: false, reason: 'failed', detail: `could not read the printers: ${message(error)}` }
     }
     const { queue, status } = current
-    if (!queue) return { ok: false, reason: 'not-found', detail: 'no queue whose name contains DS-RX1' }
+    if (!queue) return { ok: false, reason: 'not-found', detail: 'no queue matching DS-RX1 (name, driverName, or DNP USB)' }
     const stop = blocked(status)
     if (stop) return stop
     // `unknown` goes ahead: the spooler not knowing is not a reason to keep the guests waiting.
@@ -107,7 +156,7 @@ export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<Help
       }),
     )
     if (response.ok) {
-      log(`printed ${ticket.jpegPath} ×${ticket.copies} on ${queue}, cut ${ticket.cut ? 'on' : 'off'}, page ${response.page.width}x${response.page.height}`)
+      log(`printed ×${ticket.copies} on ${queue}, cut ${ticket.cut ? 'on' : 'off'}, page ${response.page.width}x${response.page.height}`)
       return { ok: true }
     }
     capabilitiesCache.delete(queue)
@@ -126,7 +175,7 @@ export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<Help
 
   const inspect: Printer['inspect'] = async () => {
     try {
-      const { queue } = await readStatus()
+      const { queue } = await readStatus('inspect', true)
       if (!queue) return { queue: null, preferences: null, detail: 'Nenhuma impressora com DS-RX1 no nome.' }
       const capabilities = await readCapabilities(queue)
       if ('error' in capabilities) return { queue, preferences: null, detail: capabilities.error.ok ? null : capabilities.error.detail }
@@ -142,7 +191,7 @@ export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<Help
     inspect,
     status: async () => {
       try {
-        return (await readStatus()).status
+        return (await readStatus('poll')).status
       } catch (error) {
         return { kind: 'unknown', detail: message(error) }
       }
@@ -163,7 +212,15 @@ export function createDnpPrinter({ bridge, log = () => {} }: { bridge: Pick<Help
  * first request. Lines go to the console and to `file` (`userData/logs/print.log`). `dispose` stops
  * the helper when the app quits.
  */
-export function createWindowsDnpPrinter({ helperDir, file = () => {} }: { helperDir: string; file?: (line: string) => void }): Printer & { dispose: () => void } {
+export function createWindowsDnpPrinter({
+  helperDir,
+  file = () => {},
+  env,
+}: {
+  helperDir: string
+  file?: (line: string) => void
+  env?: DiagnosticEnv
+}): Printer & { dispose: () => void } {
   const scriptPath = join(helperDir, 'dnp-helper.ps1')
   let written = false
   const log = (line: string) => {
@@ -188,5 +245,5 @@ export function createWindowsDnpPrinter({ helperDir, file = () => {} }: { helper
     },
   })
 
-  return { ...createDnpPrinter({ bridge, log }), dispose: bridge.dispose }
+  return { ...createDnpPrinter({ bridge, log, env }), dispose: bridge.dispose }
 }
