@@ -1,7 +1,7 @@
 import { mkdir, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BrowserWindow, dialog, type WebContents } from 'electron'
-import { checkEventName, eventNameFromFolder, isEventFolderEntries } from '@shared/files'
+import { EVENTS_ROOT_FOLDER, checkEventName, eventNameFromFolder, isEventFolderEntries } from '@shared/files'
 import { defaultFixedBoxes, PRINT_MODES, type Layouts, type PrintMode } from '@shared/layout'
 import { IPC_CHANNELS, type EventImportResult, type EventStartResult, type FixedBoxes, type SessionState } from '@shared/ipc'
 import { detectTemplateBoxes } from '../compose/detectBoxes'
@@ -15,7 +15,7 @@ export type EventDeps = {
   session: Session
   /** Electron's `userData` (or the E2E folder). */
   userData: string
-  /** `app.getPath('desktop')` (or the E2E folder): the event folder is `<desktop>/<name>` (RF02). */
+  /** `app.getPath('desktop')` (or the E2E folder): the event folder is `<desktop>/Foto mágica/<name>` (RF02). */
   desktop: string
   isGuestWindow: (contents: WebContents) => boolean
   guestContents: () => WebContents | null
@@ -33,6 +33,14 @@ async function defaultPickEventFolder(defaultPath: string, sender: WebContents):
   const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
   if (result.canceled || result.filePaths.length === 0) return null
   return result.filePaths[0] ?? null
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
 }
 
 async function isValidEventFolder(folder: string): Promise<boolean> {
@@ -114,9 +122,9 @@ export function registerEventHandlers(deps: EventDeps): void {
       if (opened.state.tv.kind !== 'closed') tv.close()
       return { ok: false, reason: opened.reason }
     }
-    const folder = join(deps.desktop, checked.name)
+    const folder = join(deps.desktop, EVENTS_ROOT_FOLDER, checked.name)
     try {
-      // Reuses an existing folder and keeps its files (RF02).
+      // Creates `<desktop>/Foto mágica/<name>` recursively and reuses existing folders without touching files (RF02).
       await mkdir(folder, { recursive: true })
     } catch {
       tv.close()
@@ -127,7 +135,9 @@ export function registerEventHandlers(deps: EventDeps): void {
 
   handleInvoke(IPC_CHANNELS.eventImport, async ({ mode }, event): Promise<EventImportResult> => {
     if (session.isOpen()) return { ok: false, reason: 'already-open' }
-    const folder = await pickEventFolder(deps.desktop, event.sender)
+    const eventsRoot = join(deps.desktop, EVENTS_ROOT_FOLDER)
+    const defaultPath = (await isDirectory(eventsRoot)) ? eventsRoot : deps.desktop
+    const folder = await pickEventFolder(defaultPath, event.sender)
     if (!folder) return { ok: false, reason: 'cancelled' }
 
     const name = eventNameFromFolder(folder)

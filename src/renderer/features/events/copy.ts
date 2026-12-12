@@ -1,4 +1,4 @@
-import type { EventNameError } from '@shared/files'
+import { EVENTS_ROOT_FOLDER, type EventNameError } from '@shared/files'
 import type { EventImportError, EventStartError } from '@shared/ipc'
 import type { PrintMode } from '@shared/layout'
 
@@ -8,8 +8,8 @@ export const EVENTS_COPY = {
   studio: 'Foto Mágica',
   name: 'Nome do evento',
   namePlaceholder: 'Aniversário AJ',
-  folderHint: (name: string) => `As montagens ficam na Área de Trabalho, na pasta ${name}.`,
-  folderHintEmpty: 'O nome também é o nome da pasta na Área de Trabalho.',
+  folderHint: (name: string) => `As montagens ficam na Área de Trabalho, na pasta ${EVENTS_ROOT_FOLDER}\\${name}.`,
+  folderHintEmpty: `As montagens ficam na Área de Trabalho, dentro da pasta ${EVENTS_ROOT_FOLDER}.`,
   nameErrors: {
     empty: 'Digite o nome do evento.',
     'invalid-character': 'O nome não pode ter \\ / : * ? " < > |',

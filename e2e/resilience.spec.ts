@@ -41,7 +41,7 @@ test.describe('resilience', () => {
     await expect(operatorWindow.getByRole('heading', { name: 'Novo evento' })).toBeVisible()
     await expect.poll(async () => (await listWindows(app)).map((window) => window.title)).toEqual(['Foto Mágica'])
     // The folder stays; the unprinted round wrote nothing.
-    expect(readdirSync(join(dirs.desktop, 'Festa'))).toEqual([])
+    expect(readdirSync(join(dirs.desktop, 'Foto mágica', 'Festa'))).toEqual([])
     expect(await operatorWindow.evaluate(() => window.fotomagica.session.getState())).toEqual({ kind: 'idle' })
   })
 })

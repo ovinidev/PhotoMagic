@@ -75,7 +75,7 @@ test.describe('attract screen', () => {
   })
 
   test('pauses the attract idle timer while any TV overlay is open and resumes once closed', async ({ app, operatorWindow, dirs }) => {
-    const folder = join(dirs.desktop, 'Festa')
+    const folder = join(dirs.desktop, 'Foto mágica', 'Festa')
     mkdirSync(folder, { recursive: true })
     const jpeg = await sharp({ create: { width: 1844, height: 1240, channels: 3, background: '#335577' } }).jpeg().toBuffer()
     writeFileSync(join(folder, '20-00-00.jpg'), jpeg)

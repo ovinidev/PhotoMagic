@@ -18,7 +18,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
 
       // The framed copies are written while the sheet prints, in Fotos/.
-      const framed = join(dirs.desktop, 'Festa', 'Fotos')
+      const framed = join(dirs.desktop, 'Foto mágica', 'Festa', 'Fotos')
       const framedCount = () => (existsSync(framed) ? readdirSync(framed).length : 0)
       await expect.poll(framedCount).toBe(3)
 
@@ -45,7 +45,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
       }
       expect((await fetch(`${url}/foto.jpg`)).status).toBe(404)
       // The originals are kept next to the montage, in Originais/.
-      const originals = join(dirs.desktop, 'Festa', 'Originais')
+      const originals = join(dirs.desktop, 'Foto mágica', 'Festa', 'Originais')
       const firstFiles = readdirSync(originals)
       expect(firstFiles).toHaveLength(3)
       expect((await fetch(`http://127.0.0.1:${E2E_SHARE_PORT}/`)).status).toBe(404)

@@ -239,7 +239,7 @@ test.describe('capture round', () => {
     await tv.getByRole('button', { name: 'Cancelar' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveCount(0)
     await expect(tv.getByTestId('photo-counter')).toHaveText('1/3')
-    expect(montagesIn(join(dirs.desktop, 'Festa'))).toEqual([])
+    expect(montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))).toEqual([])
   })
 
   test('DESIGN §14 the print screen appears and leaves at once, with no animation', async ({ app, operatorWindow }) => {
@@ -316,8 +316,8 @@ test.describe('capture round: live view and file (RF05)', () => {
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-    const [file] = montagesIn(join(dirs.desktop, 'Festa'))
-    const { data, info } = await sharp(join(dirs.desktop, 'Festa', file!)).raw().toBuffer({ resolveWithObject: true })
+    const [file] = montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))
+    const { data, info } = await sharp(join(dirs.desktop, 'Foto mágica', 'Festa', file!)).raw().toBuffer({ resolveWithObject: true })
     const at = (x: number, y: number) => Array.from(data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3))
     expect(closeTo(at(322, 80), RED), 'top of slot 1 is the sensor left edge').toBe(true)
     expect(closeTo(at(60, 620), BLUE), 'left of slot 1 is the sensor top edge (mirrored)').toBe(true)

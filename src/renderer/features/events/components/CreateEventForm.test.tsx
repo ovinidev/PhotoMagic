@@ -31,7 +31,7 @@ describe('CreateEventForm (RF01, RF04)', () => {
     expect(start()).toBeDisabled()
 
     await userEvent.type(screen.getByLabelText('Nome do evento'), 'Aniversário AJ')
-    expect(screen.getByText('As montagens ficam na Área de Trabalho, na pasta Aniversário AJ.')).toBeInTheDocument()
+    expect(screen.getByText('As montagens ficam na Área de Trabalho, na pasta Foto mágica\\Aniversário AJ.')).toBeInTheDocument()
     await waitFor(() => expect(start()).toBeEnabled())
     await userEvent.click(start())
     expect(api.event.start).toHaveBeenCalledWith({ name: 'Aniversário AJ', mode: 'two-strips' })
