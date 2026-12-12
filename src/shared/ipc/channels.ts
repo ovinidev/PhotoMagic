@@ -14,6 +14,7 @@ export const IPC_CHANNELS = {
   templateGetAll: 'template:get-all',
   templateImport: 'template:import',
   eventStart: 'event:start',
+  eventImport: 'event:import',
   eventEnd: 'event:end',
   sessionGetState: 'session:get-state',
   sessionGetPreview: 'session:get-preview',

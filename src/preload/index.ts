@@ -72,6 +72,7 @@ const api: FotomagicaApi = {
   },
   event: {
     start: (input) => invoke(IPC_CHANNELS.eventStart, input),
+    import: (input) => invoke(IPC_CHANNELS.eventImport, input),
     end: () => invoke(IPC_CHANNELS.eventEnd, undefined),
   },
   session: {

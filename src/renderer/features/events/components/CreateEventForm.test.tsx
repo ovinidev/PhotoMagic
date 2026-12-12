@@ -206,4 +206,33 @@ describe('CreateEventForm (RF01, RF04)', () => {
     await userEvent.click(start())
     expect(await screen.findByText('Não foi possível criar a pasta na Área de Trabalho.')).toBeInTheDocument()
   })
+
+  it('imports an existing event without requiring a typed name', async () => {
+    const bridge = stubBridge({
+      display: { getState: () => Promise.resolve(PORTRAIT) },
+      template: { getAll: () => Promise.resolve(WITH_TWO_STRIPS) },
+      event: { import: () => Promise.resolve({ ok: false as const, reason: 'cancelled' as const }) },
+    })
+    render(<CreateEventForm />)
+    await screen.findByAltText('Template do modo 2 tiras')
+    const importBtn = screen.getByRole('button', { name: 'Importar evento' })
+    expect(importBtn).toBeEnabled()
+    await userEvent.click(importBtn)
+    expect(bridge.api.event.import).toHaveBeenCalledWith({ mode: 'two-strips' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a clear pt-BR error when an invalid folder is imported', async () => {
+    stubBridge({
+      display: { getState: () => Promise.resolve(PORTRAIT) },
+      template: { getAll: () => Promise.resolve(WITH_TWO_STRIPS) },
+      event: { import: () => Promise.resolve({ ok: false as const, reason: 'invalid-folder' as const }) },
+    })
+    render(<CreateEventForm />)
+    await screen.findByAltText('Template do modo 2 tiras')
+    await userEvent.click(screen.getByRole('button', { name: 'Importar evento' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Esta pasta não é um evento do Foto Mágica. Escolha uma pasta que já tenha fotos do evento.',
+    )
+  })
 })

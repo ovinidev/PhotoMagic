@@ -1,9 +1,9 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { WebContents } from 'electron'
-import { checkEventName } from '@shared/files'
+import { BrowserWindow, dialog, type WebContents } from 'electron'
+import { checkEventName, eventNameFromFolder, isEventFolderEntries } from '@shared/files'
 import { defaultFixedBoxes, PRINT_MODES, type Layouts, type PrintMode } from '@shared/layout'
-import { IPC_CHANNELS, type EventStartResult, type FixedBoxes, type SessionState } from '@shared/ipc'
+import { IPC_CHANNELS, type EventImportResult, type EventStartResult, type FixedBoxes, type SessionState } from '@shared/ipc'
 import { detectTemplateBoxes } from '../compose/detectBoxes'
 import { importTemplate, listTemplates, readConfig, readTemplate, saveBoxes, saveLayout } from '../persist'
 import type { Session } from '../session'
@@ -19,11 +19,37 @@ export type EventDeps = {
   desktop: string
   isGuestWindow: (contents: WebContents) => boolean
   guestContents: () => WebContents | null
+  /** Optional override for picking an existing event folder (used in tests). */
+  pickEventFolder?: (defaultPath: string, sender: WebContents) => Promise<string | null>
+}
+
+async function defaultPickEventFolder(defaultPath: string, sender: WebContents): Promise<string | null> {
+  const parent = BrowserWindow.fromWebContents(sender)
+  const options: Electron.OpenDialogOptions = {
+    title: 'Importar evento',
+    defaultPath,
+    properties: ['openDirectory'],
+  }
+  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths[0] ?? null
+}
+
+async function isValidEventFolder(folder: string): Promise<boolean> {
+  try {
+    const info = await stat(folder)
+    if (!info.isDirectory()) return false
+    const entries = await readdir(folder)
+    return isEventFolderEntries(entries)
+  } catch {
+    return false
+  }
 }
 
 /** `template:*`, `event:*` and `session:*` (DESIGN §4): main owns the event and the round. */
 export function registerEventHandlers(deps: EventDeps): void {
   const { tv, session } = deps
+  const pickEventFolder = deps.pickEventFolder ?? defaultPickEventFolder
 
   handleInvoke(IPC_CHANNELS.templateGetAll, () => listTemplates(deps.userData))
   handleInvoke(IPC_CHANNELS.templateImport, ({ mode, fileName, bytes }) => importTemplate(deps.userData, mode, fileName, bytes))
@@ -66,13 +92,20 @@ export function registerEventHandlers(deps: EventDeps): void {
     }
   })
 
+  const startSessionForFolder = async (name: string, mode: PrintMode, folder: string) => {
+    const template = await readTemplate(deps.userData, mode)
+    const config = await readConfig(deps.userData)
+    const { layouts } = config
+    // The fixed boxes (DESIGN §6): the operator's own for this template, else the template's dark
+    // boxes when it has one per slot, else the seed's (`null`).
+    const boxes = config.boxes[mode] ?? (template ? await detectTemplateBoxes(template.bytes, mode).catch(() => null) : null)
+    return session.start({ name, mode, folder, slots: layouts[mode], template: template?.bytes ?? null, boxes })
+  }
+
   handleInvoke(IPC_CHANNELS.eventStart, async ({ name, mode }): Promise<EventStartResult> => {
     if (session.isOpen()) return { ok: false, reason: 'already-open' }
     const checked = checkEventName(name)
     if (!checked.ok) return { ok: false, reason: 'invalid-name' }
-    // No template imported for this mode: the sheet is plain white 1844×1240 (PRD §6.1), so an event
-    // can start right away; the photos still go into the standard boxes.
-    const template = await readTemplate(deps.userData, mode)
 
     // The TV first: with no TV the event does not start and no folder appears (RF04).
     const opened = tv.open()
@@ -89,12 +122,25 @@ export function registerEventHandlers(deps: EventDeps): void {
       tv.close()
       return { ok: false, reason: 'folder-failed' }
     }
-    const config = await readConfig(deps.userData)
-    const { layouts } = config
-    // The fixed boxes (DESIGN §6): the operator's own for this template, else the template's dark
-    // boxes when it has one per slot, else the seed's (`null`).
-    const boxes = config.boxes[mode] ?? (template ? await detectTemplateBoxes(template.bytes, mode).catch(() => null) : null)
-    return { ok: true, session: session.start({ name: checked.name, mode, folder, slots: layouts[mode], template: template?.bytes ?? null, boxes }) }
+    return { ok: true, session: await startSessionForFolder(checked.name, mode, folder) }
+  })
+
+  handleInvoke(IPC_CHANNELS.eventImport, async ({ mode }, event): Promise<EventImportResult> => {
+    if (session.isOpen()) return { ok: false, reason: 'already-open' }
+    const folder = await pickEventFolder(deps.desktop, event.sender)
+    if (!folder) return { ok: false, reason: 'cancelled' }
+
+    const name = eventNameFromFolder(folder)
+    if (!name || !(await isValidEventFolder(folder))) {
+      return { ok: false, reason: 'invalid-folder' }
+    }
+
+    const opened = tv.open()
+    if (!opened.ok) {
+      if (opened.state.tv.kind !== 'closed') tv.close()
+      return { ok: false, reason: opened.reason }
+    }
+    return { ok: true, session: await startSessionForFolder(name, mode, folder) }
   })
 
   handleInvoke(IPC_CHANNELS.eventEnd, () => {

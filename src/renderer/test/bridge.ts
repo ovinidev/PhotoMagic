@@ -108,6 +108,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
     },
     event: {
       start: vi.fn(o.event?.start ?? (() => Promise.resolve({ ok: false as const, reason: 'missing' as const }))),
+      import: vi.fn(o.event?.import ?? (() => Promise.resolve({ ok: false as const, reason: 'cancelled' as const }))),
       end: vi.fn(o.event?.end ?? (() => Promise.resolve(IDLE))),
     },
     session: {
