@@ -76,20 +76,12 @@ test.describe('laptop layout fits the window', () => {
   test.describe('with sharing on', () => {
     test.use(shareE2E())
 
-    test('at 1280×800 with sharing on, the home has no vertical scroll and the event gallery QR footer stays pinned in the window', async ({ app, operatorWindow }) => {
+    test('at 1280×800 with sharing on, the home has no vertical scroll', async ({ app, operatorWindow }) => {
       await resizeLaptop(app, operatorWindow, 1280, 800)
       await enableShare(operatorWindow)
       await expectNoVerticalScroll(operatorWindow)
       await startEvent(app, operatorWindow, { name: 'Festa' })
-      const footer = operatorWindow.getByTestId('event-gallery-qr')
-      await expect(footer.getByTestId('event-gallery-qr-link')).toBeVisible()
-      await expect(footer.getByTestId('event-gallery-qr-wifi')).toBeVisible()
-      const box = (await footer.boundingBox())!
-      expect(box.y + box.height).toBeLessThanOrEqual(800)
-      // The round screen scrolls inside <main> (as before the footer); the window itself never does.
       expect(await operatorWindow.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true)
-      await operatorWindow.locator('main').evaluate((node) => node.scrollTo(0, node.scrollHeight))
-      expect((await footer.boundingBox())!.y).toBe(box.y)
     })
   })
 

@@ -1,7 +1,6 @@
 import type { Server } from 'node:http'
 import type { ShareState } from '@shared/ipc'
-import { WINDOWS_HOTSPOT_IP, galleryPageUrl, hasAddress, sharePageUrl, wifiQrText, type InterfaceAddress, type ShareSettings } from '@shared/share'
-import { createEventGallery } from './eventGallery'
+import { WINDOWS_HOTSPOT_IP, hasAddress, sharePageUrl, wifiQrText, type InterfaceAddress, type ShareSettings } from '@shared/share'
 import { createShareRegistry, type SharedFile } from './registry'
 import { startShareServer, stopServer } from './server'
 
@@ -26,7 +25,6 @@ export type ShareServiceDeps = {
  */
 export function createShareService(deps: ShareServiceDeps) {
   const registry = createShareRegistry()
-  const gallery = createEventGallery()
   let settings = deps.settings
   let server: Server | null = null
   let host: string | null = null
@@ -58,7 +56,6 @@ export function createShareService(deps: ShareServiceDeps) {
       ssid,
       wifiQr: settings.enabled && ssid ? wifiQrText(settings.wifi) : null,
       url: running && current && host ? sharePageUrl(host, settings.port, current) : null,
-      galleryUrl: running && host && gallery.current() ? galleryPageUrl(host, settings.port, gallery.current()!.token) : null,
       hotspotFailed,
       revision,
     }
@@ -76,7 +73,7 @@ export function createShareService(deps: ShareServiceDeps) {
       return
     }
     try {
-      server = await startShareServer({ registry, gallery }, host, settings.port)
+      server = await startShareServer({ registry }, host, settings.port)
       logged = null
     } catch (failure) {
       const code = (failure as NodeJS.ErrnoException).code
@@ -162,15 +159,9 @@ export function createShareService(deps: ShareServiceDeps) {
       current = null
       emit()
     },
-    /** An event is open: its gallery gets one token (the same one while the event lasts). */
-    openEvent(event: { name: string; folder: string }): void {
-      const before = gallery.current()
-      if (gallery.open(event) !== before) emit()
-    },
-    /** The event ended (`Encerrar evento`): every link, the gallery's included, stops working. */
+    /** The event ended (`Encerrar evento`): every round link stops working. */
     endEvent(): void {
-      if (current === null && registry.size === 0 && gallery.current() === null) return
-      gallery.close()
+      if (current === null && registry.size === 0) return
       registry.clear()
       current = null
       emit()

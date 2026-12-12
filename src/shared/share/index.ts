@@ -1,5 +1,5 @@
 export { WINDOWS_HOTSPOT_IP, hasAddress, type InterfaceAddress } from './lanIp'
-export { SHARE_TOKEN_PATTERN, photoFile, galleryPageUrl, parseShareRoute, sharePageUrl, type ShareRoute } from './routes'
+export { SHARE_TOKEN_PATTERN, photoFile, parseShareRoute, sharePageUrl, type ShareRoute } from './routes'
 export {
   DEFAULT_SHARE_PORT,
   WIFI_SECURITIES,

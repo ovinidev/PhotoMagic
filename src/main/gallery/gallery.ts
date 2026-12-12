@@ -39,11 +39,39 @@ async function readThumbnail(path: string): Promise<Buffer> {
   }
 }
 
+const MAX_CACHED_FOLDERS = 4
+const mtimeCache = new Map<string, Map<string, number>>()
+
+function folderMtimes(folder: string): Map<string, number> {
+  let cache = mtimeCache.get(folder)
+  if (!cache) {
+    cache = new Map()
+    mtimeCache.set(folder, cache)
+    if (mtimeCache.size > MAX_CACHED_FOLDERS) {
+      const oldest = mtimeCache.keys().next()
+      if (!oldest.done) mtimeCache.delete(oldest.value)
+    }
+  }
+  return cache
+}
+
 /** The app's montages in `folder`, newest first. Any other file is left out. */
 export async function listMontages(folder: string): Promise<string[]> {
   const names = (await readdir(folder).catch(() => [] as string[])).filter(isMontageFileName)
+  const cache = folderMtimes(folder)
+  const present = new Set(names)
+  for (const key of cache.keys()) {
+    if (!present.has(key)) cache.delete(key)
+  }
   const dated = await Promise.all(
-    names.map(async (name) => ({ name, time: await stat(join(folder, name)).then((info) => info.mtimeMs, () => 0) })),
+    names.map(async (name) => {
+      let time = cache.get(name)
+      if (time === undefined) {
+        time = await stat(join(folder, name)).then((info) => info.mtimeMs, () => 0)
+        cache.set(name, time)
+      }
+      return { name, time }
+    }),
   )
   return dated.sort((a, b) => b.time - a.time || b.name.localeCompare(a.name)).map((entry) => entry.name)
 }

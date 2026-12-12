@@ -1,15 +1,24 @@
 import { createReadStream } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import sharp from 'sharp'
+import { basename, dirname, join } from 'node:path'
+import { FRAMED_DIR } from '@shared/files'
 import { parseShareRoute } from '@shared/share'
-import { listMontages, THUMBNAIL_WIDTH } from '../gallery'
-import { guestPhotoPath, listOriginals, resolveOriginalFile, type EventGallery } from './eventGallery'
-import { galleryPage, sharePage } from './page'
+import { sharePage } from './page'
 import type { ShareRegistry } from './registry'
 
-/** What the server can answer: each round's originals by token and the open event's folder by token. */
-export type ShareSources = { registry: ShareRegistry; gallery: EventGallery }
+/** What the server can answer: each round's originals by token. */
+export type ShareSources = { registry: ShareRegistry }
+
+/**
+ * What a guest gets for an original's path: its framed copy in the event's `Fotos/` (cut as on the
+ * montage, DESIGN §17) once written, otherwise the original (a round from before, or the second it
+ * takes to write them).
+ */
+async function guestPhotoPath(original: string): Promise<string> {
+  const framed = join(dirname(dirname(original)), FRAMED_DIR, basename(original))
+  return (await stat(framed).catch(() => null))?.isFile() ? framed : original
+}
 
 const BASE_HEADERS = {
   'Cache-Control': 'no-store',
@@ -51,15 +60,6 @@ async function sendJpeg(req: IncomingMessage, res: ServerResponse, path: string,
   stream.pipe(res)
 }
 
-async function sendThumbnail(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
-  const thumb = await readFile(path)
-    .then((bytes) => sharp(bytes).resize({ width: THUMBNAIL_WIDTH }).jpeg({ quality: 75 }).toBuffer())
-    .catch(() => null)
-  if (!thumb) return notFound(res)
-  res.writeHead(200, { ...BASE_HEADERS, 'Content-Type': 'image/jpeg', 'Content-Length': thumb.length })
-  res.end(req.method === 'HEAD' ? undefined : thumb)
-}
-
 async function handle(sources: ShareSources, req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { ...BASE_HEADERS, Allow: 'GET, HEAD' })
@@ -69,30 +69,18 @@ async function handle(sources: ShareSources, req: IncomingMessage, res: ServerRe
   const route = parseShareRoute(req.url ?? '')
   if (!route) return notFound(res)
 
-  if (route.kind === 'page' || route.kind === 'download') {
-    const file = sources.registry.get(route.token)
-    if (!file) return notFound(res)
-    if (route.kind === 'page') return sendHtml(req, res, sharePage(route.token, file.fileName, file.photos.map((photo) => photo.index)))
-    const photo = file.photos.find((candidate) => candidate.index === route.index)
-    if (!photo) return notFound(res)
-    return sendJpeg(req, res, await guestPhotoPath(photo.path), file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
-  }
-
-  // The event gallery: the token names the open event's folder, and only its rounds' originals are served.
-  const event = sources.gallery.get(route.token)
-  if (!event) return notFound(res)
-  if (route.kind === 'gallery') return sendHtml(req, res, galleryPage(route.token, event.name, await listOriginals(event.folder, await listMontages(event.folder))))
-  const original = resolveOriginalFile(event.folder, route.fileName, route.index)
-  if (!original) return notFound(res)
-  const path = await guestPhotoPath(original)
-  return route.kind === 'gallery-file' ? sendJpeg(req, res, path, route.fileName.replace(/\.jpg$/, `-${route.index}.jpg`)) : sendThumbnail(req, res, path)
+  const file = sources.registry.get(route.token)
+  if (!file) return notFound(res)
+  if (route.kind === 'page') return sendHtml(req, res, sharePage(route.token, file.fileName, file.photos.map((photo) => photo.index)))
+  const photo = file.photos.find((candidate) => candidate.index === route.index)
+  if (!photo) return notFound(res)
+  return sendJpeg(req, res, await guestPhotoPath(photo.path), file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
 }
 
 /**
  * The read-only photo server on the event Wi-Fi (DESIGN §17): plain `node:http`, bound to one
- * address, answering only the registry's round tokens and the open event's gallery token. No
- * listing outside the event folder, no upload, and a file name from the URL is only used after it
- * is checked to be a montage name (and a photo number 1 to 3) resolving inside the event folder.
+ * address, answering only the registry's round tokens. No directory listing, no upload, and only
+ * files registered for a round are ever served.
  * Guests only ever get each capture alone (its framed copy, else the original), never the montage with the template.
  */
 export function startShareServer(sources: ShareSources, host: string, port: number): Promise<Server> {

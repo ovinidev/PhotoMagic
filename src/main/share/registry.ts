@@ -7,10 +7,10 @@ export type SharedFile = { fileName: string; photos: readonly { index: OriginalI
 
 /**
  * Token → one round's original photos on disk, in memory only (DESIGN §17). A token is 128 random bits; only a token
- * handed out here maps to a file, so a URL can never name a path. The oldest entries go first once
- * `max` is reached, and the event's end forgets them all.
+ * handed out here maps to a file, so a URL can never name a path. Tokens stay valid for the whole event
+ * (unbounded by default) and `clear()` on `Encerrar evento` forgets them all.
  */
-export function createShareRegistry(max = 500, random: () => string = () => randomBytes(16).toString('base64url')) {
+export function createShareRegistry(max = Infinity, random: () => string = () => randomBytes(16).toString('base64url')) {
   const files = new Map<string, SharedFile>()
   return {
     add(file: SharedFile): string {

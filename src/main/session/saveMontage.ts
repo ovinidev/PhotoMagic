@@ -1,6 +1,6 @@
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { FRAMED_DIR, ORIGINALS_DIR, montageFileName, originalFileName, type OriginalIndex } from '@shared/files'
+import { FRAMED_DIR, ORIGINALS_DIR, localTimeStamp, originalFileName, type OriginalIndex } from '@shared/files'
 
 export type SavedPhoto = { index: OriginalIndex; fileName: string; path: string }
 export type SavedMontage = { fileName: string; path: string; photos: SavedPhoto[] }
@@ -22,10 +22,10 @@ export async function saveMontage(
   now: () => Date = () => new Date(),
   log: (message: string, error: unknown) => void = () => {},
 ): Promise<SavedMontage> {
-  const date = now()
+  const base = localTimeStamp(now())
   await mkdir(folder, { recursive: true })
   for (let attempt = 0; attempt < 20; attempt++) {
-    const fileName = montageFileName(date, await readdir(folder))
+    const fileName = attempt === 0 ? `${base}.jpg` : `${base}-${attempt + 1}.jpg`
     const path = join(folder, fileName)
     try {
       await writeFile(path, jpeg, { flag: 'wx' })
