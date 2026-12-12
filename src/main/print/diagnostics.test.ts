@@ -1,5 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { detectionFingerprint, formatDetectionDiagnostic, formatStartupDiagnostic } from './diagnostics'
+import { listResponseSchema, parseResponseLine } from './dnp/protocol'
 import { dnpStatus, evaluateDnpMatch, PRINTER_ATTRIBUTES, PRINTER_STATUS } from './dnp/spooler'
 import { createDnpPrinter } from './WindowsDnpPrinter'
 
@@ -204,5 +207,47 @@ describe('printer diagnostics & matching', () => {
     const a = detectionFingerprint({ ok: true, source: 'poll', printers: [], matchedQueue: null, status: { kind: 'not-found' } })
     const b = detectionFingerprint({ ok: true, source: 'inspect', printers: [], matchedQueue: null, status: { kind: 'not-found' } })
     expect(a).toBe(b)
+  })
+
+  it('parses listResponseSchema with 0 and 1 items for usbDevices and dnpDrivers', () => {
+    const empty = listResponseSchema.parse({ ok: true, printers: [], spoolerService: null, usbDevices: [], dnpDrivers: [] })
+    expect(empty.ok).toBe(true)
+    if (empty.ok) {
+      expect(empty.usbDevices).toEqual([])
+      expect(empty.dnpDrivers).toEqual([])
+    }
+
+    const single = listResponseSchema.parse({
+      ok: true,
+      printers: [{ name: 'DS-RX1', status: 0, workOffline: false }],
+      spoolerService: { status: 'Running', startType: 'Automatic' },
+      usbDevices: [{ name: 'USB Printing Support', manufacturer: 'DNP', deviceId: 'USB\\VID_1452&PID_9001\\1', vid: '1452', pid: '9001', status: 'OK', isDnp: true }],
+      dnpDrivers: [{ name: 'DS-RX1', version: '3' }],
+    })
+    expect(single.ok).toBe(true)
+    if (single.ok) {
+      expect(single.usbDevices).toHaveLength(1)
+      expect(single.dnpDrivers).toHaveLength(1)
+    }
+  })
+
+  it.skipIf(process.platform !== 'win32')('serializes valid JSON arrays from real Windows PowerShell 5.1 dnp-helper.ps1', () => {
+    const scriptPath = resolve(import.meta.dirname, 'dnp', 'dnp-helper.ps1')
+    const stdout = execFileSync(
+      'powershell.exe',
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+      { input: '{"id":1,"action":"list"}\n', encoding: 'utf8', timeout: 20_000 },
+    )
+    const line = stdout.split(/\r?\n/).find((l) => l.startsWith('FMJ '))
+    expect(line).toBeDefined()
+    const envelope = parseResponseLine(line!)
+    expect(envelope?.id).toBe(1)
+    const parsed = listResponseSchema.parse(envelope?.payload)
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) {
+      expect(Array.isArray(parsed.printers)).toBe(true)
+      expect(Array.isArray(parsed.usbDevices)).toBe(true)
+      expect(Array.isArray(parsed.dnpDrivers)).toBe(true)
+    }
   })
 })

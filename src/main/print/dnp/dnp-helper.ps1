@@ -139,7 +139,7 @@ function Get-UsbPrinterDevices {
       if ($devices.Count -ge 25) { break }
     }
   } catch { }
-  return $devices
+  return ,$devices
 }
 
 function Invoke-List {
