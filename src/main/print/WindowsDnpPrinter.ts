@@ -149,7 +149,8 @@ export function createDnpPrinter({
       }),
     )
     if (response.ok) {
-      log(`printed ×${ticket.copies} on ${queue}, page ${response.page.width}x${response.page.height}`)
+      const waitNote = response.spoolWait ? `, spoolWait=${response.spoolWait}` : ''
+      log(`printed ×${ticket.copies} on ${queue}, page ${response.page.width}x${response.page.height}${waitNote}`)
       return { ok: true }
     }
     capabilitiesCache.delete(queue)
