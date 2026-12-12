@@ -6,7 +6,7 @@ import { PRINT_TIMEOUT, simulatedTickets, startEvent, takePhotos } from './event
 
 /** An event folder that already holds two montages and files the app did not write (RF02 reuse). */
 async function seedFolder(dirs: AppDirs): Promise<string> {
-  const folder = join(dirs.desktop, 'Festa')
+  const folder = join(dirs.desktop, 'Foto mágica', 'Festa')
   mkdirSync(folder, { recursive: true })
   const jpeg = (color: string) => sharp({ create: { width: 1844, height: 1240, channels: 3, background: color } }).jpeg().toBuffer()
   writeFileSync(join(folder, '20-00-00.jpg'), await jpeg('#335577'))

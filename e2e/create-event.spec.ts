@@ -22,7 +22,7 @@ test.describe('create event (RF01, RF02)', () => {
     await fillEvent(operatorWindow, { name: 'Festa', template: wrong })
     await expect(operatorWindow.getByText('O arquivo tem 1200 × 1800 px. O template precisa ter 1844 × 1240 px.')).toBeVisible()
     await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeDisabled()
-    expect(existsSync(join(dirs.desktop, 'Festa'))).toBe(false)
+    expect(existsSync(join(dirs.desktop, 'Foto mágica', 'Festa'))).toBe(false)
   })
 
   test('RF01 preserves a loaded valid template and keeps Iniciar evento enabled after a rejected import', async ({ app, operatorWindow }) => {
@@ -49,14 +49,15 @@ test.describe('create event (RF01, RF02)', () => {
     }
   })
 
-  test('RF02 creates Desktop/<event name> on Iniciar evento', async ({ app, operatorWindow, dirs }) => {
+  test('RF02 creates Desktop/Foto mágica/<event name> on Iniciar evento', async ({ app, operatorWindow, dirs }) => {
     await startEvent(app, operatorWindow, { name: 'Aniversário AJ' })
     await expect(operatorWindow.getByTestId('event-title')).toContainText('Aniversário AJ')
-    expect(readdirSync(join(dirs.desktop, 'Aniversário AJ'))).toEqual([])
+    expect(readdirSync(join(dirs.desktop, 'Foto mágica', 'Aniversário AJ'))).toEqual([])
+    expect(existsSync(join(dirs.desktop, 'Aniversário AJ'))).toBe(false)
   })
 
   test('RF02 reuses an existing event folder and keeps its files', async ({ app, operatorWindow, dirs }) => {
-    const folder = join(dirs.desktop, 'Aniversário AJ')
+    const folder = join(dirs.desktop, 'Foto mágica', 'Aniversário AJ')
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, '21-45-08.jpg'), 'previous montage')
     await startEvent(app, operatorWindow, { name: 'Aniversário AJ' })
@@ -94,7 +95,7 @@ test.describe('create event: TV window (RF04)', () => {
       await expect(operatorWindow.getByTestId('tv-status')).toContainText('TV não encontrada')
       await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeDisabled()
       expect(app.windows()).toHaveLength(1)
-      expect(existsSync(join(dirs.desktop, 'Festa'))).toBe(false)
+      expect(existsSync(join(dirs.desktop, 'Foto mágica', 'Festa'))).toBe(false)
     })
   })
 

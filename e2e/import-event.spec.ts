@@ -4,8 +4,8 @@ import sharp from 'sharp'
 import { expect, test } from './fixtures'
 
 test.describe('import event folder', () => {
-  test('opens folder picker on Desktop and resumes an existing event folder', async ({ app, operatorWindow, dirs }) => {
-    const folder = join(dirs.desktop, 'Festa Importada')
+  test('opens folder picker on Desktop/Foto mágica and resumes an existing event folder', async ({ app, operatorWindow, dirs }) => {
+    const folder = join(dirs.desktop, 'Foto mágica', 'Festa Importada')
     mkdirSync(folder, { recursive: true })
     const jpeg = await sharp({ create: { width: 1844, height: 1240, channels: 3, background: '#335577' } }).jpeg().toBuffer()
     writeFileSync(join(folder, '20-00-00.jpg'), jpeg)
@@ -31,14 +31,14 @@ test.describe('import event folder', () => {
     }
 
     const defaultPath = await app.evaluate(() => (globalThis as { __lastOpenDialogDefaultPath?: string }).__lastOpenDialogDefaultPath)
-    expect(defaultPath).toBe(dirs.desktop)
+    expect(defaultPath).toBe(join(dirs.desktop, 'Foto mágica'))
 
     const laptopGallery = operatorWindow.getByTestId('laptop-gallery')
     await expect(laptopGallery.getByRole('button', { name: 'Abrir a montagem 20-00-00.jpg' })).toBeVisible()
   })
 
   test('shows a clear pt-BR error for an invalid folder without crashing', async ({ app, operatorWindow, dirs }) => {
-    const invalidFolder = join(dirs.desktop, 'Pasta Comum')
+    const invalidFolder = join(dirs.desktop, 'Foto mágica', 'Pasta Comum')
     mkdirSync(invalidFolder, { recursive: true })
     writeFileSync(join(invalidFolder, 'notas.txt'), 'not an event')
 
