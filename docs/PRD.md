@@ -8,7 +8,7 @@
 
 ## 1. Product
 
-Foto Mágica is a party photobooth. A TV stands upright, with touch and a webcam on top. Guests pose for 3 photos, taken by the operator on the TV. The app fits those photos into the event template and sends the sheet to the DNP DS-RX1. In the default mode the printer cuts the sheet into two strips. In the other mode the 6×4 sheet comes out whole, uncut, with the three photos filling the sheet.
+Foto Mágica is a party photobooth. A TV stands upright, with touch and a webcam on top. Guests pose for 3 photos, taken by the operator on the TV. The app fits those photos into the event template and sends the sheet to the DNP DS-RX1. The printer cuts the sheet into two strips.
 
 Today this runs on Webcam Photobooth. The new app keeps the rhythm of the queue (arrive, pose, three taps, print) and replaces what freezes, what needs configuration in the middle of the party, and what the operator has to switch on by hand in the printer.
 
@@ -204,7 +204,7 @@ Opens fullscreen on the TV monitor as soon as the event starts. The look follows
 
 ### 6.5 Printing (TV)
 
-After the third photo the TV shows the sheet preview, `Imprimir`, `Cancelar`, `Mais` and `Menos`. All the actions sit in one bottom bar, where the shutter was, and keep their place in every phase (preview, printing, printed, failure): `Menos`, the copies and `Mais` on one row, the main action and the secondary one below. Copies start at 1 and stop at 10. One copy is always one 6×4 sheet. In 2 tiras mode the blade cuts that sheet in two. In 1 tira mode the sheet comes out whole, uncut, with the three photos in that mode's layout.
+After the third photo the TV shows the sheet preview, `Imprimir`, `Cancelar`, `Mais` and `Menos`. All the actions sit in one bottom bar, where the shutter was, and keep their place in every phase (preview, printing, printed, failure): `Menos`, the copies and `Mais` on one row, the main action and the secondary one below. Copies start at 1 and stop at 10. One copy is always one 6×4 sheet. The blade cuts that sheet in two.
 
 `Cancelar` discards the round and returns to the camera, with no file. `Imprimir` writes the JPG and sends it to the DS-RX1. Then the TV offers `Nova rodada` as the main action and `Imprimir novamente` as the secondary one.
 
@@ -380,7 +380,7 @@ Capture asks for 1920×1080 as an ideal and accepts whatever mode the camera del
 
 ### RNF06 — Interface
 
-The laptop UI scales with the window and has an app-wide zoom (Ctrl +/-/0, Ctrl+wheel and on-screen +/-), persisted between runs. The TV has no zoom. The laptop window is light mode, with the DESIGN tokens, bundled Inter typography (works offline) and the logo from section 10. The TV uses the iPhone camera's frosted glass, not the laptop's light form. There is no settings screen in the format of figure 12; the only settings panels are the photo download (DESIGN §17) and, since 2026-11-28, the printer screen (the 2" cut per mode and the Windows printing preferences, DESIGN §10).
+The laptop UI scales with the window and has an app-wide zoom (Ctrl +/-/0, Ctrl+wheel and on-screen +/-), persisted between runs. The TV has no zoom. The laptop window is light mode, with the DESIGN tokens, bundled Inter typography (works offline) and the logo from section 10. The TV uses the iPhone camera's frosted glass, not the laptop's light form. There is no settings screen in the format of figure 12; the only settings panels are the photo download (DESIGN §17) and, since 2026-11-28, the printer screen (the 2" cut and the Windows printing preferences, DESIGN §10).
 
 ### RNF07 — Touch on the TV
 
