@@ -5,6 +5,7 @@
 export const IPC_CHANNELS = {
   // invoke: renderer asks, main answers
   appGetVersion: 'app:get-version',
+  appGetDiskStorage: 'app:get-disk-storage',
   displayGetState: 'display:get-state',
   displayHideTv: 'display:hide-tv',
   displayShowTv: 'display:show-tv',

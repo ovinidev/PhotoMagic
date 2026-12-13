@@ -16,6 +16,16 @@ export const appVersionSchema = z.strictObject({
 
 export type AppVersion = z.infer<typeof appVersionSchema>
 
+/** `app:get-disk-storage` output: free and total bytes on the photo drive, or `null` when unreadable. */
+export const diskStorageSchema = z
+  .strictObject({
+    freeBytes: z.number().nonnegative(),
+    totalBytes: z.number().nonnegative(),
+  })
+  .nullable()
+
+export type DiskStorage = z.infer<typeof diskStorageSchema>
+
 /**
  * `update:status` (DESIGN §11): what electron-updater is doing in the background. `idle` covers
  * "not checked", "up to date" and every failure (offline is the normal case at a party), so the

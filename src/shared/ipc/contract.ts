@@ -6,6 +6,7 @@ import {
   sessionPhotoBytesSchema,
   appGetVersionInputSchema,
   appVersionSchema,
+  diskStorageSchema,
   cameraReportDevicesSchema,
   cameraSelectInputSchema,
   cameraSelectionStateSchema,
@@ -56,6 +57,7 @@ import {
  */
 export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.appGetVersion]: { input: appGetVersionInputSchema, output: appVersionSchema },
+  [IPC_CHANNELS.appGetDiskStorage]: { input: noInputSchema, output: diskStorageSchema },
   [IPC_CHANNELS.displayGetState]: { input: noInputSchema, output: displayStateSchema },
   [IPC_CHANNELS.displayHideTv]: { input: noInputSchema, output: displayStateSchema },
   [IPC_CHANNELS.displayShowTv]: { input: noInputSchema, output: displayStateSchema },

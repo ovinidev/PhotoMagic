@@ -4,6 +4,7 @@ import type { CameraPreference } from '../capture'
 import type { WebcamValues } from '../webcam'
 import type {
   AppVersion,
+  DiskStorage,
   BoxesSaveResult,
   FixedBoxes,
   CameraReportDevices,
@@ -43,6 +44,8 @@ export type Unsubscribe = () => void
 export type FotomagicaApi = {
   app: {
     getVersion: () => Promise<AppVersion>
+    /** Free and total bytes on the drive where photos are saved, or `null` if unreadable. */
+    getDiskStorage: () => Promise<DiskStorage>
   }
   display: {
     /** Monitor choice for the TV and the TV window state. */
