@@ -20,7 +20,7 @@ export function createGalleryReprinter(
       const open = deps.session.openEvent()
       const path = open ? montagePath(open.folder, fileName) : null
       if (!open || !path || !(await listMontages(open.folder)).includes(fileName)) return { ok: false, reason: 'missing', detail: '' }
-      const result = await deps.printer.print(ticketFor(path, 1, open.mode))
+      const result = await deps.printer.print(ticketFor(path, 1))
       return result.ok ? { ok: true } : { ok: false, reason: result.reason, detail: result.detail }
     } catch (error) {
       return { ok: false, reason: 'failed', detail: error instanceof Error ? error.message : String(error) }

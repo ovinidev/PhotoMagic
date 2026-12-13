@@ -19,8 +19,8 @@ import type { PrintFailure, Printer, PrinterStatus, PrintResult } from './types'
 /**
  * The DS-RX1 on the Windows spooler (DESIGN §10). A long-lived Windows PowerShell 5.1 helper does
  * the Windows part: list the queues with their status, read the queue's PrintCapabilities, and
- * print the montage silently with a PrintTicket that carries the 2" cut, 6×4 paper, Portrait and
- * 300 DPI, converted to the driver's DEVMODE. Everything that decides something lives here and in
+ * print the montage silently on the queue's saved preferences, where the driver holds the 2" cut
+ * and the paper. Everything that decides something lives here and in
  * `dnp/`, as plain TypeScript with tests.
  */
 

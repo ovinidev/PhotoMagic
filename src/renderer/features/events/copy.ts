@@ -1,6 +1,5 @@
 import { EVENTS_ROOT_FOLDER, type EventNameError } from '@shared/files'
 import type { EventImportError, EventStartError } from '@shared/ipc'
-import type { PrintMode } from '@shared/layout'
 
 /** pt-BR copy of the create-event screen (PRD §6.1). */
 export const EVENTS_COPY = {
@@ -17,28 +16,22 @@ export const EVENTS_COPY = {
     'trailing-dot-or-space': 'O nome não pode terminar com ponto.',
     'too-long': 'Use no máximo 80 caracteres.',
   } satisfies Record<EventNameError, string>,
-  mode: 'Modo',
-  modes: {
-    'two-strips': { label: '2 tiras', detail: 'Corte de 2" ligado. Cinco fotos, duas tiras.' },
-    'one-strip': { label: '1 tira', detail: 'Folha inteira, sem corte. Três fotos.' },
-  } satisfies Record<PrintMode, { label: string; detail: string }>,
-  template: (mode: string) => `Template do modo ${mode}`,
+  template: 'Template',
   templateDefault: 'Fundo branco (padrão) · 1844 × 1240 px',
   templateDefaultHint: 'Sem template, a montagem usa fundo branco com as fotos nas posições padrão. Importe um PNG ou JPG de 1844 × 1240 px para trocar o fundo.',
-  templateDefaultAlt: (mode: string) => `Fundo branco padrão do modo ${mode}, com as posições das fotos`,
+  templateDefaultAlt: 'Fundo branco padrão, com as posições das fotos',
   templateImport: 'Importar template',
   templateReplace: 'Trocar template',
   templateLoading: 'Lendo o template…',
   templatesLoading: 'Carregando templates…',
   templatesError: 'Não foi possível ler os templates salvos.',
-  templatePreviewAlt: (mode: string) => `Template do modo ${mode}`,
   templateErrors: {
     size: (width: number, height: number) => `O arquivo tem ${width} × ${height} px. O template precisa ter 1844 × 1240 px.`,
     format: 'Use um arquivo PNG ou JPG.',
     unreadable: 'Não foi possível ler o arquivo.',
     pdf: 'Este arquivo é um PDF. Exporte o template como PNG ou JPG de 1844 × 1240 px e importe de novo.',
   },
-  editLayout: (mode: string) => `Editar posições das fotos (${mode})`,
+  editLayout: 'Editar posições das fotos',
   tv: 'Tela da TV',
   start: 'Iniciar evento',
   starting: 'Iniciando…',

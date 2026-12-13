@@ -85,7 +85,7 @@ describe('OperatorApp', () => {
     stubBridge()
     render(<OperatorApp />)
     await userEvent.type(await screen.findByLabelText('Nome do evento'), 'Festa')
-    await userEvent.click(screen.getByRole('button', { name: 'Editar posições das fotos (2 tiras)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Editar posições das fotos' }))
     const dialog = await screen.findByRole('dialog', { name: 'Posições das fotos' })
     expect(await within(dialog).findAllByRole('button', { name: /^(Cima|Baixo) \d, foto \d$/ })).toHaveLength(5)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))

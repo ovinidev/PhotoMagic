@@ -3,7 +3,7 @@ import { COPIES } from '../constants'
 import type { DisplayInfo, GuestChoice } from '../displays'
 import { WEBCAM_CONTROL_IDS, WHITE_BALANCE_MODES, type WebcamCapabilities, type WebcamValues } from '../webcam'
 import { EVENT_NAME_MAX_LENGTH, isMontageFileName } from '../files'
-import { FRAMING_ROTATION_RANGE, PRINT_MODES, ZOOM_RANGE, type Framing } from '../layout'
+import { FRAMING_ROTATION_RANGE, ZOOM_RANGE, type Framing } from '../layout'
 
 /** `app:get-version` takes no input. */
 export const appGetVersionInputSchema = z.undefined()
@@ -189,7 +189,6 @@ const MAX_PREVIEW_BYTES = 10 * 1024 * 1024
 
 // ── Layouts and templates (DESIGN §6, §9) ────────────────────────────────────
 
-export const printModeSchema = z.enum(PRINT_MODES)
 export const photoIndexSchema = z.union([z.literal(1), z.literal(2), z.literal(3)])
 
 /** One slot of a layout. Minimum size 40×40 (DESIGN §7). */
@@ -213,21 +212,14 @@ export const guideBoxSchema = z.strictObject({
 
 export const slotListSchema = z.array(slotSchema).min(1).max(12)
 
-/** `layout:get` output: both layouts (RF03). */
-export const layoutsSchema = z.strictObject({
-  'two-strips': slotListSchema,
-  'one-strip': slotListSchema,
-})
-
-/** `layout:save` input: only the layout on screen; the other mode is not written (DESIGN §7). */
+/** `layout:save` input. */
 export const layoutSaveInputSchema = z.strictObject({
-  mode: printModeSchema,
   slots: slotListSchema,
 })
 
 /** `layout:save` output. `event-open`: the editor does not write while an event runs (PRD §6.3). */
 export const layoutSaveResultSchema = z.discriminatedUnion('ok', [
-  z.strictObject({ ok: z.literal(true), layouts: layoutsSchema }),
+  z.strictObject({ ok: z.literal(true), slots: slotListSchema }),
   z.strictObject({ ok: z.literal(false), reason: z.enum(['event-open', 'failed']) }),
 ])
 
@@ -236,14 +228,11 @@ export type LayoutSaveResult = z.infer<typeof layoutSaveResultSchema>
 
 export const guideBoxListSchema = z.array(guideBoxSchema).min(1).max(12)
 
-/** One mode's fixed boxes: the ones in use (`boxes`) and what `Restaurar padrão` goes back to (`defaults`). */
-const modeBoxesSchema = z.strictObject({ boxes: guideBoxListSchema, defaults: guideBoxListSchema })
+/** The fixed boxes: the ones in use (`boxes`) and what `Restaurar padrão` goes back to (`defaults`). */
+export const fixedBoxesSchema = z.strictObject({ boxes: guideBoxListSchema, defaults: guideBoxListSchema })
 
-/** `boxes:get` output: each mode's fixed boxes for its current template (DESIGN §6). */
-export const fixedBoxesSchema = z.strictObject({ 'two-strips': modeBoxesSchema, 'one-strip': modeBoxesSchema })
-
-/** `boxes:save` input: only the mode on screen. */
-export const boxesSaveInputSchema = z.strictObject({ mode: printModeSchema, boxes: guideBoxListSchema })
+/** `boxes:save` input. */
+export const boxesSaveInputSchema = z.strictObject({ boxes: guideBoxListSchema })
 
 /** `boxes:save` output. `event-open`: like `layout:save`, refused while an event runs. */
 export const boxesSaveResultSchema = z.discriminatedUnion('ok', [
@@ -254,28 +243,23 @@ export const boxesSaveResultSchema = z.discriminatedUnion('ok', [
 export type FixedBoxes = z.infer<typeof fixedBoxesSchema>
 export type BoxesSaveResult = z.infer<typeof boxesSaveResultSchema>
 
-/** A template stored for one mode. `preview` is a small JPEG of it for the create-event screen. */
+/** The stored template. `preview` is a small JPEG of it for the create-event screen. */
 export const templateInfoSchema = z.strictObject({
-  mode: printModeSchema,
   fileName: z.string().min(1).max(260),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   preview: bytesSchema(MAX_PREVIEW_BYTES),
 })
 
-/** `template:get-all` output: each mode's stored template, or `null`. */
-export const templatesSchema = z.strictObject({
-  'two-strips': templateInfoSchema.nullable(),
-  'one-strip': templateInfoSchema.nullable(),
-})
+/** `template:get-all` output: the stored template, or `null`. */
+export const templatesSchema = templateInfoSchema.nullable()
 
 export const templateImportInputSchema = z.strictObject({
-  mode: printModeSchema,
   fileName: z.string().min(1).max(260),
   bytes: bytesSchema(MAX_TEMPLATE_BYTES),
 })
 
-/** `template:import` output. Only an accepted file replaces that mode's template; the other mode is untouched. */
+/** `template:import` output. Only an accepted file replaces the template. */
 export const templateImportResultSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), template: templateInfoSchema }),
   z.strictObject({
@@ -286,7 +270,6 @@ export const templateImportResultSchema = z.discriminatedUnion('ok', [
   }),
 ])
 
-export type PrintModeValue = z.infer<typeof printModeSchema>
 export type TemplateInfo = z.infer<typeof templateInfoSchema>
 export type Templates = z.infer<typeof templatesSchema>
 export type TemplateImportInput = z.infer<typeof templateImportInputSchema>
@@ -376,14 +359,13 @@ export const sessionStateSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('event'),
     name: z.string().min(1).max(EVENT_NAME_MAX_LENGTH),
-    mode: printModeSchema,
     timer: timerSchema,
     copies: copiesSchema,
     /** Photos taken in this round, 0 to 3. */
     taken: z.number().int().min(0).max(3),
     /** Bumps every time a new montage preview is ready; `session:get-preview` returns it. */
     previewRevision: z.number().int().nonnegative(),
-    /** The slots of the event's mode, for the laptop guide. */
+    /** The layout's slots, for the laptop guide. */
     slots: slotListSchema,
     /** The template's dark boxes in seed order, the fixed boxes of the round; `null` uses the seed boxes. */
     boxes: z.array(guideBoxSchema).max(12).nullable(),
@@ -395,7 +377,6 @@ export const sessionStateSchema = z.discriminatedUnion('kind', [
 
 export const eventStartInputSchema = z.strictObject({
   name: z.string().max(200),
-  mode: printModeSchema,
 })
 
 export const eventStartErrorSchema = z.enum(['invalid-name', 'missing', 'landscape', 'folder-failed', 'already-open'])
@@ -404,10 +385,6 @@ export const eventStartResultSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), session: sessionStateSchema }),
   z.strictObject({ ok: z.literal(false), reason: eventStartErrorSchema }),
 ])
-
-export const eventImportInputSchema = z.strictObject({
-  mode: printModeSchema,
-})
 
 export const eventImportErrorSchema = z.enum(['cancelled', 'invalid-folder', 'missing', 'landscape', 'already-open'])
 
@@ -517,7 +494,6 @@ export type EventSession = Extract<SessionState, { kind: 'event' }>
 export type EventStartInput = z.infer<typeof eventStartInputSchema>
 export type EventStartError = z.infer<typeof eventStartErrorSchema>
 export type EventStartResult = z.infer<typeof eventStartResultSchema>
-export type EventImportInput = z.infer<typeof eventImportInputSchema>
 export type EventImportError = z.infer<typeof eventImportErrorSchema>
 export type EventImportResult = z.infer<typeof eventImportResultSchema>
 export type SessionPhoto = z.infer<typeof sessionPhotoSchema>

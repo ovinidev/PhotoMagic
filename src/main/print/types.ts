@@ -1,6 +1,5 @@
 import type { PrintFailureReason, PrinterStatus } from '@shared/ipc'
 import type { PrinterReport } from '@shared/printerSettings'
-import type { PrintMode } from '@shared/layout'
 
 /** Printer interface (DESIGN §10). Only `src/main/print/` knows the driver, the spooler or the simulation. */
 
@@ -9,7 +8,6 @@ export type { PrinterStatus }
 export type PrintTicket = {
   jpegPath: string
   copies: number
-  mode: PrintMode
 }
 
 export type PrintResult =
@@ -27,6 +25,6 @@ export type Printer = {
 }
 
 /** The ticket for a montage; paper size and 2" cut come from the Windows printer driver preferences. */
-export function ticketFor(jpegPath: string, copies: number, mode: PrintMode): PrintTicket {
-  return { jpegPath, copies, mode }
+export function ticketFor(jpegPath: string, copies: number): PrintTicket {
+  return { jpegPath, copies }
 }

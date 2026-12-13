@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { SHEET } from '../constants'
 import { slotBounds, type Rect } from './geometry'
-import { CLIENT_BOX_BLEED, ONE_STRIP_SEED, SEED_BOXES, SEED_LAYOUTS, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, migrateTwoStrips } from './seed'
+import { CLIENT_BOX_BLEED, SEED_BOXES, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, migrateTwoStrips } from './seed'
 import { CUT_LINE_Y } from './types'
-import { PRINT_MODES, cutFor } from './types'
 
 const intersects = (a: Rect, b: Rect) =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
@@ -21,12 +20,12 @@ describe('two-strip seed (RF03)', () => {
 
   it('keeps the standard gray boxes exactly on the client artwork photo boxes, with 1 px of bleed left and right, inside the sheet', () => {
     const bleed = CLIENT_BOX_BLEED
-    expect(SEED_BOXES['two-strips'].map(({ left, top, width, height }) => ({ left, top, width, height }))).toEqual(
+    expect(SEED_BOXES.map(({ left, top, width, height }) => ({ left, top, width, height }))).toEqual(
       TWO_STRIPS_CLIENT_BOXES.map((box) => ({ left: box.left - bleed, top: box.top, width: box.width + 2 * bleed, height: box.height })),
     )
     // Every card sits over its box, centered on it, inside the sheet.
     for (const [i, box] of TWO_STRIPS_SEED.map(slotBounds).entries()) {
-      const seat = SEED_BOXES['two-strips'][i]!
+      const seat = SEED_BOXES[i]!
       expect(box.left + box.width / 2).toBe(seat.left + seat.width / 2)
       expect(box.top + box.height / 2).toBe(seat.top + seat.height / 2)
       expect(box.left).toBeGreaterThanOrEqual(0)
@@ -59,44 +58,11 @@ describe('two-strip seed (RF03)', () => {
   it('draws every card standing, top and bottom (client, 2026-11-28), over boxes that keep their shape', () => {
     for (const slot of TWO_STRIPS_SEED.slice(0, 3)) expect(slotBounds(slot)).toMatchObject({ width: 358, height: 532 })
     for (const slot of TWO_STRIPS_SEED.slice(3)) expect(slotBounds(slot)).toMatchObject({ width: 402, height: 602 })
-    for (const box of SEED_BOXES['two-strips'].slice(3)) expect(box).toMatchObject({ width: 602, height: 402 })
+    for (const box of SEED_BOXES.slice(3)) expect(box).toMatchObject({ width: 602, height: 402 })
   })
 
   it('defaults to photos 1, 2, 3, 1, 2', () => {
     expect(TWO_STRIPS_SEED.map((slot) => slot.photo)).toEqual([1, 2, 3, 1, 2])
-  })
-})
-
-describe('one-strip seed (RF03)', () => {
-  it('has three portrait slots, photos 1, 2 and 3 at Angle 0, at the PRD numbers', () => {
-    expect(ONE_STRIP_SEED.map(({ photo, left, top, width, height, angle }) => [photo, left, top, width, height, angle])).toEqual([
-      [1, 42, 40, 560, 1160, 0],
-      [2, 642, 40, 560, 1160, 0],
-      [3, 1242, 40, 560, 1160, 0],
-    ])
-  })
-
-  it('covers the sheet with 40 px gaps and margins, with no blank half', () => {
-    const [first, second, third] = ONE_STRIP_SEED.map(slotBounds) as [Rect, Rect, Rect]
-    expect(second.left - (first.left + first.width)).toBe(40)
-    expect(third.left - (second.left + second.width)).toBe(40)
-    expect(first.left).toBe(42)
-    expect(SHEET.width - (third.left + third.width)).toBe(42)
-    for (const slot of [first, second, third]) {
-      expect(slot.top).toBe(40)
-      expect(SHEET.height - (slot.top + slot.height)).toBe(40)
-    }
-  })
-})
-
-describe('modes', () => {
-  it('turns the cut on in 2 tiras and off in 1 tira', () => {
-    expect(cutFor('two-strips')).toBe(true)
-    expect(cutFor('one-strip')).toBe(false)
-  })
-
-  it('has one seed per mode', () => {
-    expect(Object.keys(SEED_LAYOUTS).sort()).toEqual([...PRINT_MODES].sort())
   })
 })
 

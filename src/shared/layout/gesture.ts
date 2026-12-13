@@ -83,7 +83,7 @@ export function roundSlot(slot: Slot): Slot {
   }
 }
 
-/** Whether the slot, as the sheet shows it, crosses the working cut line (2 tiras only; PRD §11.2). */
+/** Whether the slot, as the sheet shows it, crosses the working cut line (PRD §11.2). */
 export function crossesCutLine(slot: Slot, cutY: number = CUT_LINE_Y): boolean {
   const bounds = slotBounds(slot)
   return bounds.top < cutY && bounds.top + bounds.height > cutY

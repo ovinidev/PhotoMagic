@@ -1,4 +1,4 @@
-import type { Layouts, Slot } from './types'
+import type { Slot } from './types'
 
 /**
  * Corner radius of the client's black boxes, measured from the anti-aliased coverage of all 20
@@ -53,8 +53,6 @@ export function migrateTwoStrips(slots: readonly Slot[]): Slot[] {
   })
 }
 
-
-
 /**
  * The visible photo boxes of the client's 2 tiras artwork, as measured on the sheet. The seed must
  * land exactly on them; a unit test checks it, and the montage test renders over that artwork.
@@ -68,35 +66,15 @@ export const TWO_STRIPS_CLIENT_BOXES = [
 ] as const
 
 /**
- * One-strip seed (PRD §6.2): three portraits side by side covering the whole sheet, 42 px side and
- * 40 px top/bottom margins, 40 px gaps, with the same rounded corners as the client's 2 tiras boxes
- * (the artwork usually has no boxes, so these are the standard boxes). Pending validation: not
- * measured on any artwork.
- */
-export const ONE_STRIP_SEED: readonly Slot[] = [
-  { id: 'photo-1', photo: 1, left: 42, top: 40, width: 560, height: 1160, angle: 0, radius: CLIENT_BOX_RADIUS },
-  { id: 'photo-2', photo: 2, left: 642, top: 40, width: 560, height: 1160, angle: 0, radius: CLIENT_BOX_RADIUS },
-  { id: 'photo-3', photo: 3, left: 1242, top: 40, width: 560, height: 1160, angle: 0, radius: CLIENT_BOX_RADIUS },
-]
-
-export const SEED_LAYOUTS: Layouts = {
-  'two-strips': TWO_STRIPS_SEED,
-  'one-strip': ONE_STRIP_SEED,
-}
-
-/**
- * The standard gray boxes of each mode, as unrotated rectangles (DESIGN §6): where the photos print
- * by default. They are not the cards: the 2 tiras bottom cards stand upright (Angle 270) over boxes
+ * The standard gray boxes, as unrotated rectangles (DESIGN §6): where the photos print
+ * by default. They are not the cards: the bottom cards stand upright (Angle 270) over boxes
  * that lie down (602 × 402), so the boxes keep their own list.
  */
-export const SEED_BOXES: Record<keyof Layouts, readonly { id: string; left: number; top: number; width: number; height: number; radius: number }[]> = {
-  'two-strips': [
-    { id: 'top-1', left: 120, top: 44, width: 358, height: 532, radius: CLIENT_BOX_RADIUS },
-    { id: 'top-2', left: 532, top: 44, width: 358, height: 532, radius: CLIENT_BOX_RADIUS },
-    { id: 'top-3', left: 943, top: 44, width: 358, height: 532, radius: CLIENT_BOX_RADIUS },
-    { id: 'bottom-1', left: 62, top: 733, width: 602, height: 402, radius: CLIENT_BOX_RADIUS },
-    { id: 'bottom-2', left: 708, top: 733, width: 602, height: 402, radius: CLIENT_BOX_RADIUS },
-  ],
-  'one-strip': ONE_STRIP_SEED.map(({ id, left, top, width, height }) => ({ id, left, top, width, height, radius: CLIENT_BOX_RADIUS })),
-}
+export const SEED_BOXES: readonly { id: string; left: number; top: number; width: number; height: number; radius: number }[] = [
+  { id: 'top-1', left: 120, top: 44, width: 358, height: 532, radius: CLIENT_BOX_RADIUS },
+  { id: 'top-2', left: 532, top: 44, width: 358, height: 532, radius: CLIENT_BOX_RADIUS },
+  { id: 'top-3', left: 943, top: 44, width: 358, height: 532, radius: CLIENT_BOX_RADIUS },
+  { id: 'bottom-1', left: 62, top: 733, width: 602, height: 402, radius: CLIENT_BOX_RADIUS },
+  { id: 'bottom-2', left: 708, top: 733, width: 602, height: 402, radius: CLIENT_BOX_RADIUS },
+]
 

@@ -170,7 +170,7 @@ describe('printer diagnostics & matching', () => {
     expect(lines[1]).toContain('"source":"inspect"')
 
     // Every print attempt logs even when the list did not change, and never logs customer JPEG paths.
-    const printResult = await printer.print({ jpegPath: 'C:\\Events\\Casamento Ana\\21-45-08.jpg', copies: 1, mode: 'two-strips' })
+    const printResult = await printer.print({ jpegPath: 'C:\\Events\\Casamento Ana\\21-45-08.jpg', copies: 1 })
     expect(printResult.ok).toBe(false)
     expect(lines).toHaveLength(3)
     expect(lines[2]).toContain('"source":"print"')

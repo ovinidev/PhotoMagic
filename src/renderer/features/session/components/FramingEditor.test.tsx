@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { EventSession } from '@shared/ipc'
 import { SHEET } from '@shared/constants'
-import { ONE_STRIP_SEED, SEED_LAYOUTS, TWO_STRIPS_SEED, guideBoxes, type Rect } from '@shared/layout'
+import { TWO_STRIPS_SEED, guideBoxes, type Rect } from '@shared/layout'
 import { eventState, stubBridge } from '@renderer/test/bridge'
 import { useFramingEditor, type FramingSurface } from './FramingEditor'
 
@@ -116,19 +116,16 @@ describe('useFramingEditor (RF09)', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each([
-    ['two-strips', TWO_STRIPS_SEED.length],
-    ['one-strip', ONE_STRIP_SEED.length],
-  ] as const)('puts each %s tap area on its photo box, and the handle above them inside the selected box', async (mode, count) => {
+  it.each(['tv', 'laptop'] as const)('puts each tap area on its photo box on the %s, and the handle above them inside the selected box', async (surface) => {
     stubBridge()
     const base = eventState({ taken: 3, phase: { kind: 'review' } })
-    const session = { ...base, mode, slots: [...SEED_LAYOUTS[mode]] }
-    render(<Harness surface={mode === 'one-strip' ? 'tv' : 'laptop'} session={session} />)
+    const session = { ...base, slots: [...TWO_STRIPS_SEED] }
+    render(<Harness surface={surface} session={session} />)
     const overlay = screen.getByTestId('framing-overlay')
     const areas = [...overlay.querySelectorAll<HTMLElement>('[data-slot-id]')]
-    expect(areas).toHaveLength(count)
+    expect(areas).toHaveLength(TWO_STRIPS_SEED.length)
     const rects = areas.map((area) => sheetRect(area))
-    guideBoxes(mode).forEach((box, at) => {
+    guideBoxes().forEach((box, at) => {
       expect(areas[at]!.style.transform).toBe('')
       expect(rects[at]!.left).toBeCloseTo(box.rect.left, 2)
       expect(rects[at]!.top).toBeCloseTo(box.rect.top, 2)

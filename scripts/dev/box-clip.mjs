@@ -80,7 +80,7 @@ const slots = variant === 'cards' ? CARDS : [
 ]
 
 const boxes = await detect(template, 'two-strips')
-const sheet = await composeSheet({ mode: 'two-strips', template, slots, photos: { 1: photo, 2: photo, 3: photo }, boxes })
+const sheet = await composeSheet({ template, slots, photos: { 1: photo, 2: photo, 3: photo }, boxes })
 await sharp(sheet.data, { raw: { width: sheet.info.width, height: sheet.info.height, channels: sheet.info.channels } }).png().toFile(outPath)
 
 // Pixel check (on the template the montage used, so recompute its dark mask). Inside = the template's dark pixels shrunk by 3 px; outside = farther than 3 px from any.

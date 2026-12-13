@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { SHEET } from '@shared/constants'
-import { SEED_LAYOUTS, type GuideBox, type PrintMode } from '@shared/layout'
+import { TWO_STRIPS_SEED, type GuideBox } from '@shared/layout'
 
 /** A pixel darker than this (0–255 luminance) belongs to a box; the anti-aliased half of the edge counts. */
 const DARK_LUMINANCE = 128
@@ -16,10 +16,10 @@ const RADIUS_MARGIN = 2
 /**
  * The near-black rounded rectangles of a template (DESIGN §6): the art's own photo boxes, in seed
  * order (rows top to bottom, each left to right), with their position, size and approximate corner
- * radius. `null` when the template has none, or not exactly one per slot of the mode's seed: the
+ * radius. `null` when the template has none, or not exactly one per slot of the seed: the
  * seed boxes are used then. Simple threshold plus 4-connected regions; small regions are ignored.
  */
-export async function detectTemplateBoxes(template: Uint8Array, mode: PrintMode): Promise<GuideBox[] | null> {
+export async function detectTemplateBoxes(template: Uint8Array): Promise<GuideBox[] | null> {
   const { width, height } = SHEET
   const gray = await sharp(template)
     .resize(width, height, { fit: 'fill' })
@@ -59,8 +59,8 @@ export async function detectTemplateBoxes(template: Uint8Array, mode: PrintMode)
     .map((r) => ({ ...r, width: r.right - r.left + 1, height: r.bottom - r.top + 1 }))
     .filter((r) => r.area >= MIN_AREA_SHARE * width * height && r.area >= MIN_FILL * r.width * r.height)
     .map(toBox)
-  if (boxes.length !== SEED_LAYOUTS[mode].length) return null
-  return inSeedOrder(boxes).map((box, index) => ({ ...box, id: SEED_LAYOUTS[mode][index]!.id }))
+  if (boxes.length !== TWO_STRIPS_SEED.length) return null
+  return inSeedOrder(boxes).map((box, index) => ({ ...box, id: TWO_STRIPS_SEED[index]!.id }))
 }
 
 /**

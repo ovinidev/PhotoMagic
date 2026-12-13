@@ -19,7 +19,7 @@ describe('detectTemplateBoxes', () => {
   it('finds the client 2 tiras boxes in seed order, 1 px bled, with the corner radius under the measured one', async () => {
     const art = await readFile(resolve(import.meta.dirname, '../../../docs/assets/briefing/template-2-tiras.png')).catch(() => null)
     const template = art ?? (await templateWith(TWO_STRIPS_CLIENT_BOXES, 33))
-    const boxes = (await detectTemplateBoxes(template, 'two-strips'))!
+    const boxes = (await detectTemplateBoxes(template))!
     expect(boxes.map((box) => box.id)).toEqual(['top-1', 'top-2', 'top-3', 'bottom-1', 'bottom-2'])
     boxes.forEach((box, index) => {
       const client = TWO_STRIPS_CLIENT_BOXES[index]!
@@ -42,7 +42,7 @@ describe('detectTemplateBoxes', () => {
       { left: 90, top: 80, width: 380, height: 500 },
       { left: 520, top: 80, width: 380, height: 500 },
     ]
-    const boxes = (await detectTemplateBoxes(await templateWith(shuffled, 60), 'two-strips'))!
+    const boxes = (await detectTemplateBoxes(await templateWith(shuffled, 60)))!
     expect(boxes.map((box) => [box.id, box.rect.left + 1, box.rect.top + 1])).toEqual([
       ['top-1', 90, 80],
       ['top-2', 520, 80],
@@ -54,22 +54,15 @@ describe('detectTemplateBoxes', () => {
     expect(boxes[0]!.radius).toBeLessThanOrEqual(60)
   })
 
-  it('finds the 3 tall boxes of 1 tira', async () => {
-    const tall = [0, 1, 2].map((i) => ({ left: 42 + 600 * i, top: 40, width: 560, height: 1160 }))
-    const boxes = (await detectTemplateBoxes(await templateWith(tall, 30), 'one-strip'))!
-    expect(boxes.map((box) => box.id)).toEqual(['photo-1', 'photo-2', 'photo-3'])
-  })
-
   it('returns null for a template with no boxes or the wrong number of them', async () => {
-    expect(await detectTemplateBoxes(await templateWith([], 0), 'two-strips')).toBeNull()
-    expect(await detectTemplateBoxes(await templateWith(TWO_STRIPS_CLIENT_BOXES.slice(0, 3), 33), 'two-strips')).toBeNull()
-    expect(await detectTemplateBoxes(await templateWith(TWO_STRIPS_CLIENT_BOXES, 33), 'one-strip')).toBeNull()
+    expect(await detectTemplateBoxes(await templateWith([], 0))).toBeNull()
+    expect(await detectTemplateBoxes(await templateWith(TWO_STRIPS_CLIENT_BOXES.slice(0, 3), 33))).toBeNull()
   })
 
   it('ignores a large dark frame line that is not a filled box', async () => {
     const frame = '<rect x="1350" y="50" width="450" height="1100" fill="none" stroke="#000" stroke-width="12"/>'
     const rects = TWO_STRIPS_CLIENT_BOXES.map((b) => `<rect x="${b.left}" y="${b.top}" width="${b.width}" height="${b.height}" rx="33" fill="#000"/>`).join('')
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1844" height="1240"><rect width="1844" height="1240" fill="#fff"/>${rects}${frame}</svg>`
-    expect(await detectTemplateBoxes(await sharp(Buffer.from(svg)).png().toBuffer(), 'two-strips')).toHaveLength(5)
+    expect(await detectTemplateBoxes(await sharp(Buffer.from(svg)).png().toBuffer())).toHaveLength(5)
   })
 })

@@ -59,7 +59,7 @@ describe('WindowsDnpPrinter print (RF11)', () => {
   it('sends the JPG to the DS-RX1 queue using Windows driver preferences as-is, N copies', async () => {
     const { bridge, requests } = fakeBridge()
     const printer = createDnpPrinter({ bridge })
-    expect(await printer.print(ticketFor(JPEG, 3, 'two-strips'))).toEqual({ ok: true })
+    expect(await printer.print(ticketFor(JPEG, 3))).toEqual({ ok: true })
     expect(printRequests(requests)).toEqual([
       {
         action: 'print',
@@ -76,7 +76,7 @@ describe('WindowsDnpPrinter print (RF11)', () => {
     const logs: string[] = []
     const { bridge } = fakeBridge({ print: { ok: true, page: { width: 400, height: 600 }, spoolWait: 'completed' } })
     const printer = createDnpPrinter({ bridge, log: (line) => logs.push(line) })
-    expect(await printer.print(ticketFor(JPEG, 1, 'two-strips'))).toEqual({ ok: true })
+    expect(await printer.print(ticketFor(JPEG, 1))).toEqual({ ok: true })
     expect(logs.some((line) => line.includes('spoolWait=completed'))).toBe(true)
   })
 })
@@ -90,13 +90,13 @@ describe('WindowsDnpPrinter refuses before spooling', () => {
     [PRINTER_STATUS.paperJam, 'printer-error'],
   ] as const)('spooler flag %i is %s, and nothing is printed', async (status, reason) => {
     const { bridge, requests } = fakeBridge({ status })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason })
+    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1))).toMatchObject({ ok: false, reason })
     expect(printRequests(requests)).toEqual([])
   })
 
   it('is not-found without a DS-RX1 queue', async () => {
     const { bridge, requests } = fakeBridge({ queues: ['HP LaserJet'] })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'not-found' })
+    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1))).toMatchObject({ ok: false, reason: 'not-found' })
     expect(printRequests(requests)).toEqual([])
   })
 })
@@ -104,18 +104,18 @@ describe('WindowsDnpPrinter refuses before spooling', () => {
 describe('WindowsDnpPrinter after the helper answers', () => {
   it('a page mismatch is a plain failure', async () => {
     const { bridge } = fakeBridge({ print: { ok: false, stage: 'page', message: 'driver page is 413x615' } })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1))).toMatchObject({ ok: false, reason: 'failed' })
   })
 
   it('a spool error with the paper now out says no paper', async () => {
     let calls = 0
     const { bridge } = fakeBridge({ status: () => (calls++ === 0 ? 0 : PRINTER_STATUS.paperOut), print: { ok: false, stage: 'spool', message: 'The printer is out of paper' } })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toEqual({ ok: false, reason: 'no-paper', detail: 'The printer is out of paper' })
+    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1))).toEqual({ ok: false, reason: 'no-paper', detail: 'The printer is out of paper' })
   })
 
   it('a spool error with no flag says the driver did not report why', async () => {
     const { bridge } = fakeBridge({ print: { ok: false, stage: 'spool', message: 'Win32Exception 0x6BA' } })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toEqual({ ok: false, reason: 'unreported', detail: 'Win32Exception 0x6BA' })
+    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1))).toEqual({ ok: false, reason: 'unreported', detail: 'Win32Exception 0x6BA' })
   })
 
   it('a helper that dies mid-print is unreported, not a crash', async () => {
@@ -124,7 +124,7 @@ describe('WindowsDnpPrinter after the helper answers', () => {
         throw new Error('print helper exited (1)')
       },
     })
-    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1, 'two-strips'))).toMatchObject({ ok: false, reason: 'unreported', detail: 'print helper exited (1)' })
+    expect(await createDnpPrinter({ bridge }).print(ticketFor(JPEG, 1))).toMatchObject({ ok: false, reason: 'unreported', detail: 'print helper exited (1)' })
   })
 })
 

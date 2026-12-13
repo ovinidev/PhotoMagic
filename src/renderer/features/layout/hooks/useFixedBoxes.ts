@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FixedBoxes } from '@shared/ipc'
 
 /**
- * Each mode's fixed boxes in use (DESIGN §6), for the create-event preview. Read again whenever
+ * The fixed boxes in use (DESIGN §6), for the create-event preview. Read again whenever
  * `revision` changes: the home page bumps it when the editor closes, and a new template counts too.
  * `null` until read, or when the read fails (the preview then shows the standard boxes).
  */

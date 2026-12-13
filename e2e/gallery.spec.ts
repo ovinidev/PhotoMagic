@@ -98,7 +98,7 @@ test.describe('gallery', () => {
     await viewer.getByRole('button', { name: 'Mais opções' }).click()
     await viewer.getByRole('menuitem', { name: 'Imprimir novamente' }).click()
     await expect(viewer.getByTestId('gallery-reprint-status')).toHaveText('Montagem enviada para a impressora')
-    expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(folder, '20-00-00.jpg'), copies: 1, mode: 'two-strips' }])
+    expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(folder, '20-00-00.jpg'), copies: 1 }])
     // No new file: the folder still has what it had.
     expect(readdirSync(folder).sort()).toEqual(['20-00-00.jpg', '20-05-00.jpg', 'IMG_0001.jpg', 'foto.png'])
   })

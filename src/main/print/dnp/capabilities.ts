@@ -54,15 +54,14 @@ export function findCutFeature(capabilities: Capabilities): { ok: true; feature:
   return { ok: false, detail: `more than one cut setting in the driver: ${candidates.map(describe).join(', ')}` }
 }
 
-/** `Enable…` for the cut on, `Disable` for the cut off; exactly one option must match. */
-export function chooseCutOption(feature: CapabilityFeature, cut: boolean): { ok: true; option: CapabilityOption } | { ok: false; detail: string } {
+/** The `Enable…` option of the cut; exactly one option must match. */
+export function chooseCutOption(feature: CapabilityFeature): { ok: true; option: CapabilityOption } | { ok: false; detail: string } {
   const isOff = (option: CapabilityOption) => /disable|\boff\b|\bnone\b/i.test(label(option))
   const isOn = (option: CapabilityOption) => !isOff(option) && /enable|\bon\b/i.test(label(option))
-  const matches = feature.options.filter(cut ? isOn : isOff)
-  const wanted = cut ? 'Enable' : 'Disable'
+  const matches = feature.options.filter(isOn)
   if (matches.length === 1) return { ok: true, option: matches[0]! }
   const offered = feature.options.map(describe).join(', ') || 'none'
-  return { ok: false, detail: `${describe(feature)}: no single ${wanted} option (offered: ${offered})` }
+  return { ok: false, detail: `${describe(feature)}: no single Enable option (offered: ${offered})` }
 }
 
 /**
@@ -105,14 +104,14 @@ function setting(role: SettingRole, feature: QName, option: QName, required: boo
 }
 
 /**
- * Everything the ticket asks for (RF11): the cut on or off, 6×4 paper and Portrait (the bitmap is
+ * Everything the ticket asks for (RF11): the cut on, 6×4 paper and Portrait (the bitmap is
  * not rotated again), required; 300 DPI when offered. The cut is checked first, because that
  * failure has its own message on the TV and the laptop.
  */
-export function planTicket(capabilities: Capabilities, cut: boolean): TicketPlan {
+export function planTicket(capabilities: Capabilities): TicketPlan {
   const cutFeature = findCutFeature(capabilities)
   if (!cutFeature.ok) return { ok: false, reason: 'cut-unavailable', detail: cutFeature.detail }
-  const cutOption = chooseCutOption(cutFeature.feature, cut)
+  const cutOption = chooseCutOption(cutFeature.feature)
   if (!cutOption.ok) return { ok: false, reason: 'cut-unavailable', detail: cutOption.detail }
 
   const media = chooseMedia(capabilities)

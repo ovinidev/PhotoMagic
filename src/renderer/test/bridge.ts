@@ -1,5 +1,5 @@
 import { vi, type Mock } from 'vitest'
-import { SEED_LAYOUTS, guideBoxes } from '@shared/layout'
+import { TWO_STRIPS_SEED, guideBoxes } from '@shared/layout'
 import type { CameraSelectionState, CameraStatus, DisplayState, FotomagicaApi, PrinterStatus, SessionState, Templates, ShareState, UpdateStatus, WebcamState, ZoomState } from '@shared/ipc'
 
 type Listener<T> = (value: T) => void
@@ -31,7 +31,7 @@ export type BridgeStub = {
 }
 
 const CLOSED: DisplayState = { guest: { kind: 'missing' }, tv: { kind: 'closed' } }
-const NO_TEMPLATES: Templates = { 'two-strips': null, 'one-strip': null }
+const NO_TEMPLATES: Templates = null
 const IDLE: SessionState = { kind: 'idle' }
 const DEFAULT_ZOOM: ZoomState = { user: 1, auto: 1, effective: 1 }
 export const SHARE_OFF: ShareState = { status: 'off', error: null, host: null, port: 8787, ssid: '', wifiQr: null, url: null, hotspotFailed: false, revision: 0 }
@@ -91,18 +91,9 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       import: vi.fn(o.template?.import ?? (() => Promise.resolve({ ok: false as const, reason: 'unreadable' as const }))),
     },
     layout: {
-      get: vi.fn(o.layout?.get ?? (() => Promise.resolve(SEED_LAYOUTS))),
-      save: vi.fn<FotomagicaApi['layout']['save']>(
-        o.layout?.save ?? ((input) => Promise.resolve({ ok: true, layouts: { 'two-strips': [...SEED_LAYOUTS['two-strips']], 'one-strip': [...SEED_LAYOUTS['one-strip']], [input.mode]: input.slots } })),
-      ),
-      getBoxes: vi.fn(
-        o.layout?.getBoxes ??
-          (() =>
-            Promise.resolve({
-              'two-strips': { boxes: [...guideBoxes('two-strips')], defaults: [...guideBoxes('two-strips')] },
-              'one-strip': { boxes: [...guideBoxes('one-strip')], defaults: [...guideBoxes('one-strip')] },
-            })),
-      ),
+      get: vi.fn(o.layout?.get ?? (() => Promise.resolve([...TWO_STRIPS_SEED]))),
+      save: vi.fn<FotomagicaApi['layout']['save']>(o.layout?.save ?? ((input) => Promise.resolve({ ok: true, slots: input.slots }))),
+      getBoxes: vi.fn(o.layout?.getBoxes ?? (() => Promise.resolve({ boxes: [...guideBoxes()], defaults: [...guideBoxes()] }))),
       saveBoxes: vi.fn<FotomagicaApi['layout']['saveBoxes']>(o.layout?.saveBoxes ?? (() => Promise.resolve({ ok: true as const }))),
     },
     event: {
@@ -173,7 +164,6 @@ export function eventState(overrides: Partial<Extract<SessionState, { kind: 'eve
   return {
     kind: 'event',
     name: 'Aniversário AJ',
-    mode: 'two-strips',
     timer: 0,
     copies: 1,
     taken: 0,

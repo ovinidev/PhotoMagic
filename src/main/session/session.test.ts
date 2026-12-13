@@ -4,7 +4,7 @@ import { TWO_STRIPS_SEED } from '@shared/layout'
 import type { Printer, PrintResult } from '../print'
 import { createSession, type OpenEvent } from './session'
 
-const EVENT: OpenEvent = { name: 'Aniversário AJ', mode: 'two-strips', folder: '/Desktop/Aniversário AJ', slots: TWO_STRIPS_SEED, template: null, boxes: null }
+const EVENT: OpenEvent = { name: 'Aniversário AJ', folder: '/Desktop/Aniversário AJ', slots: TWO_STRIPS_SEED, template: null, boxes: null }
 const jpeg = (value: number) => new Uint8Array([value])
 
 function setup(results: PrintResult[] = [{ ok: true }]) {
@@ -30,7 +30,7 @@ describe('session', () => {
     const { session } = setup()
     expect(session.state()).toEqual({ kind: 'idle' })
     const state = session.start(EVENT)
-    expect(state).toMatchObject({ kind: 'event', name: 'Aniversário AJ', mode: 'two-strips', taken: 0, copies: 1, timer: 0, phase: { kind: 'capturing' } })
+    expect(state).toMatchObject({ kind: 'event', name: 'Aniversário AJ', taken: 0, copies: 1, timer: 0, phase: { kind: 'capturing' } })
   })
 
   it('takes three photos in order and moves to review; extra or out-of-order photos add nothing (RF06)', () => {
@@ -101,7 +101,7 @@ describe('session', () => {
     // The round's originals go along, in photo order, with the composition the guests' framed photos are cut from (DESIGN §17).
     const input = render.mock.calls.find(([, output]) => output.kind === 'montage')![0]
     expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, new Uint8Array([9]), [[1, jpeg(1)], [2, jpeg(2)], [3, jpeg(3)]], input)
-    expect(print).toHaveBeenCalledWith({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 2, mode: 'two-strips' })
+    expect(print).toHaveBeenCalledWith({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 2 })
   })
 
   it('announces the real print steps in order: saving, sending, then printed (DESIGN §14)', async () => {

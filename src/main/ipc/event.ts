@@ -2,8 +2,8 @@ import { mkdir, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BrowserWindow, dialog, type WebContents } from 'electron'
 import { EVENTS_ROOT_FOLDER, checkEventName, eventNameFromFolder, isEventFolderEntries } from '@shared/files'
-import { defaultFixedBoxes, PRINT_MODES, type Layouts, type PrintMode } from '@shared/layout'
-import { IPC_CHANNELS, type EventImportResult, type EventStartResult, type FixedBoxes, type SessionState } from '@shared/ipc'
+import { defaultFixedBoxes } from '@shared/layout'
+import { IPC_CHANNELS, type EventImportResult, type EventStartResult, type SessionState } from '@shared/ipc'
 import { detectTemplateBoxes } from '../compose/detectBoxes'
 import { importTemplate, listTemplates, readConfig, readTemplate, saveBoxes, saveLayout } from '../persist'
 import type { Session } from '../session'
@@ -60,57 +60,51 @@ export function registerEventHandlers(deps: EventDeps): void {
   const pickEventFolder = deps.pickEventFolder ?? defaultPickEventFolder
 
   handleInvoke(IPC_CHANNELS.templateGetAll, () => listTemplates(deps.userData))
-  handleInvoke(IPC_CHANNELS.templateImport, ({ mode, fileName, bytes }) => importTemplate(deps.userData, mode, fileName, bytes))
+  handleInvoke(IPC_CHANNELS.templateImport, ({ fileName, bytes }) => importTemplate(deps.userData, fileName, bytes))
 
-  handleInvoke(IPC_CHANNELS.layoutGet, async () => mutableLayouts((await readConfig(deps.userData)).layouts))
-  handleInvoke(IPC_CHANNELS.layoutSave, async ({ mode, slots }) => {
+  handleInvoke(IPC_CHANNELS.layoutGet, async () => [...(await readConfig(deps.userData)).layout])
+  handleInvoke(IPC_CHANNELS.layoutSave, async ({ slots }) => {
     // The editor does not open while an event runs (PRD §6.3); main refuses the write as well.
     if (session.isOpen()) return { ok: false, reason: 'event-open' }
     try {
-      return { ok: true, layouts: mutableLayouts((await saveLayout(deps.userData, mode, slots)).layouts) }
+      return { ok: true, slots: [...(await saveLayout(deps.userData, slots)).layout] }
     } catch {
       return { ok: false, reason: 'failed' }
     }
   })
 
-  /** A mode's default fixed boxes: its template's dark boxes, else the seed (DESIGN §6). */
-  const defaultsFor = async (mode: PrintMode) => {
-    const template = await readTemplate(deps.userData, mode)
-    const detected = template ? await detectTemplateBoxes(template.bytes, mode).catch(() => null) : null
-    return defaultFixedBoxes(mode, detected)
+  /** The default fixed boxes: the template's dark boxes, else the seed (DESIGN §6). */
+  const defaultBoxes = async () => {
+    const template = await readTemplate(deps.userData)
+    const detected = template ? await detectTemplateBoxes(template.bytes).catch(() => null) : null
+    return defaultFixedBoxes(detected)
   }
 
   handleInvoke(IPC_CHANNELS.boxesGet, async () => {
     const { boxes } = await readConfig(deps.userData)
-    const entries = await Promise.all(
-      PRINT_MODES.map(async (mode) => {
-        const defaults = await defaultsFor(mode)
-        return [mode, { boxes: boxes[mode] ?? defaults, defaults }] as const
-      }),
-    )
-    return Object.fromEntries(entries) as FixedBoxes
+    const defaults = await defaultBoxes()
+    return { boxes: boxes ?? defaults, defaults }
   })
-  handleInvoke(IPC_CHANNELS.boxesSave, async ({ mode, boxes }) => {
+  handleInvoke(IPC_CHANNELS.boxesSave, async ({ boxes }) => {
     if (session.isOpen()) return { ok: false, reason: 'event-open' }
     try {
-      await saveBoxes(deps.userData, mode, boxes)
+      await saveBoxes(deps.userData, boxes)
       return { ok: true }
     } catch {
       return { ok: false, reason: 'failed' }
     }
   })
 
-  const startSessionForFolder = async (name: string, mode: PrintMode, folder: string) => {
-    const template = await readTemplate(deps.userData, mode)
+  const startSessionForFolder = async (name: string, folder: string) => {
+    const template = await readTemplate(deps.userData)
     const config = await readConfig(deps.userData)
-    const { layouts } = config
     // The fixed boxes (DESIGN §6): the operator's own for this template, else the template's dark
     // boxes when it has one per slot, else the seed's (`null`).
-    const boxes = config.boxes[mode] ?? (template ? await detectTemplateBoxes(template.bytes, mode).catch(() => null) : null)
-    return session.start({ name, mode, folder, slots: layouts[mode], template: template?.bytes ?? null, boxes })
+    const boxes = config.boxes ?? (template ? await detectTemplateBoxes(template.bytes).catch(() => null) : null)
+    return session.start({ name, folder, slots: [...config.layout], template: template?.bytes ?? null, boxes })
   }
 
-  handleInvoke(IPC_CHANNELS.eventStart, async ({ name, mode }): Promise<EventStartResult> => {
+  handleInvoke(IPC_CHANNELS.eventStart, async ({ name }): Promise<EventStartResult> => {
     if (session.isOpen()) return { ok: false, reason: 'already-open' }
     const checked = checkEventName(name)
     if (!checked.ok) return { ok: false, reason: 'invalid-name' }
@@ -130,10 +124,10 @@ export function registerEventHandlers(deps: EventDeps): void {
       tv.close()
       return { ok: false, reason: 'folder-failed' }
     }
-    return { ok: true, session: await startSessionForFolder(checked.name, mode, folder) }
+    return { ok: true, session: await startSessionForFolder(checked.name, folder) }
   })
 
-  handleInvoke(IPC_CHANNELS.eventImport, async ({ mode }, event): Promise<EventImportResult> => {
+  handleInvoke(IPC_CHANNELS.eventImport, async (_input, event): Promise<EventImportResult> => {
     if (session.isOpen()) return { ok: false, reason: 'already-open' }
     const eventsRoot = join(deps.desktop, EVENTS_ROOT_FOLDER)
     const defaultPath = (await isDirectory(eventsRoot)) ? eventsRoot : deps.desktop
@@ -150,7 +144,7 @@ export function registerEventHandlers(deps: EventDeps): void {
       if (opened.state.tv.kind !== 'closed') tv.close()
       return { ok: false, reason: opened.reason }
     }
-    return { ok: true, session: await startSessionForFolder(name, mode, folder) }
+    return { ok: true, session: await startSessionForFolder(name, folder) }
   })
 
   handleInvoke(IPC_CHANNELS.eventEnd, () => {
@@ -185,11 +179,6 @@ export function registerEventHandlers(deps: EventDeps): void {
     const guest = deps.guestContents()
     if (guest) sendTo(guest, IPC_CHANNELS.sessionShutter, {})
   })
-}
-
-/** The IPC schema types arrays as mutable; the config keeps them readonly. */
-function mutableLayouts(layouts: Layouts) {
-  return { 'two-strips': [...layouts['two-strips']], 'one-strip': [...layouts['one-strip']] }
 }
 
 /** Pushes every session change to both windows. */

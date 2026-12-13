@@ -17,16 +17,12 @@ export async function writePng(name: string, size: { width: number; height: numb
 /** A valid 1844×1240 template. */
 export const validTemplate = () => writePng('template-1844x1240.png', { width: 1844, height: 1240 })
 
-const MODE_LABEL = { 'two-strips': '2 tiras', 'one-strip': '1 tira' } as const
-
 /**
- * Fills the create-event form: name, mode and that mode's template. `template: null` imports nothing,
+ * Fills the create-event form: name and template. `template: null` imports nothing,
  * so the event uses the plain white default sheet (PRD §6.1).
  */
-export async function fillEvent(operatorWindow: Page, options: { name: string; mode?: keyof typeof MODE_LABEL; template?: string | null }) {
-  const mode = options.mode ?? 'two-strips'
+export async function fillEvent(operatorWindow: Page, options: { name: string; template?: string | null }) {
   await operatorWindow.getByLabel('Nome do evento').fill(options.name)
-  await operatorWindow.getByRole('radio', { name: new RegExp(MODE_LABEL[mode]) }).check()
   if (options.template === null) {
     await expect(operatorWindow.getByTestId('template-default')).toBeVisible()
     return
@@ -83,7 +79,7 @@ export async function takePhotos(tv: Page, count: number): Promise<void> {
 }
 
 /** The simulated tickets written so far, oldest first. */
-export async function simulatedTickets(userData: string): Promise<Array<{ jpegPath: string; copies: number; mode: string; cut: boolean }>> {
+export async function simulatedTickets(userData: string): Promise<Array<{ jpegPath: string; copies: number }>> {
   const { readdir, readFile } = await import('node:fs/promises')
   const folder = join(userData, 'simulated-prints')
   const names = (await readdir(folder).catch(() => [] as string[])).filter((name) => name.endsWith('.json')).sort()

@@ -1,6 +1,6 @@
 import sharp, { type OverlayOptions, type Sharp } from 'sharp'
 import { SHEET } from '@shared/constants'
-import { DEFAULT_FRAMING, clipToSheet, photoInBox, planSlot, type Framing, type GuideBox, type PhotoIndex, type PhotoSlot, type PrintMode, type Slot, type SlotPlan } from '@shared/layout'
+import { DEFAULT_FRAMING, clipToSheet, photoInBox, planSlot, type Framing, type GuideBox, type PhotoIndex, type PhotoSlot, type Slot, type SlotPlan } from '@shared/layout'
 
 /** JPEG quality of the montage file (DESIGN §6). */
 export const MONTAGE_JPEG_QUALITY = 95
@@ -9,9 +9,7 @@ export const PREVIEW_WIDTH = 922
 const PREVIEW_JPEG_QUALITY = 82
 
 export type SheetInput = {
-  /** The event's mode: its gray guide boxes are the fixed masks every photo is clipped to. */
-  mode: PrintMode
-  /** The mode's 1844×1240 background, PNG or JPEG. `null` paints the sheet white. */
+  /** The 1844×1240 background, PNG or JPEG. `null` paints the sheet white. */
   template: Uint8Array | null
   slots: readonly Slot[]
   /** The round's captures, already upright and mirrored by the TV. A missing photo leaves its slots empty. */
@@ -78,7 +76,7 @@ export async function composeSheet(input: SheetInput, scale = 1): Promise<Raw> {
     if (slot.photo === null) continue
     const photo = input.photos[slot.photo]
     if (!photo) continue
-    const placed = photoInBox(input.mode, slot, index, input.framings?.[slot.id] ?? DEFAULT_FRAMING, input.boxes)
+    const placed = photoInBox(slot, index, input.framings?.[slot.id] ?? DEFAULT_FRAMING, input.boxes)
     if (!placed) continue
     let pixels = decoded.get(slot.photo)
     if (!pixels) {
@@ -109,7 +107,7 @@ export async function renderFramedPhotos(input: SheetInput): Promise<[PhotoIndex
   for (const [index, slot] of input.slots.entries()) {
     if (slot.photo === null || photos.some(([done]) => done === slot.photo)) continue
     const photo = input.photos[slot.photo]
-    const placed = photo && photoInBox(input.mode, slot, index, input.framings?.[slot.id] ?? DEFAULT_FRAMING, input.boxes)
+    const placed = photo && photoInBox(slot, index, input.framings?.[slot.id] ?? DEFAULT_FRAMING, input.boxes)
     if (!placed) continue
     const { rect } = placed.box
     // The box moved to the origin, so its own canvas is the whole picture.
