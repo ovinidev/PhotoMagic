@@ -41,9 +41,8 @@ describe('the 2" cut (RF11)', () => {
     expect(findCutFeature(dsRx1)).toEqual({ ok: true, feature: cutFeature })
   })
 
-  it('asks for Enable in 2 tiras and Disable in 1 tira', () => {
-    expect(chooseCutOption(cutFeature, true)).toMatchObject({ ok: true, option: { name: 'Option2' } })
-    expect(chooseCutOption(cutFeature, false)).toMatchObject({ ok: true, option: { name: 'Option1' } })
+  it('asks for Enable', () => {
+    expect(chooseCutOption(cutFeature)).toMatchObject({ ok: true, option: { name: 'Option2' } })
   })
 
   it('falls back to a single private feature mentioning cut', () => {
@@ -61,13 +60,13 @@ describe('the 2" cut (RF11)', () => {
   })
 
   it('refuses when the option is missing or ambiguous', () => {
-    expect(chooseCutOption({ ...cutFeature, options: [option(PRIVATE, 'Option1', 'Disable')] }, true)).toMatchObject({ ok: false })
+    expect(chooseCutOption({ ...cutFeature, options: [option(PRIVATE, 'Option1', 'Disable')] })).toMatchObject({ ok: false })
     const both = [option(PRIVATE, 'a', 'Enable'), option(PRIVATE, 'b', 'Enable (V.1.10)')]
-    expect(chooseCutOption({ ...cutFeature, options: both }, true)).toMatchObject({ ok: false })
+    expect(chooseCutOption({ ...cutFeature, options: both })).toMatchObject({ ok: false })
   })
 
   it('does not read Disable as Enable', () => {
-    expect(chooseCutOption({ ...cutFeature, options: [option(PRIVATE, 'Option1', 'Disable')] }, true)).toMatchObject({ ok: false })
+    expect(chooseCutOption({ ...cutFeature, options: [option(PRIVATE, 'Option1', 'Disable')] })).toMatchObject({ ok: false })
   })
 })
 
@@ -111,8 +110,8 @@ describe('paper and resolution', () => {
 })
 
 describe('planTicket', () => {
-  it('2 tiras: cut Enable, 6x4, Portrait required; 300 DPI optional', () => {
-    const plan = planTicket(dsRx1, true)
+  it('cut Enable, 6x4, Portrait required; 300 DPI optional', () => {
+    const plan = planTicket(dsRx1)
     expect(plan).toEqual({
       ok: true,
       settings: [
@@ -124,24 +123,19 @@ describe('planTicket', () => {
     })
   })
 
-  it('1 tira: cut Disable', () => {
-    const plan = planTicket(dsRx1, false)
-    expect(plan.ok && plan.settings[0]).toMatchObject({ role: 'cut', option: { name: 'Option1' } })
-  })
-
   it('is cut-unavailable without the cut, before looking at anything else', () => {
-    expect(planTicket({ features: [] }, true)).toMatchObject({ ok: false, reason: 'cut-unavailable' })
+    expect(planTicket({ features: [] })).toMatchObject({ ok: false, reason: 'cut-unavailable' })
   })
 
   it('fails without 6x4 paper or Portrait', () => {
     const noMedia = { features: dsRx1.features.filter((f) => f.name !== 'PageMediaSize') }
-    expect(planTicket(noMedia, true)).toMatchObject({ ok: false, reason: 'failed', detail: 'the driver does not offer 6x4 paper' })
+    expect(planTicket(noMedia)).toMatchObject({ ok: false, reason: 'failed', detail: 'the driver does not offer 6x4 paper' })
     const noPortrait = { features: dsRx1.features.filter((f) => f.name !== 'PageOrientation') }
-    expect(planTicket(noPortrait, true)).toMatchObject({ ok: false, reason: 'failed' })
+    expect(planTicket(noPortrait)).toMatchObject({ ok: false, reason: 'failed' })
   })
 
   it('leaves the resolution to the driver when 300×300 is not offered', () => {
-    const plan = planTicket({ features: dsRx1.features.filter((f) => f.name !== 'PageResolution') }, true)
+    const plan = planTicket({ features: dsRx1.features.filter((f) => f.name !== 'PageResolution') })
     expect(plan.ok && plan.settings.map((s) => s.role)).toEqual(['cut', 'media', 'orientation'])
   })
 })

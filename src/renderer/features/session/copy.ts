@@ -15,7 +15,6 @@ export const SESSION_COPY = {
   end: 'Encerrar evento',
   ending: 'Encerrando…',
   endError: 'Não foi possível encerrar o evento. Tente de novo.',
-  modes: { 'two-strips': '2 tiras', 'one-strip': '1 tira' },
   framing: {
     slot: (label: string) => `Enquadrar ${label}`,
     hint: 'Clique numa foto da montagem para enquadrar. Arraste para mover, use a roda do mouse para o zoom e a alça para girar.',

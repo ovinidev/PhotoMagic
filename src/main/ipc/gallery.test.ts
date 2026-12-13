@@ -12,7 +12,6 @@ const FILE_NAME = '21-45-08.jpg'
 function makeOpenEvent(folder: string): OpenEvent {
   return {
     name: 'Festa',
-    mode: 'two-strips',
     folder,
     slots: [],
     template: null,
@@ -24,7 +23,6 @@ function makeEventState(phaseKind: 'capturing' | 'printing' = 'capturing'): Sess
   return {
     kind: 'event',
     name: 'Festa',
-    mode: 'two-strips',
     timer: 0,
     copies: 1,
     taken: 0,

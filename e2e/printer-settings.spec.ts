@@ -19,7 +19,7 @@ test.describe('printer screen (DESIGN §10)', () => {
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
     const [ticket] = await simulatedTickets(dirs.userData)
-    expect(ticket).toMatchObject({ mode: 'two-strips', copies: 1 })
+    expect(ticket).toMatchObject({ copies: 1 })
   })
 
   test('writes startup diagnostics to print.log, shows not-found guidance, and opens the logs folder', async ({ app, operatorWindow, dirs }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SEED_LAYOUTS } from '../layout'
+import { TWO_STRIPS_SEED } from '../layout'
 import {
   EVENT_CONTRACT,
   INVOKE_CONTRACT,
@@ -79,7 +79,6 @@ describe('event and round payloads', () => {
   const session = {
     kind: 'event' as const,
     name: 'Aniversário AJ',
-    mode: 'two-strips' as const,
     timer: 0 as const,
     copies: 1,
     taken: 0,
@@ -147,15 +146,15 @@ describe('event and round payloads', () => {
 describe('layout payloads (RF03)', () => {
   const save = INVOKE_CONTRACT[IPC_CHANNELS.layoutSave].input
 
-  it('accepts one mode and its slots, including a slot with no photo', () => {
-    const slots = SEED_LAYOUTS['one-strip'].map((slot, i) => (i === 0 ? { ...slot, photo: null } : slot))
-    expect(save.safeParse({ mode: 'one-strip', slots }).success).toBe(true)
+  it('accepts the slots, including a slot with no photo', () => {
+    const slots = TWO_STRIPS_SEED.map((slot, i) => (i === 0 ? { ...slot, photo: null } : slot))
+    expect(save.safeParse({ slots }).success).toBe(true)
   })
 
-  it('rejects a slot under 40×40, a photo outside 1..3 and an unknown mode', () => {
-    const [slot] = SEED_LAYOUTS['two-strips']
-    expect(save.safeParse({ mode: 'two-strips', slots: [{ ...slot, width: 39 }] }).success).toBe(false)
-    expect(save.safeParse({ mode: 'two-strips', slots: [{ ...slot, photo: 4 }] }).success).toBe(false)
-    expect(save.safeParse({ mode: 'three-strips', slots: [slot] }).success).toBe(false)
+  it('rejects a slot under 40×40, a photo outside 1..3 and a mode', () => {
+    const [slot] = TWO_STRIPS_SEED
+    expect(save.safeParse({ slots: [{ ...slot, width: 39 }] }).success).toBe(false)
+    expect(save.safeParse({ slots: [{ ...slot, photo: 4 }] }).success).toBe(false)
+    expect(save.safeParse({ mode: 'one-strip', slots: [slot] }).success).toBe(false)
   })
 })

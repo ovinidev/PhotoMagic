@@ -118,17 +118,17 @@ The preload exposes `window.fotomagica`. Each method validates input and output 
 
 | Direction | Channel | Role |
 | --- | --- | --- |
-| invoke | `template:get-all` | Each mode's stored template (name, size and a small JPEG preview), or `null` |
-| invoke | `template:import` | Mode, file name and bytes. Stores a 1844×1240 PNG or JPEG for that mode only, or returns `format`, `size` (with the size read) or `unreadable` |
-| invoke | `event:start` | Name and mode (`two-strips` or `one-strip`). Checks the name, reads that mode's stored template (none means the plain white 1844×1240 sheet), opens the TV, then creates or reuses the Desktop folder. Returns the session or the reason (`invalid-name`, `missing`, `landscape`, `folder-failed`, `already-open`) |
+| invoke | `template:get-all` | The stored template (name, size and a small JPEG preview), or `null` |
+| invoke | `template:import` | File name and bytes. Stores a 1844×1240 PNG or JPEG, or returns `format`, `size` (with the size read) or `unreadable` |
+| invoke | `event:start` | Name. Checks the name, reads the stored template (none means the plain white 1844×1240 sheet), opens the TV, then creates or reuses the Desktop folder. Returns the session or the reason (`invalid-name`, `missing`, `landscape`, `folder-failed`, `already-open`) |
 | invoke | `event:end` | Closes the TV and forgets the unprinted round |
-| invoke | `session:get-state` | The event and its round (`idle`, or name, mode, timer, copies, photos taken, preview revision, slots and phase) |
+| invoke | `session:get-state` | The event and its round (`idle`, or name, timer, copies, photos taken, preview revision, slots and phase) |
 | invoke | `session:get-preview` | The current montage preview JPEG and its revision |
 | invoke | `session:get-photo` | One capture of the current round (index), as the JPEG the TV delivered, or `null`. The laptop draws the framing drag with it |
 | invoke | `session:set-timer` / `session:set-copies` | Timer (0, 5, 10) and copies (1 to 10), shared by both windows |
 | invoke | `session:new-round` | `Nova rodada`, after a print |
-| invoke | `layout:get` / `layout:save` | Reads both layouts (five slots in `two-strips`, three in `one-strip`) and writes one mode's layout. `layout:save` returns both layouts, or `event-open` (refused while an event runs) or `failed` |
-| invoke | `boxes:get` / `boxes:save` | Reads each mode's fixed boxes for its current template (`boxes`) and what `Restaurar padrão` returns to (`defaults`: the template's detected dark boxes, else the seed), and writes one mode's boxes. `boxes:save` returns `ok`, `event-open` or `failed` |
+| invoke | `layout:get` / `layout:save` | Reads and writes the five slots. `layout:save` returns the saved slots, or `event-open` (refused while an event runs) or `failed` |
+| invoke | `boxes:get` / `boxes:save` | Reads the fixed boxes of the current template (`boxes`) and what `Restaurar padrão` returns to (`defaults`: the template's detected dark boxes, else the seed), and writes them. `boxes:save` returns `ok`, `event-open` or `failed` |
 | send | `session:request-shutter` | The laptop requests the capture. Main forwards it to the TV |
 | send | `session:photo` | The TV delivers the already rotated and mirrored JPEG |
 | invoke | `session:set-framing` | Pan, zoom and rotation of one slot of the round |
@@ -137,7 +137,7 @@ The preload exposes `window.fotomagica`. Each method validates input and output 
 | invoke | `session:reprint` | `Imprimir novamente`: resends the round's JPG with the current copies |
 | invoke | `gallery:list` | The open event folder's montages (only `HH-mm-ss.jpg` names the app writes), newest first. Names only, never a path |
 | invoke | `gallery:get` | One montage by name, as the file (`full`) or a 480 px JPEG (`thumb`); `null` when it is gone |
-| invoke | `gallery:reprint` | `Imprimir novamente` from the gallery menu: resends that file, one copy, in the event's mode. No new file |
+| invoke | `gallery:reprint` | `Imprimir novamente` from the gallery menu: resends that file, one copy. No new file |
 | invoke | `webcam:get` / `webcam:set` | Saved values, the controls the camera last advertised, and `live` (the TV has the camera open). `set` saves and pushes `webcam:state` |
 | send | `webcam:report` | TV → main: the open camera's capabilities, or `null` with no camera. Ignored from other windows |
 | event | `webcam:state` | Main → both windows, on every change of the adjustments |
@@ -227,26 +227,24 @@ The geometry is pure and unit-tested without sharp; the sharp shell is tested wi
 For each slot, in this order:
 
 1. The capture of the indicated photo (1, 2 or 3), already upright and mirrored
-2. Pre-rotate the portrait before fitting it by the desired sheet orientation minus the nearest quarter turn of the slot. The top row and 1-strip photos are upright on the sheet. The bottom row in 2-strip mode turns 90 degrees counterclockwise, with the head at the left edge.
+2. Pre-rotate the portrait before fitting it by the desired sheet orientation minus the nearest quarter turn of the slot. The top row photos are upright on the sheet. The bottom row turns 90 degrees counterclockwise, with the head at the left edge.
 3. `cover` fit into the unrotated rectangle (`width` × `height`), with that slot's pan (-1 to 1 on each axis) and zoom (1 to 3). At zoom 1 and pan 0, the fit crops around the center of the oriented portrait. With a framing rotation, the photo covers the bounds of the box turned by that rotation (plus 2 px), is turned clockwise by it, and the centered `width` × `height` is kept, so no corner of the slot ever shows the template (RF09)
 4. If the slot has a `radius`, the tile is clipped to a rounded rectangle of that radius (a `dest-in` SVG mask), in the box's own axes; a rounded rectangle turns into itself, so this works at any angle. Then rotation of the result by the slot's `angle`, clockwise around the center
-5. Exactly one photo per **fixed box** (`photoInBox`, `src/shared/layout/guides.ts`): the tile is planned on the box itself, never on the card, so it always covers the whole box, centered on it and clipped to its rounded corners, then composed over that mode's template (or, with none imported, a plain white 1844×1240 sheet). The card only turns the photo: its nearest quarter turn orients it and the rest of its angle is added to the framing rotation. Its size and position are ignored, so no gap, seam or second copy can appear inside a box. A box sticking out of the sheet is cut there (the client seed sits fully inside)
+5. Exactly one photo per **fixed box** (`photoInBox`, `src/shared/layout/guides.ts`): the tile is planned on the box itself, never on the card, so it always covers the whole box, centered on it and clipped to its rounded corners, then composed over the template (or, with none imported, a plain white 1844×1240 sheet). The card only turns the photo: its nearest quarter turn orients it and the rest of its angle is added to the framing rotation. Its size and position are ignored, so no gap, seam or second copy can appear inside a box. A box sticking out of the sheet is cut there (the client seed sits fully inside)
 
-**Fixed boxes (fixed masks).** The gray boxes of a mode are fixed masks. Each template has its own: the operator moves and resizes them in the slot editor (`Quadros cinza`, a second numbers table under the cards' one: Left, Top, Width, Height; they never turn), and `boxes:save` writes them to `config.json` under that mode. Importing a new template for a mode drops that mode's boxes, so each template starts again from its defaults: the template's detected dark boxes when there is one per slot, else the seed boxes (`guideBoxes`, the seed's rotated slot bounds and rounded corners). The event takes the saved boxes when it starts; the create-event preview draws them over the template, so the operator sees where the photos go before `Iniciar evento`. Each slot belongs to one box, the one with its id (Cima 1/2/3, Baixo 1/2, Foto 1/2/3; an unknown id takes the box at its index), given by `fixedBox` in `src/shared/layout/guides.ts`. The slot the operator edits only places and scales the photo: what shows is the photo inside the slot, intersected with its box, cut to the box's rounded corners. An enlarged or moved slot never draws outside its gray box, and a slot moved off its box shows nothing outside it. A render test edits the slots (enlarged, moved, shrunk, turned) and checks that every pixel outside the boxes equals the template and every pixel inside is photo. The montage, the laptop framing preview and the TV preview (the same composed JPEG) all use this rule.
+**Fixed boxes (fixed masks).** The gray boxes are fixed masks. Each template has its own: the operator moves and resizes them in the slot editor (`Quadros cinza`, a second numbers table under the cards' one: Left, Top, Width, Height; they never turn), and `boxes:save` writes them to `config.json`. Importing a new template drops the saved boxes, so each template starts again from its defaults: the template's detected dark boxes when there is one per slot, else the seed boxes (`guideBoxes`, the seed's rotated slot bounds and rounded corners). The event takes the saved boxes when it starts; the create-event preview draws them over the template, so the operator sees where the photos go before `Iniciar evento`. Each slot belongs to one box, the one with its id (Cima 1/2/3, Baixo 1/2, Foto 1/2/3; an unknown id takes the box at its index), given by `fixedBox` in `src/shared/layout/guides.ts`. The slot the operator edits only places and scales the photo: what shows is the photo inside the slot, intersected with its box, cut to the box's rounded corners. An enlarged or moved slot never draws outside its gray box, and a slot moved off its box shows nothing outside it. A render test edits the slots (enlarged, moved, shrunk, turned) and checks that every pixel outside the boxes equals the template and every pixel inside is photo. The montage, the laptop framing preview and the TV preview (the same composed JPEG) all use this rule.
 
 The plan is pure (`planSlot`, `clipToSheet` in `src/shared/layout/geometry.ts`) and `src/main/compose/renderSheet.ts` runs it with sharp, one materialized raw step at a time (sharp otherwise reorders rotate, resize and extract), decoding each capture once per composition. The preview the laptop and the TV show is the same composition run at 922 px wide (every slot and box scaled by 0.5; pan and zoom are relative, so the plan matches the file), about 0.2 s against about 0.6 to 0.9 s when it was composed at 1844 px and scaled down, recomposed after each photo; the round state carries a `previewRevision` and both windows fetch the JPEG with `session:get-preview`.
 
-The chosen mode only changes which layout and which template are used. Both fill the 1844×1240. The 1 tira mode does not paint half of it white.
+The montage test expects the light bar at the top of the upright photos and at the left of the two bottom photos. After cutting, the two bottom photos are upright when that strip is held vertically.
 
-The montage test expects the light bar at the top of the upright photos and at the left of the two bottom photos in 2-strip mode. After cutting, the two bottom photos are upright when that strip is held vertically.
+After the slots, `sharp` writes a quality-95 JPEG, density 300, 1844×1240. This is the `HH-mm-ss.jpg` file.
 
-After the mode's slots, `sharp` writes a quality-95 JPEG, density 300, 1844×1240. This is the `HH-mm-ss.jpg` file.
-
-The cut line used by the editor, only in the 2-strip layout, is y = 620. It falls in the 576–733 gap of the client's 2 tiras artwork and is to be confirmed on a test sheet. A slot that crosses this line does not prevent saving, and the editor shows a warning. The 1-strip layout does not draw this line. On screen it is a solid 2 px white line with a 1 px dark outline, labelled `Linha de corte` in white on a dark tag, so it shows on dark and light templates. It is solid and has no transform, so it stays crisp at any window size or zoom. The stroke is a white border over a white background: the background fills the pixel the border can lose at 125% display scale, and Windows high-contrast mode (forced colors), which repaints backgrounds and drops shadows, still draws the border in the system text color. It is only an editor guide: the montage and the print never contain it, and the framing preview and the TV do not draw it.
+The cut line used by the editor, is y = 620. It falls in the 576–733 gap of the client's 2 tiras artwork and is to be confirmed on a test sheet. A slot that crosses this line does not prevent saving, and the editor shows a warning. On screen it is a solid 2 px white line with a 1 px dark outline, labelled `Linha de corte` in white on a dark tag, so it shows on dark and light templates. It is solid and has no transform, so it stays crisp at any window size or zoom. The stroke is a white border over a white background: the background fills the pixel the border can lose at 125% display scale, and Windows high-contrast mode (forced colors), which repaints backgrounds and drops shadows, still draws the border in the system text color. It is only an editor guide: the montage and the print never contain it, and the framing preview and the TV do not draw it.
 
 ### Editor model
 
-**Standard boxes (guides).** `guideBoxes(mode)` (`src/shared/layout/guides.ts`, unit-tested) is the seed of the mode as axis-aligned rounded rectangles. `SheetGuides` (`features/layout`) draws them as gray dashed SVG rectangles over the template and under the cards, in the editor and on the create-event preview. They never take the pointer and do not follow the cards. With no template, both surfaces show a white sheet.
+**Standard boxes (guides).** `guideBoxes()` (`src/shared/layout/guides.ts`, unit-tested) is the seed as axis-aligned rounded rectangles. `SheetGuides` (`features/layout`) draws them as gray dashed SVG rectangles over the template and under the cards, in the editor and on the create-event preview. They never take the pointer and do not follow the cards. With no template, both surfaces show a white sheet.
 
 Left and Top are the top-left corner of the rectangle before rotation. Width and Height do not swap when the angle changes. Rotation is around the center. The panel shows these numbers as integers.
 
@@ -254,18 +252,18 @@ In the current app, Angle 270 with 500×281 draws a tall slot, and Angle 0 draws
 
 A slot's `photo` is 1, 2, 3 or `null` (`Nenhuma` in the panel). The montage skips a `null` slot, so the template shows there.
 
-A slot may carry `radius` (sheet pixels, default 0): the corner radius of the artwork's photo box. The client's 2 tiras boxes are black rounded rectangles of about 33 px (31.1 to 35.3 px, measured from the anti-aliased coverage of all 20 corners), and the seed uses 30 px (`CLIENT_BOX_RADIUS`). Clipping 1 px under the tightest corner keeps the photo's anti-aliased edge past the black curve everywhere. The boxes' right edge is also anti-aliased (a 35% black column past the measured width), so the seed bleeds 1 px past each side edge (`CLIENT_BOX_BLEED`), keeping integer numbers and the same centers. A render test over the client artwork counts zero dark pixels in every box, no gray pixel just inside or outside any edge, and white paper at each box's corner pixel. `print.spec.ts` runs a full round over the same artwork (`e2e/fixtures/client-2tiras-1844x1240.png`); with `FOTOMAGICA_SAMPLE_OUT=<file.png>` it also writes the montage, for showing the owner. The alternative, a square photo covering the box, would put square photo corners on the white paper outside the rounded box. The panel does not show the radius; editing a slot keeps it, and `Restaurar padrão` brings it back. A layout saved before the client seed has no radius and stays square. The 1-strip seed carries the same 30 px radius: the artwork usually has no boxes, so these rounded boxes are the standard ones.
+A slot may carry `radius` (sheet pixels, default 0): the corner radius of the artwork's photo box. The client's 2 tiras boxes are black rounded rectangles of about 33 px (31.1 to 35.3 px, measured from the anti-aliased coverage of all 20 corners), and the seed uses 30 px (`CLIENT_BOX_RADIUS`). Clipping 1 px under the tightest corner keeps the photo's anti-aliased edge past the black curve everywhere. The boxes' right edge is also anti-aliased (a 35% black column past the measured width), so the seed bleeds 1 px past each side edge (`CLIENT_BOX_BLEED`), keeping integer numbers and the same centers. A render test over the client artwork counts zero dark pixels in every box, no gray pixel just inside or outside any edge, and white paper at each box's corner pixel. `print.spec.ts` runs a full round over the same artwork (`e2e/fixtures/client-2tiras-1844x1240.png`); with `FOTOMAGICA_SAMPLE_OUT=<file.png>` it also writes the montage, for showing the owner. The alternative, a square photo covering the box, would put square photo corners on the white paper outside the rounded box. The panel does not show the radius; editing a slot keeps it, and `Restaurar padrão` brings it back. A layout saved before the client seed has no radius and stays square.
 
 ![Figure 4 — Selected slot with dashed red border](assets/briefing/image4.png)
 
 ## 7. Fluid editor and snap
 
-The editor has a mode selector. `two-strips` shows the five slots and the cut line. `one-strip` shows the three. The gestures below apply to both. Webcam Photobooth's freezing comes from redoing the whole layout, or from talking to the process, on every mouse move. The new editor handles the gesture like this:
+The editor shows the five slots and the cut line. Webcam Photobooth's freezing comes from redoing the whole layout, or from talking to the process, on every mouse move. The new editor handles the gesture like this:
 
 - `pointerdown` on the slot or the handle stores the origin
 - `pointermove` updates a ref and writes directly to the DOM transform and to the `value` of the Left, Top, Angle, Width and Height fields, in the same frame (`paintSlot` in `features/layout/utils/livePaint.ts`). Typing in a number field moves the card through the same path; Enter or blur commits
 - There is no `invoke` and no disk write while the button is held
-- `pointerup` commits the React state and calls `layout:save` once, writing only the layout that is on screen (`two-strips` or `one-strip`)
+- `pointerup` commits the React state and calls `layout:save` once, writing only the layout that is on screen
 
 Handles: northwest, north, northeast, east, southeast, south, southwest, west, at the corners and at the midpoints of the edges of the already rotated rectangle. The rotation handle sits outside the middle of the bottom edge, connected to the center by a dashed rod. In the current editor's video, with the slot upright, this rod points down and the number rotates with the slot.
 
@@ -275,16 +273,16 @@ Snap is pure, in `src/shared/layout/snap.ts`: `snapMove(draft, others, { mode, a
 | --- | --- |
 | Sheet | x = 0 and 1844, y = 0 and 1240, center x = 922, y = 620 |
 | Print margin | x = 22 and 1822, y = 20 and 1220 |
-| Cut | y = 620, only in the 2-strip layout |
+| Cut | y = 620 |
 | Other slots | edges and center of the already rotated rectangle |
 
-The slot's edges (of its rotated bounds) snap to edge targets: sheet edges, margins, the cut line and the other slots' edges. Its center snaps to center targets: the sheet center and the other slots' centers. That is why, in 1 tira, a slot edge at y = 620 does not snap (the cut line is not a target there) while a slot centered on the sheet still does. A resize snaps only the dragged edges, and only when the angle is a quarter turn; a tilted slot resizes freely.
+The slot's edges (of its rotated bounds) snap to edge targets: sheet edges, margins, the cut line and the other slots' edges. Its center snaps to center targets: the sheet center and the other slots' centers. A resize snaps only the dragged edges, and only when the angle is a quarter turn; a tilted slot resizes freely.
 
 The tolerance is 8 px in sheet space, not screen pixels. Rotation also snaps to 0, 90, 180 and 270 within 4°. Alt held returns the draft unchanged. The unit test covers snapping, not snapping and Alt.
 
 Minimum slot size: 40×40 px, so the handle does not invert the rectangle.
 
-The sheet sits in a scrollable viewport with its own zoom (`ZoomableSheet`, pure math in `features/layout/utils/canvasZoom.ts`): 100% fits the whole sheet and Ctrl + wheel zooms toward the cursor by 1.25× steps up to 400% and back to 100% (that wheel is not the app zoom). There are no zoom buttons, so the sheet gets the room. The editor is a dense desktop tool: a narrow numbers table (28 px fields, 13 px text) and 32 px buttons (`Button size="sm"`) for the mode toggle, `Desfazer`, `Refazer`, `Restaurar padrão` and `Concluir`. The sheet is laid out at `fit × zoom` CSS pixels, never a CSS transform, so the pointer-to-sheet conversion and the 8 px snap tolerance stay exact at any zoom. When zoomed, dragging the background or the middle button pans; the cards keep their own gestures. The standard boxes of the mode are drawn grey under the cards, since artwork often has no boxes.
+The sheet sits in a scrollable viewport with its own zoom (`ZoomableSheet`, pure math in `features/layout/utils/canvasZoom.ts`): 100% fits the whole sheet and Ctrl + wheel zooms toward the cursor by 1.25× steps up to 400% and back to 100% (that wheel is not the app zoom). There are no zoom buttons, so the sheet gets the room. The editor is a dense desktop tool: a narrow numbers table (28 px fields, 13 px text) and 32 px buttons (`Button size="sm"`) for `Desfazer`, `Refazer`, `Restaurar padrão` and `Concluir`. The sheet is laid out at `fit × zoom` CSS pixels, never a CSS transform, so the pointer-to-sheet conversion and the 8 px snap tolerance stay exact at any zoom. When zoomed, dragging the background or the middle button pans; the cards keep their own gestures. The standard boxes are drawn grey under the cards, since artwork often has no boxes.
 
 Every commit (a released gesture, a confirmed number, a photo choice, `Restaurar padrão`, Undo, Redo) is one history step of the layout on screen and one `layout:save` (cards) or `boxes:save` (gray boxes), or both when both changed. The cards and the gray boxes share one history (a box is an unrotated, photo-less slot with id `box:<slot id>`). With a gray box selected, the boxes sit above the cards and the cards fade and let the pointer through; the `Fotos` / `Quadros cinza` switch picks which ones the pointer moves. While a card or a box is dragged or resized, pink alignment guides (`alignmentGuides`, drawn straight in the DOM by `paintGuides`) mark every line its edges or center sit on: the sheet edges and center, the margins, the cut line and the other items' edges and centers, the same pairs it snaps to; Alt hides them. The gray boxes' table has a `Radius` column: the corner radius the photos are clipped to on the print, live on the box. While the boxes are being edited they show light gray with a solid white edge, so they stand out on any template. Each card's number always stands upright, whatever the card's angle (the camera stands vertical, so the person does too). The history lives in the editor only (up to 100 steps) and is not saved. The operator window has no menu (`removeMenu`): with Electron's default menu, releasing Alt would reveal the menu bar and shift the editor in the middle of a gesture.
 
@@ -302,8 +300,8 @@ Unlike the slot editor, framing does go to main during the gesture, because the 
 
 | Data | Location |
 | --- | --- |
-| Both layouts, both templates, webcam values, the controls the camera last advertised, the laptop zoom and the photo-download settings (§17) | `app.getPath('userData')/config.json` |
-| Each mode's template file (`two-strips.png` or `.jpg`, `one-strip.…`) | `app.getPath('userData')/templates/` |
+| The layout, the template, webcam values, the controls the camera last advertised, the laptop zoom and the photo-download settings (§17) | `app.getPath('userData')/config.json` |
+| The template file (`two-strips.png` or `.jpg`) | `app.getPath('userData')/templates/` |
 | JPG montage | `app.getPath('desktop')/<event name>/HH-mm-ss.jpg` |
 | Auto-update log (§11) | `app.getPath('userData')/logs/updater.log` |
 | DS-RX1 print log (§10): each print sent and the helper's stderr | `app.getPath('userData')/logs/print.log` |
@@ -315,14 +313,13 @@ File time: local time, 24 h, `HH-mm-ss.jpg`. A collision in the same second appe
 
 The round (three JPEGs and the framings) lives in main's memory. There is no draft. Closing the process before `Imprimir` loses the round.
 
-The JSON is read with Zod. A missing or invalid file falls back to the two PRD seeds and an empty webcam, without breaking startup. An invalid layout does not erase the other.
+The JSON is read with Zod. A missing or invalid file falls back to the PRD seed and an empty webcam, without breaking startup.
 
 ## 10. Printing
 
 Only `src/main/print/` knows the driver, dialog or simulation. React asks for `printer:status` and `session:print`.
 
 ```ts
-type PrintMode = 'two-strips' | 'one-strip'
 
 type PrinterStatus =
   | { kind: 'ready' }
@@ -337,8 +334,6 @@ type PrinterStatus =
 type PrintTicket = {
   jpegPath: string
   copies: number
-  mode: PrintMode
-  cut: boolean
 }
 
 type PrintResult =
@@ -362,17 +357,16 @@ Two implementations of the same interface:
 
 Real printing is silent, with no Windows dialog and no "printing page" window. Paper 6.00" × 4.00" (152 × 102 mm), 300 DPI, Portrait orientation, same as figure 10. The bitmap is not rotated again.
 
-**Printer screen** (home page, `Impressora` · `Configurar`, `PrinterSettingsCard`). The operator chooses the 2" cut per mode (default: on in 2 tiras, off in 1 tira) and whether the app puts the queue's Windows printing preferences back after each print (default: on, so other programs on the laptop keep printing as before). Both are saved in `config.json` (`printer`, `printer:save-settings`) and read at every print (`withPrinterSettings`). `Ler impressora` (`printer:inspect`, also on opening the panel) shows the queue and the paper, orientation and cut its saved preferences select, in the driver's own words; it prints nothing and changes nothing (helper action `preferences`). The page is still never rotated or stretched.
+**Printer screen** (home page, `Impressora` · `Configurar`, `PrinterSettingsCard`). `Ler impressora` (`printer:inspect`, also on opening the panel) shows the queue and the paper, orientation and cut its saved preferences select, in the driver's own words; it prints nothing and changes nothing (helper action `preferences`). The page is still never rotated or stretched.
 
-The 2" cut is the flag the driver shows as `2inch cut`: `Disable` or `Enable (Printer V.1.10 or later)`. It is a private driver setting, not a standard DEVMODE field. That rules out Electron's `webContents.print({ silent: true, deviceName })`: it can choose the queue, the paper and the orientation, but not a private driver option. The app therefore prints through the Windows **Print Schema**, where the driver publishes every option, private ones included:
+The 2" cut is the flag the driver shows as `2inch cut`. It is set in the driver's Printing Preferences in Windows, and the app never changes it. The app prints silently on those saved preferences:
 
 1. Main keeps one **Windows PowerShell 5.1** process alive (`src/main/print/dnp/dnp-helper.ps1`, bundled with Vite `?raw`, written to `userData/helpers/` at the first request and started with `-EncodedCommand`, which the execution policy does not block). PowerShell 5.1 and .NET Framework's `System.Printing` ship with Windows 10 and 11: nothing is installed, nothing needs the network, nothing is compiled at runtime. Requests and answers are one JSON line each (`dnp/protocol.ts`), in ASCII, so an accented event folder survives any console code page. A request that times out kills the helper; the next one starts a new one
 2. `list`: every local queue with its `PRINTER_STATUS` bits and the "use printer offline" switch. Main picks the first queue whose name contains `DS-RX1` (`dnp/spooler.ts`)
-3. `capabilities`: the queue's PrintCapabilities as features and options. Main chooses, in tested TypeScript (`dnp/capabilities.ts`): the cut feature (named like `2inch cut`, or else the single private feature mentioning "cut"), its `Enable…` or `Disable` option, the `PageMediaSize` option within 5 mm of 6×4 (by size, not name), `psk:Portrait`, and the 300×300 `PageResolution` option when the driver names one. Cached until a print fails
-4. `print`: the helper merges those options into the queue's user ticket with `MergeAndValidatePrintTicket`, then reads back the validated ticket. If the driver changed the cut, the paper or the orientation while resolving conflicts, nothing is spooled and the answer says which. Otherwise it saves that ticket as the queue's printing preferences for this Windows user (`UserPrintTicket` + `Commit`, the same as picking the options in the driver dialog) and prints the JPG with `System.Drawing.Printing` on those preferences. A DEVMODE handed to `System.Drawing` (`SetHdevmode`) reached the DS-RX1 without the cut and the sheet came out whole, so that path is only the fallback when Windows refuses to save the preferences. The paper is the wide `PC (6x4)`, never the tall `PR (4x6)` of the same size nor an `x 2` split (`chooseMedia`). Printing uses `System.Drawing.Printing`: `StandardPrintController`, one page per copy in a single job, the image covering the page from the physical corner. If the page the driver gives is the other way round from the 1844×1240 bitmap, it stops instead of rotating or stretching
+3. `capabilities`: the queue's PrintCapabilities as features and options. The app reads them to name the saved preferences on the printer screen (`dnp/capabilities.ts`). Cached until a print fails
+4. `print`: the helper prints the JPG with `System.Drawing.Printing` on the queue's saved preferences: `StandardPrintController`, one page per copy in a single job, the image covering the page from the physical corner. If the page the driver gives is the other way round from the 1844×1240 bitmap, it stops instead of rotating or stretching.
 
-- In `two-strips` main requests `Enable` and composes the five slots over that mode's template. If the driver does not offer or does not keep the cut on, the result is `cut-unavailable` and the UI does not treat the sheet as printed.
-- In `one-strip` main requests `Disable` and composes the three slots over that mode's template, filling the 1844×1240 sheet. There is no blank half and no 6×2 paper. If the driver does not offer or does not keep the cut off, the result is also `cut-unavailable`: the sheet must not come out cut by mistake.
+- Main composes the five slots over the template. With the driver's 2" cut on, the sheet comes out as two strips.
 
 ![Figure 11 — 2inch cut in the DS-RX1 driver](assets/briefing/image2.png)
 
@@ -403,7 +397,7 @@ Other options visible in the driver (border, glossy overcoat, print re-try, page
 
 Order of `Imprimir`: compose, write the JPG to the event folder, then send. If sending fails, the file stays and the round remains on the print screen with `Tentar novamente`, which resends that same file. If the write fails, there is no printing and the screen does not announce success.
 
-Copies: the ticket carries 1 to 10, a ceiling approved by the owner. Each copy is one 6×4 sheet. In `two-strips` the blade splits the sheet. In `one-strip` the sheet comes out whole, with the three photos.
+Copies: the ticket carries 1 to 10, a ceiling approved by the owner. Each copy is one 6×4 sheet. With the driver's 2" cut on, the blade splits the sheet.
 
 ## 11. Update and signing
 
@@ -466,7 +460,7 @@ Pure rules, next to the file, in Vitest:
 - folder name and `HH-mm-ss` name
 - template size
 - `cover` fit with a bar at the top (RF08)
-- ticket mapping: `two-strips` requests cut on, `one-strip` requests cut off and composes three slots over the whole sheet
+- ticket mapping: the ticket carries the JPG path and the copies
 - DS-RX1 queue choice, spooler flags to printer status, the cut / 6×4 / Portrait / 300 DPI choice from PrintCapabilities, the helper line protocol and process bridge, and `WindowsDnpPrinter` against a fake helper (refusals before spooling, cut changed by the driver, spool error with and without a flag)
 
 E2E, in `e2e/`, one spec per flow, on real Electron:
@@ -493,7 +487,7 @@ oxlint, minimal configuration: plugins `react`, `typescript` and `import`; categ
 src/
   shared/                no React and no Electron
     ipc/                 channel names, Zod schemas and the invoke contract
-    layout/              modes, seeds, slot geometry, editor gestures and snap
+    layout/              seeds, slot geometry, editor gestures and snap
     capture/             rotation, mirror, cover
     files/               folder name and HH-mm-ss
     round.ts             timer options and copies
@@ -509,7 +503,7 @@ src/
     compose/             sharp shell around renderSheet
     print/               types.ts, SimulatedPrinter.ts, WindowsDnpPrinter.ts, monitor.ts
       dnp/               spooler flags, PrintCapabilities choice, helper protocol and bridge, dnp-helper.ps1
-    persist/             config.json and the per-mode templates
+    persist/             config.json and the template
     updater/             startup check gating (policy.ts), status reducer, updater.log
     gallery/             the event folder's montages by name, thumbnails
   preload/
@@ -520,7 +514,7 @@ src/
     guest.html
     app/                 laptop routes and TV shell
     features/
-      events/            create event, name, mode template, 2 tiras or 1 tira
+      events/            create event, name, template
       layout/            editor and handles
       session/           laptop event screen: montage preview, framing and round controls
       camera/            TV: live view, shutter, timer. Laptop: TV and camera status

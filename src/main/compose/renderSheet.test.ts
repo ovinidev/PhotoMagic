@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { ONE_STRIP_SEED, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoInBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
+import { TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoInBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
 import { PREVIEW_WIDTH, composeSheet, renderFramedPhotos, renderSheet } from './renderSheet'
 
 type Rgb = [number, number, number]
@@ -61,11 +61,11 @@ describe('renderSheet (RF08, RF12)', () => {
   it('prints the same sheet with the bottom cards standing (Angle 270) as lying (Angle 0)', async () => {
     const tpl = await template()
     const photos = await allPhotos()
-    const standing = await sharp(await renderSheet({ mode: 'two-strips', template: tpl, slots: TWO_STRIPS_SEED, photos }, { kind: 'montage' })).raw().toBuffer()
-    const lying = await sharp(await renderSheet({ mode: 'two-strips', template: tpl, slots: LANDSCAPE_BOTTOM, photos }, { kind: 'montage' })).raw().toBuffer()
+    const standing = await sharp(await renderSheet({ template: tpl, slots: TWO_STRIPS_SEED, photos }, { kind: 'montage' })).raw().toBuffer()
+    const lying = await sharp(await renderSheet({ template: tpl, slots: LANDSCAPE_BOTTOM, photos }, { kind: 'montage' })).raw().toBuffer()
     // The same crop, up to a pixel of rounding where the photo's bar meets its body: well under 1 % of
     // the two bottom boxes differs, and nothing outside them.
-    const [, , , b1, b2] = guideBoxes('two-strips')
+    const [, , , b1, b2] = guideBoxes()
     const inBottom = (x: number, y: number) => [b1!, b2!].some(({ rect }) => x >= rect.left && x < rect.left + rect.width && y >= rect.top && y < rect.top + rect.height)
     let different = 0
     let outside = 0
@@ -79,16 +79,14 @@ describe('renderSheet (RF08, RF12)', () => {
   })
 
   it('writes a 1844×1240 JPEG at 300 DPI', async () => {
-    const jpeg = await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos() }, { kind: 'montage' })
+    const jpeg = await renderSheet({ template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos() }, { kind: 'montage' })
     const meta = await sharp(jpeg).metadata()
     expect(meta).toMatchObject({ format: 'jpeg', width: 1844, height: 1240, density: 300 })
   })
 
-  it.each([
-    ['two-strips', LANDSCAPE_BOTTOM.slice(0, 3)],
-    ['one-strip', ONE_STRIP_SEED],
-  ] as const)('keeps the vertical sheet slots upright, bar on top, in %s', async (mode, slots) => {
-    const jpeg = await renderSheet({ mode, template: await template(), slots, photos: await allPhotos() }, { kind: 'montage' })
+  it('keeps the vertical sheet slots upright, bar on top', async () => {
+    const slots = LANDSCAPE_BOTTOM.slice(0, 3)
+    const jpeg = await renderSheet({ template: await template(), slots, photos: await allPhotos() }, { kind: 'montage' })
     const at = await pixels(jpeg)
     for (const slot of slots) {
       const box = visible(slot)
@@ -105,9 +103,9 @@ describe('renderSheet (RF08, RF12)', () => {
   })
 
   it('prints both bottom photos head-left so they stand upright on the cut strip', async () => {
-    const jpeg = await renderSheet({ mode: 'two-strips', template: await template(), slots: TWO_STRIPS_SEED, photos: await allPhotos() }, { kind: 'montage' })
+    const jpeg = await renderSheet({ template: await template(), slots: TWO_STRIPS_SEED, photos: await allPhotos() }, { kind: 'montage' })
     const at = await pixels(jpeg)
-    for (const { rect: box, id } of guideBoxes('two-strips').slice(3)) {
+    for (const { rect: box, id } of guideBoxes().slice(3)) {
       const y = box.top + box.height / 2
       expect(near(at(box.left + box.width * 0.05, y), BAR), id + ' head').toBe(true)
       expect(near(at(box.left + box.width * 0.95, y), BODY[id === 'bottom-1' ? 1 : 2]), id + ' feet').toBe(true)
@@ -115,7 +113,7 @@ describe('renderSheet (RF08, RF12)', () => {
   })
 
   it('leaves the template visible where a photo is still missing', async () => {
-    const jpeg = await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos: { 1: await capture(1) } }, { kind: 'montage' })
+    const jpeg = await renderSheet({ template: await template(), slots: LANDSCAPE_BOTTOM, photos: { 1: await capture(1) } }, { kind: 'montage' })
     const at = await pixels(jpeg)
     const top3 = visible(LANDSCAPE_BOTTOM[2]!)
     expect(near(at(top3.left + top3.width / 2, top3.top + top3.height / 2), GRAY)).toBe(true)
@@ -124,17 +122,12 @@ describe('renderSheet (RF08, RF12)', () => {
   })
 
   it('leaves a slot set to Nenhuma empty, showing the template', async () => {
-    const slots = ONE_STRIP_SEED.map((slot) => (slot.id === 'photo-2' ? { ...slot, photo: null } : slot))
-    const jpeg = await renderSheet({ mode: 'one-strip', template: await template(), slots, photos: await allPhotos() }, { kind: 'montage' })
-    const at = await pixels(jpeg)
-    expect(near(at(922, 1000), GRAY)).toBe(true)
-    expect(near(at(322, 1000), BODY[1])).toBe(true)
-  })
-
-  it('fills the one-strip sheet with no white half', async () => {
-    const jpeg = await renderSheet({ mode: 'one-strip', template: await template(), slots: ONE_STRIP_SEED, photos: await allPhotos() }, { kind: 'montage' })
-    const at = await pixels(jpeg)
-    for (const x of [322, 922, 1522]) expect(near(at(x, 1000), [255, 255, 255])).toBe(false)
+    const slots = LANDSCAPE_BOTTOM.map((slot) => (slot.id === 'top-2' ? { ...slot, photo: null } : slot))
+    const at = await pixels(await renderSheet({ template: await template(), slots, photos: await allPhotos() }, { kind: 'montage' }))
+    const empty = visible(LANDSCAPE_BOTTOM[1]!)
+    const filled = visible(LANDSCAPE_BOTTOM[0]!)
+    expect(near(at(empty.left + empty.width / 2, empty.top + empty.height * 0.8), GRAY)).toBe(true)
+    expect(near(at(filled.left + filled.width / 2, filled.top + filled.height * 0.8), BODY[1])).toBe(true)
   })
 
   it('frames one slot without moving it or the other slot of the same capture (RF09)', async () => {
@@ -142,8 +135,8 @@ describe('renderSheet (RF08, RF12)', () => {
     const bottom1 = LANDSCAPE_BOTTOM[3]!
     // Pan toward the head: the bar extends farther right in Baixo 1.
     const framings = { 'bottom-1': { zoom: 1, panX: -1, panY: 0, rotation: 0 } }
-    const at = await pixels(await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos, framings }, { kind: 'montage' }))
-    const baseline = await pixels(await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos }, { kind: 'montage' }))
+    const at = await pixels(await renderSheet({ template: await template(), slots: LANDSCAPE_BOTTOM, photos, framings }, { kind: 'montage' }))
+    const baseline = await pixels(await renderSheet({ template: await template(), slots: LANDSCAPE_BOTTOM, photos }, { kind: 'montage' }))
     const x = bottom1.left + 270
     const y = bottom1.top + bottom1.height / 2
     expect(near(baseline(x, y), BODY[1])).toBe(true)
@@ -156,7 +149,7 @@ describe('renderSheet (RF08, RF12)', () => {
   it('rotates the photo inside the slot and leaves no template corner showing (RF09)', async () => {
     const bottom1 = LANDSCAPE_BOTTOM[3]!
     const framings = { 'bottom-1': { zoom: 1, panX: 0, panY: 0, rotation: 15 } }
-    const at = await pixels(await renderSheet({ mode: 'two-strips', template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos(), framings }, { kind: 'montage' }))
+    const at = await pixels(await renderSheet({ template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos(), framings }, { kind: 'montage' }))
     // Probed just inside the seed's rounded corner (radius 30: the arc is 9 px in along the diagonal).
     for (const [x, y] of [
       [bottom1.left + 12, bottom1.top + 12],
@@ -171,7 +164,7 @@ describe('renderSheet (RF08, RF12)', () => {
   })
 
   it('renders the preview from the same composition, scaled down', async () => {
-    const preview = await renderSheet({ mode: 'one-strip', template: null, slots: ONE_STRIP_SEED, photos: await allPhotos() }, { kind: 'preview' })
+    const preview = await renderSheet({ template: null, slots: TWO_STRIPS_SEED, photos: await allPhotos() }, { kind: 'preview' })
     const meta = await sharp(preview).metadata()
     expect(meta).toMatchObject({ format: 'jpeg', width: PREVIEW_WIDTH, height: Math.round((PREVIEW_WIDTH * 1240) / 1844) })
   })
@@ -181,7 +174,7 @@ describe('renderSheet (RF08, RF12)', () => {
       'top-1': { zoom: 1.6, panX: 0.4, panY: -0.3, rotation: 12 },
       'bottom-2': { zoom: 2, panX: -0.5, panY: 0.5, rotation: -30 },
     }
-    const input = { mode: 'two-strips' as const, template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos(), framings }
+    const input = { template: await template(), slots: LANDSCAPE_BOTTOM, photos: await allPhotos(), framings }
     const full = await composeSheet(input)
     const half = await composeSheet(input, PREVIEW_WIDTH / 1844)
     expect(half.info).toMatchObject({ width: 922, height: 620 })
@@ -194,17 +187,16 @@ describe('renderSheet (RF08, RF12)', () => {
 })
 
 describe('renderFramedPhotos (DESIGN §17)', () => {
-  it.each([
-    ['two-strips', TWO_STRIPS_SEED, { 'top-1': { zoom: 1.6, panX: 0.4, panY: -0.3, rotation: 12 }, 'bottom-1': { zoom: 3, panX: -1, panY: 0, rotation: 0 } }],
-    ['one-strip', ONE_STRIP_SEED, { 'photo-2': { zoom: 2, panX: -0.5, panY: 0.5, rotation: -20 } }],
-  ] as const)('cuts each %s capture as its first slot shows it on the montage, without the template', async (mode, slots, framings) => {
-    const input = { mode, template: await template(), slots, photos: await allPhotos(), framings }
+  it('cuts each capture as its first slot shows it on the montage, without the template', async () => {
+    const slots = TWO_STRIPS_SEED
+    const framings = { 'top-1': { zoom: 1.6, panX: 0.4, panY: -0.3, rotation: 12 }, 'bottom-1': { zoom: 3, panX: -1, panY: 0, rotation: 0 } }
+    const input = { template: await template(), slots, photos: await allPhotos(), framings }
     const sheet = await pixels(await renderSheet(input, { kind: 'montage' }))
     const framed = await renderFramedPhotos(input)
     expect(framed.map(([index]) => index)).toEqual([1, 2, 3])
     for (const [index, jpeg] of framed) {
-      // The capture's first slot: in 2 tiras the top one, so Baixo 1's own framing is not used.
-      const box = guideBoxes(mode)[slots.findIndex((slot) => slot.photo === index)]!.rect
+      // The capture's first slot: the top one, so Baixo 1's own framing is not used.
+      const box = guideBoxes()[slots.findIndex((slot) => slot.photo === index)]!.rect
       const meta = await sharp(jpeg).metadata()
       expect([meta.width, meta.height, meta.density]).toEqual([Math.round(box.width), Math.round(box.height), 300])
       const photo = await pixels(jpeg)
@@ -223,7 +215,7 @@ describe('renderFramedPhotos (DESIGN §17)', () => {
 describe('renderFramedPhotos when a capture shows only in a bottom box', () => {
   it('turns the head-left cut back upright', async () => {
     const slots = TWO_STRIPS_SEED.map((slot) => (slot.id === 'top-1' ? { ...slot, photo: null } : slot))
-    const first = (await renderFramedPhotos({ mode: 'two-strips', template: null, slots, photos: await allPhotos() })).find(([index]) => index === 1)
+    const first = (await renderFramedPhotos({ template: null, slots, photos: await allPhotos() })).find(([index]) => index === 1)
     const meta = await sharp(first![1]).metadata()
     expect([meta.width, meta.height]).toEqual([402, 602])
     // The light bar marks the head: on top once upright.
@@ -240,7 +232,7 @@ describe('renderSheet over the client 2 tiras artwork', () => {
   const ink = ([r, g, b]: Rgb) => Math.abs(r - g) < 14 && Math.abs(g - b) < 14 && r < 225
 
   it('fills every black photo box: no black corner or edge shows, the art around stays', async () => {
-    const jpeg = await renderSheet({ mode: 'two-strips', template: await readFile(CLIENT), slots: LANDSCAPE_BOTTOM, photos: await allPhotos() }, { kind: 'montage' })
+    const jpeg = await renderSheet({ template: await readFile(CLIENT), slots: LANDSCAPE_BOTTOM, photos: await allPhotos() }, { kind: 'montage' })
     const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true })
     const at = (x: number, y: number): Rgb => {
       const i = (y * info.width + x) * info.channels
@@ -338,9 +330,9 @@ describe('renderSheet keeps each photo inside its slot (RF09, DESIGN §8)', PIXE
   it('leaves every pixel outside the slots equal to the template when photos are moved, zoomed and turned', async () => {
     const tpl = await stripes()
     const photo = await gradient()
-    const empty = await sharp(await renderSheet({ mode: 'two-strips', template: tpl, slots: LANDSCAPE_BOTTOM, photos: {} }, { kind: 'montage' })).raw().toBuffer()
+    const empty = await sharp(await renderSheet({ template: tpl, slots: LANDSCAPE_BOTTOM, photos: {} }, { kind: 'montage' })).raw().toBuffer()
     const framed = await sharp(
-      await renderSheet({ mode: 'two-strips', template: tpl, slots: LANDSCAPE_BOTTOM, photos: { 1: photo, 2: photo, 3: photo }, framings: moved }, { kind: 'montage' }),
+      await renderSheet({ template: tpl, slots: LANDSCAPE_BOTTOM, photos: { 1: photo, 2: photo, 3: photo }, framings: moved }, { kind: 'montage' }),
     )
       .raw()
       .toBuffer()
@@ -362,9 +354,9 @@ describe('renderSheet keeps each photo inside its slot (RF09, DESIGN §8)', PIXE
 
   it('draws each photo exactly where the shared placement (the laptop CSS transform) puts it', async () => {
     const photo = await gradient()
-    const at = await pixels(await renderSheet({ mode: 'two-strips', template: await stripes(), slots: LANDSCAPE_BOTTOM, photos: { 1: photo, 2: photo, 3: photo }, framings: moved }, { kind: 'montage' }))
+    const at = await pixels(await renderSheet({ template: await stripes(), slots: LANDSCAPE_BOTTOM, photos: { 1: photo, 2: photo, 3: photo }, framings: moved }, { kind: 'montage' }))
     for (const [index, card] of LANDSCAPE_BOTTOM.entries()) {
-      const { slot, framing } = photoInBox('two-strips', card, index, moved[card.id]!)!
+      const { slot, framing } = photoInBox(card, index, moved[card.id]!)!
       const placement = photoPlacement(planSlot(slot, GRADIENT, framing))
       const radians = (-placement.rotation * Math.PI) / 180
       const center = slotCenter(slot)
@@ -444,9 +436,9 @@ describe('renderSheet clips every photo to its fixed gray box (DESIGN §6)', PIX
     const tpl = await stripes()
     const photo = await gradient()
     const framings = { 'top-1': { zoom: 2, panX: 1, panY: -1, rotation: 20 } }
-    const empty = (await composeSheet({ mode: 'two-strips', template: tpl, slots, photos: {} })).data
-    const sheet = await composeSheet({ mode: 'two-strips', template: tpl, slots, photos: { 1: photo, 2: photo, 3: photo }, framings })
-    const boxes = guideBoxes('two-strips')
+    const empty = (await composeSheet({ template: tpl, slots, photos: {} })).data
+    const sheet = await composeSheet({ template: tpl, slots, photos: { 1: photo, 2: photo, 3: photo }, framings })
+    const boxes = guideBoxes()
     let outside = 0
     let inside = 0
     const leaks: string[] = []

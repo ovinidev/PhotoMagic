@@ -1,7 +1,7 @@
 import logoUrl from '@brand/logo.png'
 import { CameraAlert } from '@renderer/features/camera'
 import { PrinterAlert } from '@renderer/features/print'
-import { EndEventButton, RoundScreen, SESSION_COPY } from '@renderer/features/session'
+import { EndEventButton, RoundScreen } from '@renderer/features/session'
 import { useSessionState } from '@renderer/shared/hooks/useSessionState'
 import type { UpdateStatus } from '@shared/ipc'
 import { useAppVersion, type AppVersionState } from './hooks/useAppVersion'
@@ -74,7 +74,6 @@ export function OperatorApp() {
         <div className="flex h-14 shrink-0 items-center gap-4 px-8">
           <p data-testid="event-title" className="flex min-w-0 items-baseline gap-3 truncate">
             <span className="font-display truncate text-2xl text-ink">{session.name}</span>
-            <span className="eyebrow">{SESSION_COPY.modes[session.mode]}</span>
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-4 text-[13px] text-ink-soft">
             <UpdateLabel status={update} />

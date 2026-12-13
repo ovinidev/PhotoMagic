@@ -1,18 +1,16 @@
 import { PRINT_MARGIN, SHEET } from '../constants'
 import { nearestQuarterTurn, normalizeAngle, slotBounds, type Rect } from './geometry'
 import { HANDLE_SIGNS, rotateVector, type ResizeHandle } from './gesture'
-import { CUT_LINE_Y, type PrintMode, type Slot } from './types'
+import { CUT_LINE_Y, type Slot } from './types'
 
 /**
  * Editor snap (PRD §4.11, RF03; DESIGN §7). Pure: `snapMove`, `snapResize` and `snapAngle` take the
  * draft of the gesture and return the draft to show. Alt held returns the draft unchanged.
  *
  * Targets, on the slot as the sheet shows it (its rotated bounds):
- * - edges of the slot snap to the sheet edges, the print margins, the edges of the other slots and,
- *   only in the 2-strip layout, the cut line;
+ * - edges of the slot snap to the sheet edges, the print margins, the edges of the other slots and
+ *   the cut line;
  * - the center of the slot snaps to the sheet center and to the centers of the other slots.
- * In 1 tira the cut line is not a target: a slot edge at y = 620 stays where the pointer left it,
- * even though the sheet center (a center target) is also at y = 620.
  */
 
 /** Distance, in sheet pixels (not screen pixels), within which a slot snaps (DESIGN §7). */
@@ -20,7 +18,7 @@ export const SNAP_TOLERANCE = 8
 /** Degrees within which the angle snaps to 0, 90, 180 or 270. */
 export const ANGLE_SNAP_TOLERANCE = 4
 
-export type SnapOptions = { mode: PrintMode; alt: boolean }
+export type SnapOptions = { alt: boolean }
 
 export type SnapTargets = {
   edgesX: number[]
@@ -29,11 +27,10 @@ export type SnapTargets = {
   centersY: number[]
 }
 
-/** Every line a slot can snap to, for one layout and the other slots of it. */
-export function snapTargets(mode: PrintMode, others: readonly Slot[]): SnapTargets {
+/** Every line a slot can snap to, for the other slots of the layout. */
+export function snapTargets(others: readonly Slot[]): SnapTargets {
   const edgesX = [0, SHEET.width, PRINT_MARGIN.x, SHEET.width - PRINT_MARGIN.x]
-  const edgesY = [0, SHEET.height, PRINT_MARGIN.y, SHEET.height - PRINT_MARGIN.y]
-  if (mode === 'two-strips') edgesY.push(CUT_LINE_Y)
+  const edgesY = [0, SHEET.height, PRINT_MARGIN.y, SHEET.height - PRINT_MARGIN.y, CUT_LINE_Y]
   const centersX = [SHEET.width / 2]
   const centersY = [SHEET.height / 2]
   for (const other of others) {
@@ -63,7 +60,7 @@ function bestShift(pairs: Array<{ values: number[]; targets: number[] }>): numbe
 /** Moves the dragged slot so its nearest edge or center lands on a target, per axis. */
 export function snapMove(draft: Slot, others: readonly Slot[], options: SnapOptions): Slot {
   if (options.alt) return draft
-  const t = snapTargets(options.mode, others)
+  const t = snapTargets(others)
   const b = slotBounds(draft)
   const dx = bestShift([
     { values: [b.left, b.left + b.width], targets: t.edgesX },
@@ -86,7 +83,7 @@ export function snapResize(draft: Slot, handle: ResizeHandle, others: readonly S
   const turn = nearestQuarterTurn(angle)
   if (Math.abs(angle - turn) > 1e-9 && Math.abs(angle - 360) > 1e-9) return draft
 
-  const t = snapTargets(options.mode, others)
+  const t = snapTargets(others)
   const world = rotateVector(HANDLE_SIGNS[handle], turn)
   const wx = Math.round(world.x)
   const wy = Math.round(world.y)
@@ -129,7 +126,7 @@ export type AlignmentGuides = { x: number[]; y: number[] }
  */
 export function alignmentGuides(slot: Slot, others: readonly Slot[], options: SnapOptions): AlignmentGuides {
   if (options.alt) return { x: [], y: [] }
-  const t = snapTargets(options.mode, others)
+  const t = snapTargets(others)
   const b = slotBounds(slot)
   const on = (values: number[], targets: number[]) => targets.filter((target) => values.some((value) => Math.abs(target - value) < 0.5))
   const unique = (lines: number[]) => [...new Set(lines.map((line) => Math.round(line * 2) / 2))].sort((a, c) => a - c)

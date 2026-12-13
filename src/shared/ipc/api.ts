@@ -1,4 +1,4 @@
-import type { GuideBox, Layouts, PhotoIndex, PrintMode } from '../layout'
+import type { GuideBox, PhotoIndex, Slot } from '../layout'
 import type { PrinterReport } from '../printerSettings'
 import type { CameraPreference } from '../capture'
 import type { WebcamValues } from '../webcam'
@@ -10,7 +10,6 @@ import type {
   CameraSelectionState,
   CameraStatus,
   DisplayState,
-  EventImportInput,
   EventImportResult,
   EventStartInput,
   EventStartResult,
@@ -69,26 +68,26 @@ export type FotomagicaApi = {
     onSelection: (listener: (state: CameraSelectionState) => void) => Unsubscribe
   }
   template: {
-    /** Each mode's stored template, or `null` (PRD §6.1). */
+    /** The stored template, or `null` (PRD §6.1). */
     getAll: () => Promise<Templates>
-    /** Stores a 1844×1240 PNG or JPEG as that mode's template, or says why not (RF01). */
+    /** Stores a 1844×1240 PNG or JPEG as the template, or says why not (RF01). */
     import: (input: TemplateImportInput) => Promise<TemplateImportResult>
   }
   layout: {
-    /** Both saved layouts, or the PRD seeds on first run (RF03). */
-    get: () => Promise<Layouts>
-    /** Writes the layout of one mode only, once per gesture, on release (DESIGN §7). Refused while an event runs. */
+    /** The saved layout, or the PRD seeds on first run (RF03). */
+    get: () => Promise<Slot[]>
+    /** Writes the layout, once per gesture, on release (DESIGN §7). Refused while an event runs. */
     save: (input: LayoutSaveInput) => Promise<LayoutSaveResult>
-    /** Each mode's fixed boxes for its current template, and their defaults (DESIGN §6). */
+    /** The fixed boxes for the current template, and their defaults (DESIGN §6). */
     getBoxes: () => Promise<FixedBoxes>
-    /** Writes one mode's fixed boxes, on release. Refused while an event runs. */
-    saveBoxes: (input: { mode: PrintMode; boxes: GuideBox[] }) => Promise<BoxesSaveResult>
+    /** Writes the fixed boxes, on release. Refused while an event runs. */
+    saveBoxes: (input: { boxes: GuideBox[] }) => Promise<BoxesSaveResult>
   }
   event: {
     /** Checks the name and the template, opens the TV and creates or reuses `Desktop\<name>` (RF01, RF02, RF04). */
     start: (input: EventStartInput) => Promise<EventStartResult>
     /** Picks an existing event folder (starting on Desktop) and resumes it. */
-    import: (input: EventImportInput) => Promise<EventImportResult>
+    import: () => Promise<EventImportResult>
     /** Closes the TV and forgets the unprinted round (RF16). */
     end: () => Promise<SessionState>
   }
@@ -134,7 +133,7 @@ export type FotomagicaApi = {
     list: () => Promise<GalleryList>
     /** One montage, as the file or as a thumbnail. */
     get: (input: GalleryGetInput) => Promise<GalleryImage>
-    /** `Imprimir novamente` from the gallery menu: resends that file, one copy, in the event's mode. */
+    /** `Imprimir novamente` from the gallery menu: resends that file, one copy. */
     reprint: (fileName: string) => Promise<GalleryReprintResult>
     /** Pushed after a montage is written in the event folder. */
     onChanged: (listener: () => void) => Unsubscribe

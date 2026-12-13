@@ -11,7 +11,6 @@ import {
   snapAngle,
   snapMove,
   snapResize,
-  type PrintMode,
   type ResizeHandle,
   type Slot,
 } from '@shared/layout'
@@ -47,7 +46,6 @@ const HANDLE_POSITION: Record<ResizeHandle, { left: string; top: string; cursor:
  * Gestures paint the DOM directly (`paintSlot`) and call `onCommit` once, on release.
  */
 export function SheetCanvas({
-  mode,
   slots,
   boxes,
   selectedId,
@@ -56,7 +54,6 @@ export function SheetCanvas({
   onSelect,
   onCommit,
 }: {
-  mode: PrintMode
   slots: readonly Slot[]
   boxes: readonly Slot[]
   selectedId: string | null
@@ -95,7 +92,7 @@ export function SheetCanvas({
     const point = toSheet(event)
     const delta = { x: point.x - current.start.x, y: point.y - current.start.y }
     const others = [...slots, ...boxes].filter((slot) => slot.id !== current.origin.id)
-    const options = { mode, alt: event.altKey }
+    const options = { alt: event.altKey }
     let draft: Slot
     if (current.kind === 'move') draft = snapMove(moveSlot(current.origin, delta), others, options)
     else if (current.kind === 'resize') draft = snapResize(resizeSlot(current.origin, current.handle, delta), current.handle, others, options)
@@ -116,7 +113,6 @@ export function SheetCanvas({
     else onCommit(current.draft)
   }
 
-  const crossing = mode === 'two-strips'
   const editingBoxes = selectedId !== null && isBoxId(selectedId)
 
   /** The 8 resize handles of the selected card or box. */
@@ -146,11 +142,11 @@ export function SheetCanvas({
     >
       <div className="absolute inset-0 overflow-hidden">
         {templateUrl ? (
-          <img src={templateUrl} alt={LAYOUT_COPY.templateAlt(LAYOUT_COPY.modes[mode])} className="h-full w-full select-none" draggable={false} />
+          <img src={templateUrl} alt={LAYOUT_COPY.templateAlt} className="h-full w-full select-none" draggable={false} />
         ) : (
           // No template: the montage uses a plain white sheet (PRD §6.1), so the editor shows it too.
           <div className="flex h-full w-full items-end justify-center bg-white p-4" data-testid="layout-white-sheet">
-            <p className="text-sm text-ink-soft">{LAYOUT_COPY.noTemplate(LAYOUT_COPY.modes[mode])}</p>
+            <p className="text-sm text-ink-soft">{LAYOUT_COPY.noTemplate}</p>
           </div>
         )}
         {/* Print margins: 22 and 20 px inside the extent (DESIGN §6). */}
@@ -168,14 +164,12 @@ export function SheetCanvas({
             shows on dark and light templates. Solid and untransformed, so it stays crisp at any size or zoom. A white border and
             background: the background fills the pixel the border can lose at 125% display scale, and high-contrast mode,
             which repaints backgrounds and drops shadows, still draws the border in its text color. */}
-        {crossing ? (
-          <div data-testid="cut-line" className="pointer-events-none absolute inset-x-0 -mt-0.5 h-1" style={{ top: `${(CUT_LINE_Y / SHEET.height) * 100}%` }}>
-            <span data-testid="cut-line-stroke" className="absolute inset-x-0 top-px h-0.5 border-t-2 border-white bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.8)]" />
-            <span className="absolute right-2 bottom-full mb-px rounded bg-black/75 px-1.5 text-[11px] leading-4 font-medium text-white">
-              {LAYOUT_COPY.cutLine}
-            </span>
-          </div>
-        ) : null}
+        <div data-testid="cut-line" className="pointer-events-none absolute inset-x-0 -mt-0.5 h-1" style={{ top: `${(CUT_LINE_Y / SHEET.height) * 100}%` }}>
+          <span data-testid="cut-line-stroke" className="absolute inset-x-0 top-px h-0.5 border-t-2 border-white bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.8)]" />
+          <span className="absolute right-2 bottom-full mb-px rounded bg-black/75 px-1.5 text-[11px] leading-4 font-medium text-white">
+            {LAYOUT_COPY.cutLine}
+          </span>
+        </div>
       </div>
 
       {/* The fixed gray boxes (DESIGN §6): every photo is clipped to its box, whatever its card does. */}

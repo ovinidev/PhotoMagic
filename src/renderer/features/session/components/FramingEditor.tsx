@@ -16,7 +16,6 @@ import {
   zoomFraming,
   type Framing,
   type GuideBox,
-  type PrintMode,
   type PhotoSlot,
   type Slot,
 } from '@shared/layout'
@@ -97,8 +96,8 @@ function PlacedPhoto({ slot, box, photo, framing, testId }: { slot: PhotoSlot; b
  * (`photoInBox`), covering the whole box and clipped to its rounded corners, whatever the card's own
  * position and size. Drawn here so a drag follows the pointer without waiting for main.
  */
-function BoxPhoto({ mode, boxes, slot, index, photo, framing }: { mode: PrintMode; boxes: readonly GuideBox[] | null; slot: Slot; index: number; photo: RoundPhoto; framing: Framing }) {
-  const placed = photoInBox(mode, slot, index, framing, boxes)
+function BoxPhoto({ boxes, slot, index, photo, framing }: { boxes: readonly GuideBox[] | null; slot: Slot; index: number; photo: RoundPhoto; framing: Framing }) {
+  const placed = photoInBox(slot, index, framing, boxes)
   if (!placed) return null
   const { box } = placed
   return (
@@ -233,7 +232,7 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
     pointers.current.set(event.pointerId, point)
     // Pan and turn on the slot the photo is planned on (its box), so a drag moves the photo 1:1.
     const index = session.slots.findIndex((each) => each.id === slot.id)
-    const onBox = photoInBox(session.mode, slot, index, DEFAULT_FRAMING, session.boxes)?.slot ?? slot
+    const onBox = photoInBox(slot, index, DEFAULT_FRAMING, session.boxes)?.slot ?? slot
     gesture.current = { kind, slot: onBox, origin: framingOf(slot.id), start: point, pointerId: event.pointerId }
   }
 
@@ -276,7 +275,7 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
   // Each tap area is the fixed box its photo is drawn in (DESIGN §6), not the card: the card can be
   // turned (2 tiras bottom cards stand at 270° over lying boxes) or moved, the photo never leaves the box.
   const areas = filled.flatMap((slot) => {
-    const box = photoInBox(session.mode, slot, session.slots.findIndex((each) => each.id === slot.id), DEFAULT_FRAMING, session.boxes)?.box
+    const box = photoInBox(slot, session.slots.findIndex((each) => each.id === slot.id), DEFAULT_FRAMING, session.boxes)?.box
     return box ? [{ slot, box }] : []
   })
   const selectedArea = areas.find(({ slot }) => slot.id === selected)
@@ -286,7 +285,7 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
         {filled.map((slot) => {
           const photo = slot.photo === null ? undefined : photos[slot.photo]
           const index = session.slots.findIndex((each) => each.id === slot.id)
-          return photo ? <BoxPhoto key={`photo-${slot.id}`} mode={session.mode} boxes={session.boxes} slot={slot} index={index} photo={photo} framing={framingOf(slot.id)} /> : null
+          return photo ? <BoxPhoto key={`photo-${slot.id}`} boxes={session.boxes} slot={slot} index={index} photo={photo} framing={framingOf(slot.id)} /> : null
         })}
         {areas.map(({ slot, box }) => {
           const isSelected = slot.id === selected

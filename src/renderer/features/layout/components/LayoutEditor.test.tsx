@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SEED_LAYOUTS } from '@shared/layout'
+import { TWO_STRIPS_SEED } from '@shared/layout'
 import { stubBridge } from '@renderer/test/bridge'
 import { LayoutEditor } from './LayoutEditor'
 
@@ -18,11 +18,11 @@ const percent = (value: string) => Number.parseFloat(value)
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
 
 /** 2 tiras with the bottom cards lying (Angle 0), for gestures whose numbers assume an unturned card. */
-const LYING_BOTTOM = { ...SEED_LAYOUTS, 'two-strips': SEED_LAYOUTS['two-strips'].map((slot) => (slot.id.startsWith('bottom-') ? { ...slot, angle: 0 } : slot)) }
+const LYING_BOTTOM = TWO_STRIPS_SEED.map((slot) => (slot.id.startsWith('bottom-') ? { ...slot, angle: 0 } : slot))
 
-async function open(mode: 'two-strips' | 'one-strip' = 'two-strips', layouts = SEED_LAYOUTS) {
-  const bridge = stubBridge({ layout: { get: () => Promise.resolve(layouts) } })
-  render(<LayoutEditor initialMode={mode} onClose={() => {}} />)
+async function open(layout = [...TWO_STRIPS_SEED]) {
+  const bridge = stubBridge({ layout: { get: () => Promise.resolve(layout) } })
+  render(<LayoutEditor onClose={() => {}} />)
   await screen.findByTestId('layout-sheet')
   return bridge
 }
@@ -46,14 +46,6 @@ describe('LayoutEditor (RF03)', () => {
     expect(screen.getByTestId('cut-line').innerHTML).not.toContain('dashed')
   })
 
-  it('switches to the 1-strip layout, three cards and no cut line', async () => {
-    await open()
-    await userEvent.click(screen.getByRole('radio', { name: '1 tira' }))
-    expect(screen.getAllByRole('button', { name: /^Foto \d, foto \d$/ })).toHaveLength(3)
-    expect(screen.queryByTestId('cut-line')).not.toBeInTheDocument()
-    expect(field('Width de Foto 1').value).toBe('560')
-  })
-
   it('updates Left and Top during the drag, and saves once on release', async () => {
     const { api } = await open()
     const card = screen.getByTestId('slot-card-bottom-1')
@@ -70,13 +62,12 @@ describe('LayoutEditor (RF03)', () => {
     pointer('pointerUp', sheet, 330, 760)
     await waitFor(() => expect(api.layout.save).toHaveBeenCalledTimes(1))
     const saved = api.layout.save.mock.calls[0]![0]
-    expect(saved.mode).toBe('two-strips')
     expect(saved.slots.find((slot) => slot.id === 'bottom-1')).toMatchObject({ left: 92, top: 693 })
-    expect(saved.slots.find((slot) => slot.id === 'top-1')).toEqual(SEED_LAYOUTS['two-strips'][0])
+    expect(saved.slots.find((slot) => slot.id === 'top-1')).toEqual(TWO_STRIPS_SEED[0])
   })
 
   it('snaps to the sheet edge at 6 px, and not with Alt held', async () => {
-    await open('two-strips', LYING_BOTTOM)
+    await open(LYING_BOTTOM)
     const card = screen.getByTestId('slot-card-bottom-1')
     const sheet = screen.getByTestId('layout-sheet')
     pointer('pointerDown', card, 300, 800)
@@ -99,7 +90,7 @@ describe('LayoutEditor (RF03)', () => {
   })
 
   it('resizes from a handle with Width and Height live', async () => {
-    await open('two-strips', LYING_BOTTOM)
+    await open(LYING_BOTTOM)
     await userEvent.click(screen.getByTestId('slot-card-bottom-1'))
     const sheet = screen.getByTestId('layout-sheet')
     pointer('pointerDown', screen.getByTestId('handle-se'), 664, 1135)
@@ -145,7 +136,7 @@ describe('LayoutEditor (RF03)', () => {
     await waitFor(() => expect(api.layout.save).toHaveBeenCalledTimes(4))
   })
 
-  it('warns when a slot crosses the cut line, only in 2 tiras', async () => {
+  it('warns when a slot crosses the cut line', async () => {
     await open()
     expect(screen.queryByTestId('cut-warning')).not.toBeInTheDocument()
     const top = field('Top de Baixo 1')
@@ -156,7 +147,7 @@ describe('LayoutEditor (RF03)', () => {
 
   it('reports a save refused because an event is open', async () => {
     stubBridge({ layout: { save: () => Promise.resolve({ ok: false, reason: 'event-open' }) } })
-    render(<LayoutEditor initialMode="two-strips" onClose={() => {}} />)
+    render(<LayoutEditor onClose={() => {}} />)
     const left = (await screen.findByLabelText('Left de Baixo 1')) as HTMLInputElement
     await userEvent.clear(left)
     await userEvent.type(left, '90{Enter}')
@@ -165,7 +156,7 @@ describe('LayoutEditor (RF03)', () => {
 
   it('shows loading, then an error when the layouts cannot be read', async () => {
     stubBridge({ layout: { get: () => Promise.reject(new Error('ipc down')) } })
-    render(<LayoutEditor initialMode="two-strips" onClose={() => {}} />)
+    render(<LayoutEditor onClose={() => {}} />)
     expect(screen.getByText('Carregando posições…')).toBeInTheDocument()
     expect(await screen.findByText('Não foi possível ler as posições salvas.')).toBeInTheDocument()
   })
@@ -193,7 +184,6 @@ describe('LayoutEditor (RF03)', () => {
     expect(percent(screen.getByTestId('fixed-box-bottom-2').style.left)).toBeCloseTo((750 / 1844) * 100, 3)
     await waitFor(() => expect(api.layout.saveBoxes).toHaveBeenCalledTimes(1))
     const saved = api.layout.saveBoxes.mock.calls[0]![0]
-    expect(saved.mode).toBe('two-strips')
     expect(saved.boxes).toHaveLength(5)
     expect(saved.boxes.find((box) => box.id === 'bottom-2')?.rect).toEqual({ left: 750, top: 733, width: 602, height: 402 })
     expect(api.layout.save).not.toHaveBeenCalled()
@@ -270,7 +260,7 @@ describe('LayoutEditor (RF03)', () => {
   it('closes on Concluir and on Escape', async () => {
     stubBridge()
     const onClose = vi.fn()
-    render(<LayoutEditor initialMode="two-strips" onClose={onClose} />)
+    render(<LayoutEditor onClose={onClose} />)
     const dialog = await screen.findByRole('dialog', { name: 'Posições das fotos' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))
     act(() => void fireEvent.keyDown(window, { key: 'Escape' }))

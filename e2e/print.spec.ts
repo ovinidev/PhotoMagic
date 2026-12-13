@@ -43,8 +43,8 @@ test.describe('print', () => {
     await expect(copies).toHaveText('9 Cópias')
   })
 
-  test('RF11 2 tiras writes a simulated ticket with cut on', async ({ app, operatorWindow, dirs }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'two-strips' })
+  test('RF11 writes a simulated ticket with cut on', async ({ app, operatorWindow, dirs }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Mais' }).click()
     await tv.getByRole('button', { name: 'Imprimir' }).click()
@@ -54,7 +54,7 @@ test.describe('print', () => {
     await expect(tv.getByRole('progressbar', { name: 'Progresso da impressão' })).toHaveAttribute('aria-valuenow', '100')
     await expect(tv.getByTestId('print-photo')).toHaveAttribute('data-eject', 'out')
     const [file] = montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))
-    expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', file!), copies: 2, mode: 'two-strips' }])
+    expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', file!), copies: 2 }])
   })
 
   test('the print animation follows the job: feeding while the printer holds it, ready only on its answer', async ({ app, operatorWindow }) => {
@@ -68,14 +68,6 @@ test.describe('print', () => {
     await expect(tv.getByText('Sua foto está pronta!')).toHaveCount(0)
     await expect(tv.getByTestId('print-message')).toHaveText('Sua foto está pronta!', { timeout: PRINT_TIMEOUT })
     await expect(tv.getByTestId('print-photo')).toHaveAttribute('data-eject', 'out')
-  })
-
-  test('RF11 1 tira writes a simulated ticket with cut off', async ({ app, operatorWindow, dirs }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'one-strip' })
-    await takePhotos(tv, 3)
-    await tv.getByRole('button', { name: 'Imprimir' }).click()
-    await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-    expect(await simulatedTickets(dirs.userData)).toEqual([expect.objectContaining({ copies: 1, mode: 'one-strip' })])
   })
 
   test('RF12 saves a single HH-mm-ss.jpg montage of 1844×1240 at 300 DPI', async ({ app, operatorWindow, dirs }) => {
@@ -139,7 +131,7 @@ test.describe('print', () => {
     test.use({ appEnv: { FOTOMAGICA_PRINTER_CUT: 'unsupported' } })
 
     test('RF11 Tentar novamente resends the saved JPG with the cut on', async ({ app, operatorWindow, dirs }) => {
-      const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'two-strips' })
+      const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
       await takePhotos(tv, 3)
       await tv.getByRole('button', { name: 'Imprimir' }).click()
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'print-failed', { timeout: PRINT_TIMEOUT })
@@ -148,7 +140,7 @@ test.describe('print', () => {
       await setSimulatedPrinter(app, { cut: 'supported' })
       await tv.getByRole('button', { name: 'Tentar novamente' }).click()
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', files[0]!), copies: 1, mode: 'two-strips' }])
+      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', files[0]!), copies: 1 }])
       expect(montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))).toEqual(files)
     })
   })
@@ -157,7 +149,7 @@ test.describe('print', () => {
     test.use({ appEnv: { FOTOMAGICA_PRINTER_STATUS: 'no-paper' } })
 
     test('RNF10 laptop and TV show the state; RF13 Tentar novamente prints the same JPG once the paper is back', async ({ app, operatorWindow, dirs }) => {
-      const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'one-strip' })
+      const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
       await expect(operatorWindow.getByTestId('printer-status')).toHaveAttribute('data-kind', 'no-paper')
       await expect(operatorWindow.getByTestId('printer-status')).toContainText('Impressora sem papel')
       await takePhotos(tv, 3)
@@ -174,7 +166,7 @@ test.describe('print', () => {
       await tv.getByRole('button', { name: 'Tentar novamente' }).click()
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
       await expect(operatorWindow.getByTestId('round-status')).toHaveText(`Impresso: ${files[0]}`)
-      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', files[0]!), copies: 1, mode: 'one-strip' }])
+      expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', files[0]!), copies: 1 }])
       expect(montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))).toEqual(files)
     })
   })
@@ -205,7 +197,7 @@ test.describe('print: client 2 tiras artwork', () => {
   test.use({ appEnv: { FOTOMAGICA_FAKE_CAMERA: brightFrame } })
 
   test('RF08 RF12 fills the client photo boxes with no black corner and leaves the art untouched', async ({ app, operatorWindow, dirs }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa LB', mode: 'two-strips', template: CLIENT_TEMPLATE })
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa LB', template: CLIENT_TEMPLATE })
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
@@ -255,7 +247,7 @@ test.describe('print: client 2 tiras artwork', () => {
   })
 
   test('PRD §6.1 with no template a round prints the photos in the standard rounded boxes on plain white', async ({ app, operatorWindow, dirs }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa Branca', mode: 'two-strips', template: null })
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa Branca', template: null })
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
@@ -286,7 +278,7 @@ test.describe('print: client 2 tiras artwork', () => {
   })
 
   test('DESIGN §6 a gray box moved in the editor shows on the home preview and moves that photo on the printed sheet', async ({ app, operatorWindow, dirs }) => {
-    await operatorWindow.getByRole('button', { name: 'Editar posições das fotos (2 tiras)' }).click()
+    await operatorWindow.getByRole('button', { name: 'Editar posições das fotos' }).click()
     const editor = layoutEditor(operatorWindow)
     await expect(editor).toBeVisible()
     const left = editor.getByLabel('Left de Quadro cinza Baixo 2')
@@ -301,7 +293,7 @@ test.describe('print: client 2 tiras artwork', () => {
     // The home preview draws the box where the operator left it.
     await expect(operatorWindow.getByTestId('guide-bottom-2')).toHaveAttribute('x', '1150')
 
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa Quadros', mode: 'two-strips', template: null })
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa Quadros', template: null })
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })

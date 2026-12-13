@@ -6,13 +6,12 @@ import { closeLayoutEditor, layoutEditor, validTemplate } from './event'
 
 const SHEET_WIDTH = 1844
 
-/** Imports a valid template for `mode`; the editor opens on its own. */
-async function importTemplate(operatorWindow: Page, mode: '2 tiras' | '1 tira' = '2 tiras'): Promise<Locator> {
-  await operatorWindow.getByRole('radio', { name: new RegExp(mode) }).check()
+/** Imports a valid template; the editor opens on its own. */
+async function importTemplate(operatorWindow: Page): Promise<Locator> {
   await operatorWindow.getByTestId('template-input').setInputFiles(await validTemplate())
   const editor = layoutEditor(operatorWindow)
   await expect(editor).toBeVisible()
-  await expect(editor.getByAltText(`Template do modo ${mode}`)).toBeVisible()
+  await expect(editor.getByAltText('Template', { exact: true })).toBeVisible()
   return editor
 }
 
@@ -31,7 +30,7 @@ const readConfig = (userData: string) => readFileSync(join(userData, 'config.jso
 const numberOf = async (field: Locator) => Number(await field.inputValue())
 
 test.describe('layout editor (RF03)', () => {
-  test('RF03 importing the template opens the editor with the five 2-strip cards, and the 1-strip layout has three', async ({ operatorWindow }) => {
+  test('RF03 importing the template opens the editor with the five 2-strip cards', async ({ operatorWindow }) => {
     const editor = await importTemplate(operatorWindow)
     const cards = editor.getByRole('button', { name: /^(Cima|Baixo) \d, foto \d$/ })
     await expect(cards).toHaveText(['1', '2', '3', '1', '2'])
@@ -65,10 +64,6 @@ test.describe('layout editor (RF03)', () => {
     expect(bottom1.height).toBeGreaterThan(bottom1.width)
     expect(bottomBox.width).toBeGreaterThan(bottomBox.height)
     await expect(editor.getByLabel('Angle de Baixo 1')).toHaveValue('270')
-
-    await editor.getByRole('radio', { name: '1 tira' }).click()
-    await expect(editor.getByRole('button', { name: /^Foto \d, foto \d$/ })).toHaveCount(3)
-    await expect(editor.getByTestId('cut-line')).toHaveCount(0)
   })
 
   test('RF03 updates Left and Top live during a drag and writes once on release', async ({ operatorWindow, dirs }) => {
@@ -162,34 +157,23 @@ test.describe('layout editor (RF03)', () => {
     await expect(editor.getByTestId('layout-save-state')).toHaveText('Salvo')
   })
 
-  test('RF03 keeps the two layouts independent across a restart, and an event uses its own', async ({ operatorWindow, dirs, relaunch }) => {
+  test('RF03 keeps an edited layout across a restart, and the event uses it', async ({ operatorWindow, dirs, relaunch }) => {
     let editor = await importTemplate(operatorWindow)
     await editor.getByLabel('Left de Baixo 1').fill('90')
     await editor.getByLabel('Left de Baixo 1').press('Enter')
     await editor.getByLabel('Imagem de Cima 3').selectOption('Nenhuma')
     await expect(editor.getByTestId('layout-save-state')).toHaveText('Salvo')
-    const oneStripBefore = JSON.parse(readConfig(dirs.userData)).layouts['one-strip']
-
-    await editor.getByRole('radio', { name: '1 tira' }).click()
-    await editor.getByLabel('Top de Foto 2').fill('60')
-    await editor.getByLabel('Top de Foto 2').press('Enter')
-    await expect(editor.getByTestId('layout-save-state')).toHaveText('Salvo')
     const saved = JSON.parse(readConfig(dirs.userData)).layouts
     expect(saved['two-strips'].find((slot: { id: string }) => slot.id === 'bottom-1').left).toBe(90)
-    expect(saved['one-strip'].find((slot: { id: string }) => slot.id === 'photo-2').top).toBe(60)
-    expect(oneStripBefore.find((slot: { id: string }) => slot.id === 'photo-2').top).toBe(40)
 
     const next = await relaunch()
-    await next.operatorWindow.getByRole('button', { name: 'Editar posições das fotos (2 tiras)' }).click()
+    await next.operatorWindow.getByRole('button', { name: 'Editar posições das fotos' }).click()
     editor = layoutEditor(next.operatorWindow)
     await expect(editor.getByLabel('Left de Baixo 1')).toHaveValue('90')
     await expect(editor.getByRole('button', { name: 'Cima 3, sem foto' })).toBeVisible()
-    await editor.getByRole('radio', { name: '1 tira' }).click()
-    await expect(editor.getByLabel('Top de Foto 2')).toHaveValue('60')
-    await expect(editor.getByLabel('Top de Foto 1')).toHaveValue('40')
     await closeLayoutEditor(next.operatorWindow)
 
-    // The 2 tiras event takes the edited 2-strip layout.
+    // The event takes the edited layout.
     await next.operatorWindow.getByLabel('Nome do evento').fill('Festa')
     await expect(next.operatorWindow.getByTestId('template-preview')).toBeVisible()
     const opened = next.app.waitForEvent('window')

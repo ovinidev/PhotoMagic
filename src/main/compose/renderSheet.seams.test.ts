@@ -60,9 +60,9 @@ function boxDistance(x: number, y: number, b: { left: number; top: number; width
 async function defects(framings?: Record<string, Framing>) {
   const template = await boxTemplate()
   const photo = await smoothPhoto()
-  const boxes = await detectTemplateBoxes(template, 'two-strips')
+  const boxes = await detectTemplateBoxes(template)
   expect(boxes).toHaveLength(5)
-  const sheet = await composeSheet({ mode: 'two-strips', template, slots: CARDS, photos: { 1: photo, 2: photo, 3: photo }, framings: framings ?? {}, boxes })
+  const sheet = await composeSheet({ template, slots: CARDS, photos: { 1: photo, 2: photo, 3: photo }, framings: framings ?? {}, boxes })
   const tpl = await sharp(template).removeAlpha().raw().toBuffer()
   const { data, info } = sheet
   const ch = info.channels

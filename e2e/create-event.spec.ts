@@ -5,15 +5,9 @@ import { TV_TITLE, listWindows, tvPlacement } from './tv'
 import { fillEvent, startEvent, validTemplate, writePng } from './event'
 
 test.describe('create event (RF01, RF02)', () => {
-  test('RF01 accepts a 1844×1240 template for the selected mode and enables Iniciar evento', async ({ operatorWindow }) => {
-    await fillEvent(operatorWindow, { name: 'Aniversário AJ', mode: 'two-strips' })
-    await expect(operatorWindow.getByAltText('Template do modo 2 tiras')).toBeVisible()
-    await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeEnabled()
-
-    // The other mode keeps its own (empty) template: the plain white default, which can start (PRD §6.1).
-    await operatorWindow.getByRole('radio', { name: /1 tira/ }).check()
-    await expect(operatorWindow.getByTestId('template-default')).toBeVisible()
-    await expect(operatorWindow.getByText('Fundo branco (padrão) · 1844 × 1240 px')).toBeVisible()
+  test('RF01 accepts a 1844×1240 template and enables Iniciar evento', async ({ operatorWindow }) => {
+    await fillEvent(operatorWindow, { name: 'Aniversário AJ' })
+    await expect(operatorWindow.getByAltText('Template', { exact: true })).toBeVisible()
     await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeEnabled()
   })
 
@@ -27,11 +21,11 @@ test.describe('create event (RF01, RF02)', () => {
 
   test('RF01 preserves a loaded valid template and keeps Iniciar evento enabled after a rejected import', async ({ app, operatorWindow }) => {
     await fillEvent(operatorWindow, { name: 'Festa', template: await validTemplate() })
-    await expect(operatorWindow.getByAltText('Template do modo 2 tiras')).toBeVisible()
+    await expect(operatorWindow.getByAltText('Template', { exact: true })).toBeVisible()
     const wrong = await writePng('wrong-800x600.png', { width: 800, height: 600 })
     await operatorWindow.getByTestId('template-input').setInputFiles(wrong)
     await expect(operatorWindow.getByRole('alert')).toContainText('800 × 600 px')
-    await expect(operatorWindow.getByAltText('Template do modo 2 tiras')).toBeVisible()
+    await expect(operatorWindow.getByAltText('Template', { exact: true })).toBeVisible()
     await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeEnabled()
     const opened = app.waitForEvent('window')
     await operatorWindow.getByRole('button', { name: 'Iniciar evento' }).click()
@@ -64,7 +58,7 @@ test.describe('create event (RF01, RF02)', () => {
     expect(readdirSync(folder)).toEqual(['21-45-08.jpg'])
   })
 
-  test('RF01 keeps each mode template across a restart, outside the event folder', async ({ operatorWindow, dirs }) => {
+  test('RF01 keeps the template across a restart, outside the event folder', async ({ operatorWindow, dirs }) => {
     await fillEvent(operatorWindow, { name: 'Festa', template: await validTemplate() })
     await expect(operatorWindow.getByTestId('template-file-name')).toContainText('template-1844x1240.png')
     expect(readdirSync(join(dirs.userData, 'templates'))).toEqual(['two-strips.png'])

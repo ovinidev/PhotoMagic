@@ -12,7 +12,7 @@ import {
   photoPlacementCss,
   slotBounds,
 } from './geometry'
-import { ONE_STRIP_SEED, TWO_STRIPS_SEED } from './seed'
+import { TWO_STRIPS_SEED } from './seed'
 
 const PORTRAIT = { width: 2160, height: 3840 }
 const slot = (overrides: Partial<Slot>): Slot => ({ id: 's', photo: 1, left: 100, top: 100, width: 500, height: 281, angle: 0, ...overrides })
@@ -71,13 +71,6 @@ describe('planSlot', () => {
   it('pre-rotates by the nearest quarter turn for a tilted slot', () => {
     expect(planSlot(slot({ angle: 92 }), PORTRAIT).preRotate).toBe(270)
     expect(planSlot(slot({ angle: 180 }), PORTRAIT).preRotate).toBe(180)
-  })
-
-  it('fits a portrait slot of the one-strip seed', () => {
-    const plan = planSlot(ONE_STRIP_SEED[0]!, PORTRAIT)
-    expect(plan.resize).toEqual({ width: 653, height: 1160 })
-    expect(plan.extract).toEqual({ left: 47, top: 0, width: 560, height: 1160 })
-    expect(plan.center).toEqual({ x: 322, y: 620 })
   })
 
   it('zooms and pans without uncovering the slot (RF09)', () => {
@@ -185,7 +178,7 @@ describe('photoPlacement (local framing preview, DESIGN §8)', () => {
   })
 
   it('always covers the whole slot box: panned, zoomed or turned, no corner is left empty', () => {
-    for (const slot of [...TWO_STRIPS_SEED, ...ONE_STRIP_SEED]) {
+    for (const slot of TWO_STRIPS_SEED) {
       for (const framing of framings) {
         const plan = planSlot(slot, photo, framing)
         const placement = photoPlacement(plan)

@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react'
 import type { TemplateInfo } from '@shared/ipc'
-import type { PrintMode } from '@shared/layout'
 import { SheetGuides, useFixedBoxes } from '@renderer/features/layout'
 import { useObjectUrl } from '@renderer/shared/hooks/useObjectUrl'
 import { cn } from '@renderer/shared/utils/cn'
@@ -14,10 +13,8 @@ function rejection(state: ImportState): string | null {
   return EVENTS_COPY.templateErrors[result.reason]
 }
 
-/** The selected mode's template: preview, file name, import, and the loading, empty and error states. */
+/** The event template: preview, file name, import, and the loading, empty and error states. */
 export function TemplatePicker({
-  mode,
-  modeLabel,
   templates,
   template,
   importState,
@@ -25,8 +22,6 @@ export function TemplatePicker({
   actions,
   layoutRevision,
 }: {
-  mode: PrintMode
-  modeLabel: string
   templates: TemplatesView
   template: TemplateInfo | null
   importState: ImportState
@@ -42,11 +37,11 @@ export function TemplatePicker({
   const loading = importState.status === 'loading'
   // Where the photos go on this template (the fixed gray boxes), drawn over the preview (DESIGN §6).
   const fixed = useFixedBoxes(`${layoutRevision ?? 0}:${template?.fileName ?? ''}:${template?.preview.length ?? 0}`)
-  const boxes = fixed?.[mode].boxes ?? null
+  const boxes = fixed?.boxes ?? null
 
   return (
     <fieldset className="flex min-w-0 max-w-full flex-col gap-3">
-      <legend className="eyebrow mb-3">{EVENTS_COPY.template(modeLabel)}</legend>
+      <legend className="eyebrow mb-3">{EVENTS_COPY.template}</legend>
       <div className="flex aspect-[1844/1240] w-full max-w-full items-center justify-center overflow-hidden rounded-[var(--radius-field)] border border-line bg-bg">
         {templates.status === 'loading' ? (
           <p className="text-sm text-ink-soft">{EVENTS_COPY.templatesLoading}</p>
@@ -54,13 +49,13 @@ export function TemplatePicker({
           <p className="text-sm text-danger">{EVENTS_COPY.templatesError}</p>
         ) : url ? (
           <div className="relative h-full w-full">
-            <img src={url} alt={EVENTS_COPY.templatePreviewAlt(modeLabel)} data-testid="template-preview" className="h-full w-full object-contain" draggable={false} />
-            <SheetGuides mode={mode} boxes={boxes} />
+            <img src={url} alt={EVENTS_COPY.template} data-testid="template-preview" className="h-full w-full object-contain" draggable={false} />
+            <SheetGuides boxes={boxes} />
           </div>
         ) : (
           // No template: the plain white default sheet with the standard boxes (PRD §6.1).
-          <div role="img" aria-label={EVENTS_COPY.templateDefaultAlt(modeLabel)} data-testid="template-default" className="relative h-full w-full bg-white">
-            <SheetGuides mode={mode} boxes={boxes} />
+          <div role="img" aria-label={EVENTS_COPY.templateDefaultAlt} data-testid="template-default" className="relative h-full w-full bg-white">
+            <SheetGuides boxes={boxes} />
           </div>
         )}
       </div>

@@ -1,5 +1,5 @@
 import type { EventSession, PrintFailureReason, RoundPhase, SessionPreview, SessionState, Timer } from '@shared/ipc'
-import { clampFraming, isDefaultFraming, type Framing, type GuideBox, type PhotoIndex, type PrintMode, type Slot } from '@shared/layout'
+import { clampFraming, isDefaultFraming, type Framing, type GuideBox, type PhotoIndex, type Slot } from '@shared/layout'
 import { clampCopies } from '@shared/round'
 import type { SheetInput, SheetOutput } from '../compose/renderSheet'
 import { ticketFor, type Printer } from '../print'
@@ -12,7 +12,6 @@ import { ticketFor, type Printer } from '../print'
 
 export type OpenEvent = {
   name: string
-  mode: PrintMode
   /** `Desktop\<name>`, already created. */
   folder: string
   slots: readonly Slot[]
@@ -41,7 +40,7 @@ export type Session = {
   /** One capture of the round, or `null` when it is not taken (or no event is open). */
   photo: (index: PhotoIndex) => Uint8Array | null
   isOpen: () => boolean
-  /** The open event (folder and mode), for the gallery. */
+  /** The open event (folder), for the gallery. */
   openEvent: () => OpenEvent | null
   start: (event: OpenEvent) => SessionState
   end: () => SessionState
@@ -86,8 +85,7 @@ export function createSession(deps: SessionDeps): Session {
     const open: EventSession = {
       kind: 'event',
       name: event.name,
-      mode: event.mode,
-      timer,
+        timer,
       copies,
       taken: round.photos.size,
       previewRevision: preview.revision,
@@ -106,7 +104,6 @@ export function createSession(deps: SessionDeps): Session {
   }
 
   const sheetInput = (open: OpenEvent, current: Round): SheetInput => ({
-    mode: open.mode,
     template: open.template,
     slots: open.slots,
     photos: Object.fromEntries(current.photos),
@@ -150,7 +147,7 @@ export function createSession(deps: SessionDeps): Session {
     current.phase = { kind: 'printing', step: 'sending' }
     notify()
     try {
-      const result = await deps.printer.print(ticketFor(saved.path, copies, open.mode))
+      const result = await deps.printer.print(ticketFor(saved.path, copies))
       if (round !== current) return
       if (result.ok) current.phase = { kind: 'printed', fileName: saved.fileName }
       else fail(current, result.reason, result.detail)

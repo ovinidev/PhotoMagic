@@ -6,8 +6,7 @@ import type { Slot } from './types'
 
 // A 500×281 upright slot far from every target, used as the moving one.
 const free: Slot = { id: 'a', photo: 1, left: 300, top: 300, width: 500, height: 281, angle: 0 }
-const two = { mode: 'two-strips' as const, alt: false }
-const one = { mode: 'one-strip' as const, alt: false }
+const two = { alt: false }
 
 describe('snapMove (RF03)', () => {
   it('snaps to a sheet edge at 6 px, not at 9 px, and not with Alt held', () => {
@@ -28,10 +27,10 @@ describe('snapMove (RF03)', () => {
     expect(snapMove({ ...free, left: 922 - 250 + 6 }, [], two).left).toBe(672)
   })
 
-  it('snaps an edge to the cut line only in the 2-strip layout', () => {
+  it('snaps an edge to the cut line and not with Alt held', () => {
     const nearCut = { ...free, top: 620 + 6 }
     expect(snapMove(nearCut, [], two).top).toBe(620)
-    expect(snapMove(nearCut, [], one).top).toBe(626)
+    expect(snapMove(nearCut, [], { alt: true }).top).toBe(626)
   })
 
   it('snaps to the edges and center of another slot, using its rotated box', () => {

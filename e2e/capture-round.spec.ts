@@ -155,22 +155,13 @@ test.describe('capture round', () => {
     await expect(operatorWindow.getByTestId('montage-preview')).toBeVisible()
   })
 
-  test('RF09 each tap area is its photo and the selected handle is on top, in both modes and windows', async ({ app, operatorWindow }) => {
+  test('RF09 each tap area is its photo and the selected handle is on top, in both windows', async ({ app, operatorWindow }) => {
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 3)
     await expect(tv.getByTestId('print-preview')).toBeVisible()
     const slots = ['top-1', 'top-2', 'top-3', 'bottom-1', 'bottom-2']
     await expectHitAreas(operatorWindow, slots, 'Cima 1')
     await expectHitAreas(tv, slots, 'Cima 2')
-  })
-
-  test('RF09 the 1 tira handle can be grabbed', async ({ app, operatorWindow }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'one-strip' })
-    await takePhotos(tv, 3)
-    await expect(tv.getByTestId('print-preview')).toBeVisible()
-    const slots = ['photo-1', 'photo-2', 'photo-3']
-    await expectHitAreas(operatorWindow, slots, 'Foto 2')
-    await expectHitAreas(tv, slots, 'Foto 3')
   })
 
   test('RF09 frames a photo on the TV print screen and the laptop follows', async ({ app, operatorWindow }) => {
@@ -254,7 +245,7 @@ test.describe('capture round', () => {
   })
 
   test('RNF04 only the TV shows the live camera', async ({ app, operatorWindow }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'one-strip' })
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await expect(tv.getByTestId('camera-preview')).toBeVisible()
     await expect(operatorWindow.getByText('Câmera ao vivo', { exact: true })).toBeVisible()
     await expect(operatorWindow.locator('video, canvas')).toHaveCount(0)
@@ -296,7 +287,7 @@ test.describe('capture round: live view and file (RF05)', () => {
   test.use({ appEnv: { FOTOMAGICA_FAKE_CAMERA: fixtureFrame } })
 
   test('RF05 shows the fixture frame mirrored and upright on the TV, and the montage JPG matches', async ({ app, operatorWindow, dirs }) => {
-    const tv = await startEvent(app, operatorWindow, { name: 'Festa', mode: 'one-strip' })
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await expect(operatorWindow.getByTestId('camera-status')).toContainText('640 × 360')
 
     const points: Array<[number, number]> = [
@@ -312,16 +303,16 @@ test.describe('capture round: live view and file (RF05)', () => {
       }, { timeout: 10_000 })
       .toBe(true)
 
-    // The file: one-strip slot 1 is 560×1160 at (42, 40); the 360×640 portrait covers it at 1.8125×.
+    // The file: slot 1 shows 358×532 at (120, 44); the upright 360×640 portrait covers it, cut top and bottom.
     await takePhotos(tv, 3)
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
     const [file] = montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))
     const { data, info } = await sharp(join(dirs.desktop, 'Foto mágica', 'Festa', file!)).raw().toBuffer({ resolveWithObject: true })
     const at = (x: number, y: number) => Array.from(data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3))
-    expect(closeTo(at(322, 80), RED), 'top of slot 1 is the sensor left edge').toBe(true)
-    expect(closeTo(at(60, 620), BLUE), 'left of slot 1 is the sensor top edge (mirrored)').toBe(true)
-    expect(closeTo(at(580, 620), GRAY), 'right of slot 1 is gray').toBe(true)
-    expect(closeTo(at(322, 1150), GRAY), 'bottom of slot 1 is gray').toBe(true)
+    expect(closeTo(at(299, 56), RED), 'top of slot 1 is the sensor left edge').toBe(true)
+    expect(closeTo(at(150, 310), BLUE), 'left of slot 1 is the sensor top edge (mirrored)').toBe(true)
+    expect(closeTo(at(450, 310), GRAY), 'right of slot 1 is gray').toBe(true)
+    expect(closeTo(at(299, 560), GRAY), 'bottom of slot 1 is gray').toBe(true)
   })
 })
