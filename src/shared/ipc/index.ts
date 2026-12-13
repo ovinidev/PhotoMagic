@@ -14,6 +14,7 @@ export {
 export {
   appGetVersionInputSchema,
   appVersionSchema,
+  diskStorageSchema,
   bytesSchema,
   cameraErrorReasonSchema,
   cameraOptionSchema,
@@ -78,6 +79,7 @@ export {
   zoomStepInputSchema,
   shareStateSchema,
   type AppVersion,
+  type DiskStorage,
   type CameraErrorReason,
   type CameraOption,
   type CameraReportDevices,

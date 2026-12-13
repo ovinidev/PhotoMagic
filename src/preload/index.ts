@@ -44,6 +44,7 @@ function subscribe<C extends EventChannel>(channel: C, listener: (payload: Event
 const api: FotomagicaApi = {
   app: {
     getVersion: () => invoke(IPC_CHANNELS.appGetVersion, undefined),
+    getDiskStorage: () => invoke(IPC_CHANNELS.appGetDiskStorage, undefined),
   },
   display: {
     getState: () => invoke(IPC_CHANNELS.displayGetState, undefined),

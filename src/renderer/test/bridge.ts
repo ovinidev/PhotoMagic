@@ -70,6 +70,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
   const api: MockedBridge = {
     app: {
       getVersion: vi.fn(o.app?.getVersion ?? (() => Promise.resolve({ version: '0.1.0', e2e: false }))),
+      getDiskStorage: vi.fn(o.app?.getDiskStorage ?? (() => Promise.resolve({ freeBytes: 45 * 1024 ** 3, totalBytes: 256 * 1024 ** 3 }))),
     },
     display: {
       getState: vi.fn(o.display?.getState ?? (() => Promise.resolve(CLOSED))),

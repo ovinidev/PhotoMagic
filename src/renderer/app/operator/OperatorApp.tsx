@@ -3,8 +3,11 @@ import { CameraAlert } from '@renderer/features/camera'
 import { PrinterAlert } from '@renderer/features/print'
 import { EndEventButton, RoundScreen } from '@renderer/features/session'
 import { useSessionState } from '@renderer/shared/hooks/useSessionState'
-import type { UpdateStatus } from '@shared/ipc'
+import { formatDiskStorage, isDiskSpaceLow } from '@shared/diskStorage'
+import type { DiskStorage, UpdateStatus } from '@shared/ipc'
+import { cn } from '@renderer/shared/utils/cn'
 import { useAppVersion, type AppVersionState } from './hooks/useAppVersion'
+import { useDiskStorage } from './hooks/useDiskStorage'
 import { useUpdateStatus } from './hooks/useUpdateStatus'
 import { useZoom } from './hooks/useZoom'
 import { HomePage } from './pages/HomePage'
@@ -42,6 +45,22 @@ function UpdateLabel({ status }: { status: UpdateStatus }) {
   }
 }
 
+/** Operator-only disk storage indicator; hides quietly when unreadable and highlights low space. */
+function DiskStorageLabel({ storage }: { storage: DiskStorage }) {
+  if (!storage || storage.totalBytes <= 0) return null
+  const low = isDiskSpaceLow(storage)
+  const text = formatDiskStorage(storage)
+  return (
+    <span
+      data-testid="disk-storage"
+      data-low={low ? 'true' : 'false'}
+      className={cn('tabular-nums', low && 'font-medium text-danger')}
+    >
+      {low ? `Espaço baixo: ${text}` : text}
+    </span>
+  )
+}
+
 /** Startup (RNF12): the full logo, centered, until main says whether an event is open. */
 function Splash() {
   return (
@@ -62,6 +81,7 @@ export function OperatorApp() {
   useZoom()
   const [sessionView] = useSessionState()
   const session = sessionView.status === 'ready' && sessionView.value.kind === 'event' ? sessionView.value : null
+  const diskStorage = useDiskStorage(`${session?.name ?? ''}:${session?.phase.kind ?? ''}`)
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg text-ink">
@@ -77,6 +97,7 @@ export function OperatorApp() {
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-4 text-[13px] text-ink-soft">
             <UpdateLabel status={update} />
+            <DiskStorageLabel storage={diskStorage} />
             <span data-testid="app-version">
               <VersionLabel state={version} />
             </span>
@@ -88,6 +109,7 @@ export function OperatorApp() {
       ) : (
         <div className="flex h-9 shrink-0 items-center justify-end gap-4 px-6 text-[13px] text-ink-soft">
           <UpdateLabel status={update} />
+          <DiskStorageLabel storage={diskStorage} />
           <span data-testid="app-version">
             <VersionLabel state={version} />
           </span>
