@@ -16,4 +16,10 @@ export const GALLERY_COPY = {
   busy: 'Já existe uma impressão em andamento.',
   thumbAlt: (fileName: string) => `Montagem ${fileName}`,
   openItem: (fileName: string) => `Abrir a montagem ${fileName}`,
+  qrLoading: 'Carregando QR code…',
+  qrUnavailable: {
+    'server-off': 'QR code desativado nas configurações.',
+    'server-error': 'QR code indisponível no momento (servidor local inativo).',
+    'no-photos': 'QR code indisponível para esta montagem.',
+  },
 } as const

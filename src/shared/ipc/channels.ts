@@ -37,6 +37,7 @@ export const IPC_CHANNELS = {
   galleryList: 'gallery:list',
   galleryGet: 'gallery:get',
   galleryReprint: 'gallery:reprint',
+  galleryGetShare: 'gallery:get-share',
   webcamGet: 'webcam:get',
   webcamSet: 'webcam:set',
   updateGetStatus: 'update:get-status',

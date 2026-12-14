@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, test, type AppDirs } from './fixtures'
 import { PRINT_TIMEOUT, simulatedTickets, startEvent, takePhotos } from './event'
+import { enableShare, shareE2E } from './share'
 
 /** An event folder that already holds two montages and files the app did not write (RF02 reuse). */
 async function seedFolder(dirs: AppDirs): Promise<string> {
@@ -101,5 +102,42 @@ test.describe('gallery', () => {
     expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(folder, '20-00-00.jpg'), copies: 1 }])
     // No new file: the folder still has what it had.
     expect(readdirSync(folder).sort()).toEqual(['20-00-00.jpg', '20-05-00.jpg', 'IMG_0001.jpg', 'foto.png'])
+  })
+
+  test.describe('gallery detail QR code', () => {
+    test.use(shareE2E({ ssid: 'Festa', password: 'senha-festa' }))
+
+    test('shows the same download QR in gallery detail without overlapping the photo', async ({ app, operatorWindow }) => {
+      await enableShare(operatorWindow)
+      const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
+      await takePhotos(tv, 3)
+      await tv.getByRole('button', { name: 'Imprimir' }).click()
+      await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
+
+      const roundUrl = await tv.getByTestId('share-qr-link').getAttribute('data-qr-text')
+      expect(roundUrl).toBeTruthy()
+
+      await tv.getByRole('button', { name: 'Nova rodada' }).click()
+      await expect(tv.getByTestId('tv-gallery-thumb').getByTestId('gallery-thumb')).toBeVisible()
+      await tv.getByRole('button', { name: 'Abrir a galeria' }).click()
+      await tv.getByRole('dialog', { name: 'Galeria' }).getByRole('button', { name: /Abrir a montagem/ }).first().click()
+
+      const viewer = tv.getByTestId('gallery-viewer')
+      await expect(viewer.getByTestId('gallery-full-image')).toBeVisible()
+      await expect(viewer.getByTestId('gallery-qr-link').locator('img')).toBeVisible()
+      await expect(viewer.getByTestId('gallery-qr-link')).toHaveAttribute('data-qr-text', roundUrl!)
+      await expect(viewer.getByTestId('gallery-qr-wifi')).toBeVisible()
+
+      const imgBox = await viewer.getByTestId('gallery-full-image').boundingBox()
+      const qrBox = await viewer.getByTestId('gallery-viewer-qr').boundingBox()
+      expect(imgBox).not.toBeNull()
+      expect(qrBox).not.toBeNull()
+      // On portrait TV, the QR block sits below the photo with no vertical overlap.
+      expect(imgBox!.y + imgBox!.height).toBeLessThanOrEqual(qrBox!.y + 1)
+
+      if (process.env.GALLERY_QR_SCREENSHOT) {
+        await tv.screenshot({ path: process.env.GALLERY_QR_SCREENSHOT })
+      }
+    })
   })
 })

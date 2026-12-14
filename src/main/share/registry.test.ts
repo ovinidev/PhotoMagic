@@ -33,4 +33,12 @@ describe('share registry', () => {
     expect(registry.get(first)).toBeNull()
     expect(registry.size).toBe(0)
   })
+
+  it('reuses the existing token when the same montage fileName is added again', () => {
+    const registry = createShareRegistry()
+    const first = registry.add({ fileName: '21-45-08.jpg', photos: [{ index: 1, path: 'C:\\a\\21-45-08_1.jpg' }] })
+    const second = registry.add({ fileName: '21-45-08.jpg', photos: [{ index: 1, path: 'C:\\a\\21-45-08_1.jpg' }] })
+    expect(second).toBe(first)
+    expect(registry.size).toBe(1)
+  })
 })

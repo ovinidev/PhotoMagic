@@ -1,7 +1,8 @@
-import { IPC_CHANNELS, type GalleryReprintResult } from '@shared/ipc'
-import { listMontages, montagePath, readMontage } from '../gallery'
+import { IPC_CHANNELS, type GalleryReprintResult, type GalleryShare } from '@shared/ipc'
+import { findMontagePhotos, listMontages, montagePath, readMontage } from '../gallery'
 import { ticketFor, type Printer } from '../print'
 import type { Session } from '../session'
+import type { ShareService } from '../share'
 import { broadcast, handleInvoke } from './handle'
 
 /** Single-flight gallery reprint handler: rejects concurrent reprints while a print job is already active. */
@@ -30,10 +31,29 @@ export function createGalleryReprinter(
   }
 }
 
+/** Resolves the download QR link for one gallery montage, reusing the local share server. */
+export function createGalleryShareResolver(
+  deps: { session: Pick<Session, 'openEvent'>; share: Pick<ShareService, 'state' | 'urlFor'> },
+): (fileName: string) => Promise<GalleryShare> {
+  return async (fileName: string): Promise<GalleryShare> => {
+    const shareState = deps.share.state()
+    if (shareState.status === 'off') return { url: null, wifiQr: null, ssid: '', reason: 'server-off' }
+    if (shareState.status === 'error') return { url: null, wifiQr: null, ssid: '', reason: 'server-error' }
+    const open = deps.session.openEvent()
+    if (!open) return { url: null, wifiQr: null, ssid: '', reason: 'no-photos' }
+    const photos = await findMontagePhotos(open.folder, fileName)
+    if (photos.length === 0) return { url: null, wifiQr: null, ssid: '', reason: 'no-photos' }
+    const url = deps.share.urlFor({ fileName, photos })
+    if (!url) return { url: null, wifiQr: null, ssid: '', reason: 'server-error' }
+    return { url, wifiQr: shareState.wifiQr, ssid: shareState.ssid, reason: 'ok' }
+  }
+}
+
 /** `gallery:*` (PRD §6.6, RF14): the open event's montages, by name only. */
-export function registerGalleryHandlers(deps: { session: Session; printer: Printer }): void {
+export function registerGalleryHandlers(deps: { session: Session; printer: Printer; share: ShareService }): void {
   const { session } = deps
   const reprint = createGalleryReprinter(deps)
+  const getShare = createGalleryShareResolver(deps)
 
   handleInvoke(IPC_CHANNELS.galleryList, async () => {
     const open = session.openEvent()
@@ -46,6 +66,7 @@ export function registerGalleryHandlers(deps: { session: Session; printer: Print
   })
 
   handleInvoke(IPC_CHANNELS.galleryReprint, ({ fileName }) => reprint(fileName))
+  handleInvoke(IPC_CHANNELS.galleryGetShare, ({ fileName }) => getShare(fileName))
 }
 
 /** Tells both windows a new montage is in the event folder. */

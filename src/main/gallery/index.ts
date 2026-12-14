@@ -1,1 +1,1 @@
-export { THUMBNAIL_WIDTH, listMontages, montagePath, readMontage } from './gallery'
+export { THUMBNAIL_WIDTH, findMontagePhotos, listMontages, montagePath, readMontage } from './gallery'

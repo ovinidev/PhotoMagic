@@ -1,7 +1,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { isMontageFileName } from '@shared/files'
+import { FRAMED_DIR, ORIGINALS_DIR, isMontageFileName, originalFileName, type OriginalIndex } from '@shared/files'
 
 /**
  * The event gallery (PRD §6.6, RF14): the montages this app wrote in the event folder, nothing else.
@@ -90,4 +90,25 @@ export async function readMontage(folder: string, fileName: string, size: 'thumb
   } catch {
     return null
   }
+}
+
+const PHOTO_INDICES: readonly OriginalIndex[] = [1, 2, 3]
+
+/** Finds the saved per-round photos (`Originais/` or `Fotos/`) for a montage, for local QR sharing. */
+export async function findMontagePhotos(folder: string, fileName: string): Promise<{ index: OriginalIndex; path: string }[]> {
+  if (!montagePath(folder, fileName)) return []
+  const found: { index: OriginalIndex; path: string }[] = []
+  for (const index of PHOTO_INDICES) {
+    const name = originalFileName(fileName, index)
+    const original = join(folder, ORIGINALS_DIR, name)
+    if ((await stat(original).catch(() => null))?.isFile()) {
+      found.push({ index, path: original })
+      continue
+    }
+    const framed = join(folder, FRAMED_DIR, name)
+    if ((await stat(framed).catch(() => null))?.isFile()) {
+      found.push({ index, path: framed })
+    }
+  }
+  return found
 }

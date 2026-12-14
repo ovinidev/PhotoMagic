@@ -63,7 +63,7 @@ if (!app.requestSingleInstanceLock()) {
     // Offline photo download over the event Wi-Fi (DESIGN §17); the Windows hotspot sync below turns it on.
     const share = createShareService({
       settings: (await readConfig(userData)).share,
-      interfaces: networkInterfaces,
+      interfaces: flags.e2e && !flags.fixtures.hotspot ? () => ({}) : networkInterfaces,
       // E2E's fake hotspot lives on loopback, so the test can fetch the links; CI machines have no hotspot.
       hotspotIp: flags.e2e && flags.fixtures.hotspot ? '127.0.0.1' : WINDOWS_HOTSPOT_IP,
       onChange: broadcastShareState,
