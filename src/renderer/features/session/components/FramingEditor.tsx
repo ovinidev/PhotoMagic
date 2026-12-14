@@ -370,8 +370,8 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
   const actions: Array<{ label: string; icon: string; change: (framing: Framing) => Framing }> = [
     { label: SESSION_COPY.framing.zoomIn, icon: '+', change: (framing) => zoomFraming(framing, 1.25) },
     { label: SESSION_COPY.framing.zoomOut, icon: '−', change: (framing) => zoomFraming(framing, 0.8) },
-    { label: SESSION_COPY.framing.moveUp, icon: '↑', change: (framing) => moveFramingVertical(framing, FRAMING_PAN_STEP) },
-    { label: SESSION_COPY.framing.moveDown, icon: '↓', change: (framing) => moveFramingVertical(framing, -FRAMING_PAN_STEP) },
+    { label: SESSION_COPY.framing.moveUp, icon: '↑', change: (framing) => moveFramingVertical(framing, -FRAMING_PAN_STEP) },
+    { label: SESSION_COPY.framing.moveDown, icon: '↓', change: (framing) => moveFramingVertical(framing, FRAMING_PAN_STEP) },
     { label: SESSION_COPY.framing.reset, icon: '⟲', change: () => DEFAULT_FRAMING },
   ]
 
@@ -416,10 +416,10 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
         <Button variant="ghost" disabled={!current} onClick={() => step((framing) => zoomFraming(framing, 0.8))}>
           {SESSION_COPY.framing.zoomOut}
         </Button>
-        <Button variant="ghost" disabled={!current} onClick={() => step((framing) => moveFramingVertical(framing, FRAMING_PAN_STEP))}>
+        <Button variant="ghost" disabled={!current} onClick={() => step((framing) => moveFramingVertical(framing, -FRAMING_PAN_STEP))}>
           {SESSION_COPY.framing.moveUp}
         </Button>
-        <Button variant="ghost" disabled={!current} onClick={() => step((framing) => moveFramingVertical(framing, -FRAMING_PAN_STEP))}>
+        <Button variant="ghost" disabled={!current} onClick={() => step((framing) => moveFramingVertical(framing, FRAMING_PAN_STEP))}>
           {SESSION_COPY.framing.moveDown}
         </Button>
         <Button variant="ghost" disabled={!current} onClick={() => step(() => DEFAULT_FRAMING)}>

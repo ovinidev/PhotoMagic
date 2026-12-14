@@ -40,7 +40,7 @@ export function panFraming(origin: Framing, slot: PhotoSlot, delta: Point, photo
   })
 }
 
-/** The framing shifted vertically by `deltaPanY` in -1..1 (positive moves the photo up, negative down). */
+/** The framing shifted vertically by `deltaPanY` in -1..1 (negative moves up toward the top edge, positive down toward the bottom edge). */
 export function moveFramingVertical(origin: Framing, deltaPanY: number): Framing {
   const panY = Math.round((origin.panY + deltaPanY) * 100) / 100
   return clampFraming({ ...origin, panY })
