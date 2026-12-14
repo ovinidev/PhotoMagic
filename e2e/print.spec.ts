@@ -154,7 +154,7 @@ test.describe('print', () => {
       await expect(operatorWindow.getByTestId('printer-status')).toContainText('Impressora sem papel')
       await takePhotos(tv, 3)
       // The TV warns before anyone taps Imprimir.
-      await expect(tv.getByTestId('tv-printer-status')).toHaveText('Impressora sem papel. Chame o atendente.')
+      await expect(tv.getByTestId('tv-printer-status')).toHaveText('Impressora sem papel.')
       await tv.getByRole('button', { name: 'Imprimir' }).click()
       await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'print-failed', { timeout: PRINT_TIMEOUT })
       await expect(operatorWindow.getByTestId('round-status')).toHaveText('Impressora sem papel')

@@ -38,7 +38,7 @@ export function CameraView({ session = null, onOverlayChange }: { session?: Even
   const capturing = session !== null && session.phase.kind === 'capturing'
   const printer = usePrinterStatus()
   const capturePrinterWarning =
-    capturing && printer && printer.kind !== 'ready' ? `${PRINT_COPY.status[printer.kind]}. ${PRINT_COPY.callAttendant}` : null
+    capturing && printer && printer.kind !== 'ready' ? `${PRINT_COPY.status[printer.kind]}.` : null
   // The webcam adjustments panel is open: the corner shutter under it must not fire by accident.
   const [adjusting, setAdjusting] = useState(false)
   const adjustingRef = useRef(false)

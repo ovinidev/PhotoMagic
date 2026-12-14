@@ -49,8 +49,6 @@ export const PRINT_COPY = {
   notFoundHint: 'Abra Impressora → Configurar → Pasta de diagnóstico e envie o arquivo print.log para o suporte.',
   /** Under a print failure on the TV: the montage is safe; the file name stays on the laptop. */
   savedKept: 'Sua foto está guardada.',
-  /** Shown on the TV whenever the printer has a problem, so guests know what to do. */
-  callAttendant: 'Chame o atendente.',
 } as const
 
 /** `1 Cópia`, `2 Cópias` (RF10). */

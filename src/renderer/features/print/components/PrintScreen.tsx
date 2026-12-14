@@ -55,7 +55,7 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
   const printerProblem = Boolean(printer && printer.kind !== 'ready')
   const printerWarning =
     printerProblem && printer && (phase.kind === 'review' || phase.kind === 'printed')
-      ? `${PRINT_COPY.status[printer.kind]}. ${PRINT_COPY.callAttendant}`
+      ? `${PRINT_COPY.status[printer.kind]}.`
       : null
 
   return (
