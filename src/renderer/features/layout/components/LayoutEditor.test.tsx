@@ -38,8 +38,8 @@ describe('LayoutEditor (RF03)', () => {
       'Baixo 1, foto 1',
       'Baixo 2, foto 2',
     ])
-    expect(field('Left de Baixo 2').value).toBe('708')
-    expect(field('Angle de Cima 3').value).toBe('270')
+    expect(field('Esquerda de Baixo 2').value).toBe('708')
+    expect(field('Ângulo de Cima 3').value).toBe('270')
     expect(screen.getByTestId('cut-line')).toHaveTextContent('Linha de corte')
     // A solid light stroke with a dark outline, readable on any template; never a dashed border.
     expect(screen.getByTestId('cut-line-stroke')).toHaveClass('border-t-2', 'border-white', 'bg-white', 'shadow-[0_0_0_1px_rgb(0_0_0/0.8)]')
@@ -54,8 +54,8 @@ describe('LayoutEditor (RF03)', () => {
     pointer('pointerMove', sheet, 340, 780)
     // Left 92, Top 693: clear of every snap target.
     pointer('pointerMove', sheet, 330, 760)
-    expect(field('Left de Baixo 1').value).toBe('92')
-    expect(field('Top de Baixo 1').value).toBe('693')
+    expect(field('Esquerda de Baixo 1').value).toBe('92')
+    expect(field('Topo de Baixo 1').value).toBe('693')
     expect(percent(card.style.left)).toBeCloseTo((92 / 1844) * 100, 3)
     expect(api.layout.save).not.toHaveBeenCalled()
 
@@ -72,9 +72,9 @@ describe('LayoutEditor (RF03)', () => {
     const sheet = screen.getByTestId('layout-sheet')
     pointer('pointerDown', card, 300, 800)
     pointer('pointerMove', sheet, 300 - 56, 800) // Left 6
-    expect(field('Left de Baixo 1').value).toBe('0')
+    expect(field('Esquerda de Baixo 1').value).toBe('0')
     pointer('pointerMove', sheet, 300 - 56, 800, { altKey: true })
-    expect(field('Left de Baixo 1').value).toBe('6')
+    expect(field('Esquerda de Baixo 1').value).toBe('6')
     pointer('pointerUp', sheet, 300 - 56, 800, { altKey: true })
   })
 
@@ -85,7 +85,7 @@ describe('LayoutEditor (RF03)', () => {
     // Center of Baixo 1: 363, 934. A pointer to its left points the handle at 90°.
     pointer('pointerDown', screen.getByTestId('handle-rotate'), 363, 1180)
     pointer('pointerMove', sheet, 100, 939)
-    expect(field('Angle de Baixo 1').value).toBe('90')
+    expect(field('Ângulo de Baixo 1').value).toBe('90')
     pointer('pointerUp', sheet, 100, 939)
   })
 
@@ -95,14 +95,14 @@ describe('LayoutEditor (RF03)', () => {
     const sheet = screen.getByTestId('layout-sheet')
     pointer('pointerDown', screen.getByTestId('handle-se'), 664, 1135)
     pointer('pointerMove', sheet, 644, 1105)
-    expect(field('Width de Baixo 1').value).toBe('582')
-    expect(field('Height de Baixo 1').value).toBe('372')
+    expect(field('Largura de Baixo 1').value).toBe('582')
+    expect(field('Altura de Baixo 1').value).toBe('372')
     pointer('pointerUp', sheet, 644, 1105)
   })
 
   it('moves the card when a number is typed, and saves on Enter', async () => {
     const { api } = await open()
-    const left = field('Left de Baixo 1')
+    const left = field('Esquerda de Baixo 1')
     await userEvent.clear(left)
     await userEvent.type(left, '90')
     expect(percent(screen.getByTestId('slot-card-bottom-1').style.left)).toBeCloseTo((90 / 1844) * 100, 3)
@@ -124,22 +124,22 @@ describe('LayoutEditor (RF03)', () => {
 
   it('undoes, redoes and resets to the seed, saving each step', async () => {
     const { api } = await open()
-    const left = field('Left de Baixo 1')
+    const left = field('Esquerda de Baixo 1')
     await userEvent.clear(left)
     await userEvent.type(left, '90{Enter}')
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
-    expect(field('Left de Baixo 1').value).toBe('62')
+    expect(field('Esquerda de Baixo 1').value).toBe('62')
     await userEvent.click(screen.getByRole('button', { name: 'Refazer' }))
-    expect(field('Left de Baixo 1').value).toBe('90')
+    expect(field('Esquerda de Baixo 1').value).toBe('90')
     await userEvent.click(screen.getByRole('button', { name: 'Restaurar padrão' }))
-    expect(field('Left de Baixo 1').value).toBe('62')
+    expect(field('Esquerda de Baixo 1').value).toBe('62')
     await waitFor(() => expect(api.layout.save).toHaveBeenCalledTimes(4))
   })
 
   it('warns when a slot crosses the cut line', async () => {
     await open()
     expect(screen.queryByTestId('cut-warning')).not.toBeInTheDocument()
-    const top = field('Top de Baixo 1')
+    const top = field('Topo de Baixo 1')
     await userEvent.clear(top)
     await userEvent.type(top, '600{Enter}')
     expect(await screen.findByTestId('cut-warning')).toHaveTextContent('Baixo 1 cruza a linha de corte (y = 620).')
@@ -148,7 +148,7 @@ describe('LayoutEditor (RF03)', () => {
   it('reports a save refused because an event is open', async () => {
     stubBridge({ layout: { save: () => Promise.resolve({ ok: false, reason: 'event-open' }) } })
     render(<LayoutEditor onClose={() => {}} />)
-    const left = (await screen.findByLabelText('Left de Baixo 1')) as HTMLInputElement
+    const left = (await screen.findByLabelText('Esquerda de Baixo 1')) as HTMLInputElement
     await userEvent.clear(left)
     await userEvent.type(left, '90{Enter}')
     expect(await screen.findByText('Encerre o evento para mudar as posições.')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('LayoutEditor (RF03)', () => {
   it('lists the fixed gray boxes in their own table and saves a moved box with boxes:save only (DESIGN §6)', async () => {
     const { api } = await open()
     expect(within(screen.getByTestId('box-table')).getAllByRole('row')).toHaveLength(6)
-    const left = field('Left de Quadro cinza Baixo 2')
+    const left = field('Esquerda de Quadro cinza Baixo 2')
     expect(left.value).toBe('708')
     await userEvent.clear(left)
     await userEvent.type(left, '750{Enter}')
@@ -203,20 +203,20 @@ describe('LayoutEditor (RF03)', () => {
 
   it('undoes a box move and Restaurar padrão puts the boxes back on the defaults', async () => {
     const { api } = await open()
-    const top = field('Top de Quadro cinza Cima 1')
+    const top = field('Topo de Quadro cinza Cima 1')
     await userEvent.clear(top)
     await userEvent.type(top, '80{Enter}')
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
-    expect(field('Top de Quadro cinza Cima 1').value).toBe('44')
+    expect(field('Topo de Quadro cinza Cima 1').value).toBe('44')
     await userEvent.click(screen.getByRole('button', { name: 'Refazer' }))
     await userEvent.click(screen.getByRole('button', { name: 'Restaurar padrão' }))
-    expect(field('Top de Quadro cinza Cima 1').value).toBe('44')
+    expect(field('Topo de Quadro cinza Cima 1').value).toBe('44')
     await waitFor(() => expect(api.layout.saveBoxes).toHaveBeenCalledTimes(4))
   })
 
   it('changes the photos rounded corners from the Radius of a gray box, live, and saves it (client, 2026-11-28)', async () => {
     const { api } = await open()
-    const radius = field('Radius de Quadro cinza Cima 1')
+    const radius = field('Raio de Quadro cinza Cima 1')
     expect(radius.value).toBe('30')
     await userEvent.clear(radius)
     await userEvent.type(radius, '80')
@@ -225,16 +225,16 @@ describe('LayoutEditor (RF03)', () => {
     await waitFor(() => expect(api.layout.saveBoxes).toHaveBeenCalledTimes(1))
     expect(api.layout.saveBoxes.mock.calls[0]![0].boxes.find((box) => box.id === 'top-1')?.radius).toBe(80)
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
-    expect(field('Radius de Quadro cinza Cima 1').value).toBe('30')
+    expect(field('Raio de Quadro cinza Cima 1').value).toBe('30')
   })
 
   it('brings a radius past half the box side down to that half, the corner the print gets', async () => {
     await open()
-    const radius = field('Radius de Quadro cinza Baixo 1')
+    const radius = field('Raio de Quadro cinza Baixo 1')
     await userEvent.clear(radius)
     await userEvent.type(radius, '500{Enter}')
     // Baixo 1's box is 602 × 402: half the shorter side is 201.
-    expect(field('Radius de Quadro cinza Baixo 1').value).toBe('201')
+    expect(field('Raio de Quadro cinza Baixo 1').value).toBe('201')
   })
 
   it('draws pink alignment guides while dragging onto a shared edge, and clears them on release', async () => {

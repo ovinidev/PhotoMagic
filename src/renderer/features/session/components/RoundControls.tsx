@@ -52,9 +52,11 @@ export function RoundControls({ session }: { session: EventSession }) {
         ) : null}
       </div>
       <div className="flex flex-wrap items-end gap-4">
-        <Button disabled={!capturing || !cameraLive || shutterBusy} onClick={() => api.requestShutter()}>
-          {SESSION_COPY.shutter}
-        </Button>
+        {capturing ? (
+          <Button disabled={!cameraLive || shutterBusy} onClick={() => api.requestShutter()}>
+            {SESSION_COPY.shutter}
+          </Button>
+        ) : null}
         <div className="flex flex-col gap-1">
           <label htmlFor={timerId} className="text-xs font-medium text-ink-soft">
             {SESSION_COPY.timer}

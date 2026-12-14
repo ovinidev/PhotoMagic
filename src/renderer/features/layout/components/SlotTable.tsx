@@ -89,7 +89,7 @@ function SlotNumber({
       aria-label={label}
       data-testid={`field-${slot.id.replace(':', '-')}-${field}`}
       className={cn(
-        'h-7 w-full min-w-0 rounded-[6px] border border-line bg-bg-raised px-1.5 text-right text-[13px] text-ink tabular-nums',
+        'h-8 w-full min-w-0 rounded-[6px] border border-line bg-bg-raised px-1.5 text-right text-[13px] text-ink tabular-nums',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
       )}
       onFocus={onSelect}
@@ -196,7 +196,7 @@ export function SlotTable({
                     onCommit({ ...slot, photo: value === 'none' ? null : (Number(value) as PhotoIndex) })
                   }}
                   className={cn(
-                    'h-7 w-full cursor-pointer rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
+                    'h-8 w-full cursor-pointer rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
                     'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
                   )}
                 >

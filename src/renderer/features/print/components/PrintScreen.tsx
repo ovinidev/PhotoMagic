@@ -52,7 +52,11 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
   // Each job (Imprimir, Imprimir novamente) starts the sheet back inside the printer.
   const [job, setJob] = useState({ count: 0, busy })
   if (job.busy !== busy) setJob({ count: job.count + (busy ? 1 : 0), busy })
-  const printerWarning = printer && printer.kind !== 'ready' && (phase.kind === 'review' || phase.kind === 'printed') ? PRINT_COPY.status[printer.kind] : null
+  const printerProblem = Boolean(printer && printer.kind !== 'ready')
+  const printerWarning =
+    printerProblem && printer && (phase.kind === 'review' || phase.kind === 'printed')
+      ? `${PRINT_COPY.status[printer.kind]}. ${PRINT_COPY.callAttendant}`
+      : null
 
   return (
     <div data-testid="print-screen" data-phase={phase.kind} className="absolute inset-0 flex flex-col bg-black/65">
@@ -114,7 +118,7 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
             </>
           ) : (
             <>
-              <TvAction label={phase.kind === 'print-failed' ? PRINT_COPY.retry : PRINT_COPY.print} icon="⎙" primary disabled={busy} onClick={() => run(api.print)} />
+              <TvAction label={phase.kind === 'print-failed' ? PRINT_COPY.retry : PRINT_COPY.print} icon="⎙" primary={!printerProblem} disabled={busy} onClick={() => run(api.print)} />
               <TvAction label={PRINT_COPY.cancel} icon="✕" disabled={busy} onClick={() => run(api.cancel)} />
             </>
           )}

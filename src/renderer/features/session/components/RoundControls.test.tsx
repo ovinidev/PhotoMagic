@@ -35,12 +35,12 @@ describe('RoundControls', () => {
     expect(screen.getByLabelText('Timer')).toBeEnabled()
   })
 
-  it('stops Mais at 10 and disables the shutter outside capturing', () => {
+  it('stops Mais at 10 and hides the shutter outside capturing', () => {
     stubBridge()
     render(<RoundControls session={eventState({ copies: 10, taken: 3, phase: { kind: 'review' } })} />)
     expect(screen.getByTestId('laptop-copies')).toHaveTextContent('10 Cópias')
     expect(screen.getByRole('button', { name: 'Mais' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Tirar foto' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Tirar foto' })).not.toBeInTheDocument()
   })
 
   it('shows a print failure in pt-BR', () => {

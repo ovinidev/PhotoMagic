@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { PRINT_COPY, usePrinterStatus } from '@renderer/features/print'
 import { useApplyWebcam } from '@renderer/features/webcam'
 import type { EventSession } from '@shared/ipc'
 import { CAMERA_COPY } from '../copy'
@@ -35,6 +36,9 @@ export function CameraView({ session = null, onOverlayChange }: { session?: Even
   const track = useMemo(() => stream?.getVideoTracks()[0] ?? null, [stream])
   useApplyWebcam(track)
   const capturing = session !== null && session.phase.kind === 'capturing'
+  const printer = usePrinterStatus()
+  const capturePrinterWarning =
+    capturing && printer && printer.kind !== 'ready' ? `${PRINT_COPY.status[printer.kind]}. ${PRINT_COPY.callAttendant}` : null
   // The webcam adjustments panel is open: the corner shutter under it must not fire by accident.
   const [adjusting, setAdjusting] = useState(false)
   const adjustingRef = useRef(false)
@@ -76,6 +80,13 @@ export function CameraView({ session = null, onOverlayChange }: { session?: Even
         </CameraMessage>
       ) : null}
       {session ? <TvTopBar adjusting={adjusting} setAdjusting={handleAdjusting} /> : null}
+      {capturePrinterWarning ? (
+        <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-12 top-36 z-10 flex justify-center">
+          <p data-testid="tv-capture-printer-status" className="rounded-[28px] bg-warning/95 px-8 py-4 text-center text-3xl font-semibold text-ink shadow-lg">
+            {capturePrinterWarning}
+          </p>
+        </div>
+      ) : null}
       {capturing ? <CaptureControls session={session} shutter={shutter} disabled={state.kind !== 'live'} cornerDisabled={adjusting} onGalleryOpenChange={handleGalleryOpen} /> : null}
     </div>
   )

@@ -11,10 +11,17 @@ export const SESSION_COPY = {
   photo: (current: number, total: number) => `Foto ${current}/${total}`,
   review: 'As 3 fotos estão prontas. Imprima ou cancele na TV.',
   printing: 'Imprimindo…',
-  printed: (fileName: string) => `Impresso: ${fileName}`,
+  printed: (fileName: string) => {
+    const match = /^(\d{2})-(\d{2})-\d{2}/.exec(fileName)
+    return match ? `Foto impressa às ${match[1]}:${match[2]}. Inicie uma nova rodada na TV.` : 'Foto impressa. Inicie uma nova rodada na TV.'
+  },
   end: 'Encerrar evento',
   ending: 'Encerrando…',
   endError: 'Não foi possível encerrar o evento. Tente de novo.',
+  endConfirmTitle: 'Encerrar evento?',
+  endConfirmBody: 'A tela da TV será fechada e a rodada atual (ainda não impressa) será descartada. As fotos já impressas continuam salvas na pasta do evento.',
+  endCancel: 'Cancelar',
+  endConfirm: 'Encerrar evento',
   framing: {
     slot: (label: string) => `Enquadrar ${label}`,
     hint: 'Clique numa foto da montagem para enquadrar. Arraste para mover, use a roda do mouse para o zoom e a alça para girar.',

@@ -102,9 +102,11 @@ export function ShareSettingsCard() {
                 </label>
                 <div className="mt-4">{status(false)}</div>
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
-                  <Button variant="ghost" className="aria-disabled:cursor-wait aria-disabled:opacity-50" onClick={retry} aria-disabled={busy !== null}>
-                    {C.retry}
-                  </Button>
+                  {now !== 'off' ? (
+                    <Button variant="ghost" className="aria-disabled:cursor-wait aria-disabled:opacity-50" onClick={retry} aria-disabled={busy !== null}>
+                      {C.retry}
+                    </Button>
+                  ) : null}
                   <Button onClick={() => setOpen(false)}>{C.close}</Button>
                 </div>
               </div>

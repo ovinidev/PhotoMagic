@@ -7,6 +7,14 @@ import { usePrinterStatus } from '../hooks/usePrinterStatus'
 
 type Read = { status: 'idle' } | { status: 'reading' } | { status: 'done'; report: PrinterReport } | { status: 'error' }
 
+function formatCutValue(value: string | null | undefined): string {
+  if (!value) return '—'
+  const lower = value.trim().toLowerCase()
+  if (lower === 'disable' || lower === 'disabled' || lower === 'off') return 'Desativado'
+  if (lower === 'enable' || lower === 'enabled' || lower === 'on') return 'Ativado'
+  return value
+}
+
 /**
  * Laptop card for the DS-RX1 (DESIGN §10, printer screen): one row on the home page (title, state,
  * `Configurar`) that opens a read-only panel showing the Windows queue, its saved Printing
@@ -103,7 +111,7 @@ export function PrinterSettingsCard() {
                       <dt className="text-ink-soft">{C.orientation}</dt>
                       <dd data-testid="printer-report-orientation">{read.report.preferences?.orientation ?? '—'}</dd>
                       <dt className="text-ink-soft">{C.savedCut}</dt>
-                      <dd data-testid="printer-report-cut">{read.report.preferences?.cut ?? '—'}</dd>
+                      <dd data-testid="printer-report-cut">{formatCutValue(read.report.preferences?.cut)}</dd>
                     </dl>
                   ) : null}
                   {read.status === 'done' && read.report.detail ? <p className="mt-2 text-xs text-ink-soft">{PRINT_COPY.technicalDetail(read.report.detail)}</p> : null}

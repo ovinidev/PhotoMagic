@@ -11,7 +11,7 @@ test.describe('printer screen (DESIGN §10)', () => {
     const panel = operatorWindow.getByRole('dialog', { name: 'Impressora' })
     await expect(panel.getByTestId('printer-report-queue')).toHaveText('DS-RX1 (simulada)')
     await expect(panel.getByTestId('printer-report-paper')).toHaveText('(6x4)')
-    await expect(panel.getByTestId('printer-report-cut')).toHaveText('Disable')
+    await expect(panel.getByTestId('printer-report-cut')).toHaveText('Desativado')
     await panel.getByRole('button', { name: 'Fechar' }).click()
 
     const tv = await startEvent(app, operatorWindow, { name: 'Festa', template: null })
@@ -36,11 +36,11 @@ test.describe('printer screen (DESIGN §10)', () => {
     })
     await operatorWindow.getByTestId('printer-settings').getByRole('button', { name: 'Configurar' }).click()
     const panel = operatorWindow.getByRole('dialog', { name: 'Impressora' })
-    await expect(panel.getByTestId('printer-not-found-help')).toContainText('Abrir pasta de logs')
+    await expect(panel.getByTestId('printer-not-found-help')).toContainText('Pasta de diagnóstico')
     await expect(panel.getByTestId('printer-not-found-help')).toContainText('print.log')
 
     // Clicking "Abrir pasta de logs" succeeds and shows the confirmation notice.
     await panel.getByTestId('printer-open-logs').click()
-    await expect(panel.getByTestId('printer-logs-notice')).toContainText('Pasta de logs aberta')
+    await expect(panel.getByTestId('printer-logs-notice')).toContainText('Pasta de diagnóstico aberta')
   })
 })

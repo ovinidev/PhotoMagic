@@ -38,6 +38,7 @@ test.describe('resilience', () => {
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 2)
     await operatorWindow.getByRole('button', { name: 'Encerrar evento' }).click()
+    await operatorWindow.getByRole('alertdialog').getByRole('button', { name: 'Encerrar evento' }).click()
     await expect(operatorWindow.getByRole('heading', { name: 'Novo evento' })).toBeVisible()
     await expect.poll(async () => (await listWindows(app)).map((window) => window.title)).toEqual(['Foto Mágica'])
     // The folder stays; the unprinted round wrote nothing.
