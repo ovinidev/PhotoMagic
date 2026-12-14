@@ -128,6 +128,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       list: vi.fn(o.gallery?.list ?? (() => Promise.resolve({ fileNames: [] }))),
       get: vi.fn(o.gallery?.get ?? (() => Promise.resolve({ jpeg: null }))),
       reprint: vi.fn(o.gallery?.reprint ?? (() => Promise.resolve({ ok: true as const }))),
+      getShare: vi.fn(o.gallery?.getShare ?? (() => Promise.resolve({ url: null, wifiQr: null, ssid: '', reason: 'server-off' as const }))),
       onChanged: vi.fn(o.gallery?.onChanged ?? ((listener: () => void) => gallery.add(listener))),
     },
     printer: {

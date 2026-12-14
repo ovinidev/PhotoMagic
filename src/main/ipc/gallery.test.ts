@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionState } from '@shared/ipc'
 import type { PrintResult, Printer } from '../print'
 import type { OpenEvent } from '../session'
-import { createGalleryReprinter } from './gallery'
+import { createGalleryReprinter, createGalleryShareResolver } from './gallery'
 
 const FILE_NAME = '21-45-08.jpg'
 
@@ -99,5 +99,52 @@ describe('createGalleryReprinter', () => {
     await expect(reprint(FILE_NAME)).resolves.toEqual({ ok: false, reason: 'failed', detail: 'spooler crashed' })
     await expect(reprint(FILE_NAME)).resolves.toEqual({ ok: true })
     expect(print).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('createGalleryShareResolver', () => {
+  it('returns the download link when the share server is running and photos exist on disk', async () => {
+    mkdirSync(join(folder, 'Originais'), { recursive: true })
+    writeFileSync(join(folder, 'Originais', '21-45-08_1.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    const urlFor = vi.fn(() => 'http://192.168.137.1:4820/p/tok123')
+    const resolve = createGalleryShareResolver({
+      session: { openEvent: () => makeOpenEvent(folder) },
+      share: {
+        state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: 'Festa', wifiQr: 'WIFI:S:Festa;;', url: null, hotspotFailed: false, revision: 1 }),
+        urlFor,
+      },
+    })
+
+    await expect(resolve(FILE_NAME)).resolves.toEqual({
+      url: 'http://192.168.137.1:4820/p/tok123',
+      wifiQr: 'WIFI:S:Festa;;',
+      ssid: 'Festa',
+      reason: 'ok',
+    })
+    expect(urlFor).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns server-off when sharing is disabled', async () => {
+    const resolve = createGalleryShareResolver({
+      session: { openEvent: () => makeOpenEvent(folder) },
+      share: {
+        state: () => ({ status: 'off', error: null, host: null, port: 4820, ssid: '', wifiQr: null, url: null, hotspotFailed: false, revision: 0 }),
+        urlFor: () => null,
+      },
+    })
+
+    await expect(resolve(FILE_NAME)).resolves.toEqual({ url: null, wifiQr: null, ssid: '', reason: 'server-off' })
+  })
+
+  it('returns no-photos when the montage has no saved originals or framed copies', async () => {
+    const resolve = createGalleryShareResolver({
+      session: { openEvent: () => makeOpenEvent(folder) },
+      share: {
+        state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: '', wifiQr: null, url: null, hotspotFailed: false, revision: 1 }),
+        urlFor: () => 'http://192.168.137.1:4820/p/tok123',
+      },
+    })
+
+    await expect(resolve(FILE_NAME)).resolves.toEqual({ url: null, wifiQr: null, ssid: '', reason: 'no-photos' })
   })
 })

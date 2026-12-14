@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import type { GalleryReprintResult } from '@shared/ipc'
+import { useEffect, useState } from 'react'
+import type { GalleryReprintResult, GalleryShare } from '@shared/ipc'
 import { PRINT_COPY } from '@renderer/features/print'
+import { QrCode, SHARE_COPY, useShareState } from '@renderer/features/share'
 import { cn } from '@renderer/shared/utils/cn'
 import { GLASS } from '@renderer/shared/utils/glass'
 import { GALLERY_COPY } from '../copy'
@@ -25,8 +26,27 @@ function resultText(result: GalleryReprintResult): string {
 export function GalleryViewer({ fileName, surface, onClose }: { fileName: string; surface: Surface; onClose: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [sending, setSending] = useState<Sending>({ status: 'idle' })
+  const [shareState] = useShareState()
+  const [share, setShare] = useState<GalleryShare | null>(null)
   const tv = surface === 'tv'
   const isSending = sending.status === 'sending'
+
+  const shareStatus = shareState?.status
+  const shareRevision = shareState?.revision
+  useEffect(() => {
+    let active = true
+    window.fotomagica.gallery
+      .getShare(fileName)
+      .then((result) => {
+        if (active) setShare(result)
+      })
+      .catch(() => {
+        if (active) setShare({ url: null, wifiQr: null, ssid: '', reason: 'server-error' })
+      })
+    return () => {
+      active = false
+    }
+  }, [fileName, shareStatus, shareRevision])
 
   const reprint = () => {
     if (isSending) return
@@ -85,8 +105,52 @@ export function GalleryViewer({ fileName, surface, onClose }: { fileName: string
           ) : null}
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <GalleryImage fileName={fileName} size="full" dark={tv} className="h-full w-full" />
+      <div className={cn('flex min-h-0 flex-1 items-center justify-center', tv ? 'flex-col gap-8' : 'flex-col gap-6 md:flex-row')}>
+        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center w-full h-full">
+          <GalleryImage fileName={fileName} size="full" dark={tv} className="h-full w-full" />
+        </div>
+        <section
+          aria-label={SHARE_COPY.panelTitle}
+          data-testid="gallery-viewer-qr"
+          className={cn(
+            'flex shrink-0 flex-col items-center justify-center',
+            tv ? 'gap-4' : 'w-full max-w-xs gap-4 rounded-[var(--radius-card)] border border-line bg-bg-raised p-5 md:w-64',
+          )}
+        >
+          {share === null ? (
+            <p className={cn('text-center', tv ? 'text-2xl text-white/70' : 'text-sm text-ink-muted')}>{GALLERY_COPY.qrLoading}</p>
+          ) : share.url ? (
+            <>
+              <h2 className={cn('font-semibold text-center', tv ? 'text-3xl text-white' : 'text-base text-ink')}>{SHARE_COPY.panelTitle}</h2>
+              <div className={cn('flex items-start justify-center', tv ? 'gap-10' : 'flex-col items-center gap-4')}>
+                {share.wifiQr ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <p className={cn('font-semibold text-center', tv ? 'text-2xl text-white' : 'text-xs text-ink')}>{SHARE_COPY.stepWifi}</p>
+                    <QrCode text={share.wifiQr} label={SHARE_COPY.wifiAlt(share.ssid)} testId="gallery-qr-wifi" className={tv ? 'size-48' : 'size-32'} />
+                    {share.ssid ? <p className={cn('max-w-52 text-center break-words', tv ? 'text-xl text-white/80' : 'text-xs text-ink-muted')}>{share.ssid}</p> : null}
+                  </div>
+                ) : null}
+                <div className="flex flex-col items-center gap-2">
+                  <p className={cn('font-semibold text-center', tv ? 'text-2xl text-white' : 'text-xs text-ink')}>
+                    {SHARE_COPY.stepScan(share.wifiQr ? 2 : 1)}
+                  </p>
+                  <QrCode text={share.url} label={SHARE_COPY.linkAlt} testId="gallery-qr-link" className={tv ? 'size-48' : 'size-40'} />
+                  <p className={cn('max-w-52 text-center', tv ? 'text-xl text-white/80' : 'text-xs text-ink-muted')}>{SHARE_COPY.noInternet}</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p
+              data-testid="gallery-qr-fallback"
+              className={cn(
+                'text-center',
+                tv ? cn('rounded-[24px] px-8 py-5 text-2xl text-white/80', GLASS) : 'text-sm text-ink-muted',
+              )}
+            >
+              {share.reason === 'ok' ? GALLERY_COPY.qrUnavailable['server-error'] : GALLERY_COPY.qrUnavailable[share.reason]}
+            </p>
+          )}
+        </section>
       </div>
       <p role="status" aria-live="polite" data-testid="gallery-reprint-status" className={cn('min-h-8 text-center', tv ? 'text-3xl text-white' : 'text-sm text-ink')}>
         {sending.status === 'sending' ? GALLERY_COPY.sending : sending.status === 'done' ? resultText(sending.result) : ''}

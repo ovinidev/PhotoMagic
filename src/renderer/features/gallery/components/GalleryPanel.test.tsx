@@ -82,4 +82,26 @@ describe('GalleryPanel (RF14)', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Imprimir novamente' }))
     await waitFor(() => expect(screen.getByTestId('gallery-reprint-status')).toHaveTextContent('Já existe uma impressão em andamento.'))
   })
+
+  it('renders the download QR code when the gallery share link is available', async () => {
+    stubBridge({
+      gallery: {
+        getShare: () => Promise.resolve({ url: 'http://192.168.137.1:4820/p/tok123', wifiQr: 'WIFI:S:Festa;;', ssid: 'Festa', reason: 'ok' as const }),
+      },
+    })
+    render(<GalleryViewer fileName="21-45-08.jpg" surface="tv" onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('gallery-qr-link')).toBeInTheDocument())
+    expect(screen.getByTestId('gallery-qr-wifi')).toBeInTheDocument()
+  })
+
+  it('shows a clear fallback state when the QR link is unavailable', async () => {
+    stubBridge({
+      gallery: {
+        getShare: () => Promise.resolve({ url: null, wifiQr: null, ssid: '', reason: 'server-off' as const }),
+      },
+    })
+    render(<GalleryViewer fileName="21-45-08.jpg" surface="laptop" onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('gallery-qr-fallback')).toHaveTextContent('QR code desativado nas configurações.'))
+    expect(screen.queryByTestId('gallery-qr-link')).toBeNull()
+  })
 })

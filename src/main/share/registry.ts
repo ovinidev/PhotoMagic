@@ -12,16 +12,31 @@ export type SharedFile = { fileName: string; photos: readonly { index: OriginalI
  */
 export function createShareRegistry(max = Infinity, random: () => string = () => randomBytes(16).toString('base64url')) {
   const files = new Map<string, SharedFile>()
+  const byFileName = new Map<string, string>()
   return {
     add(file: SharedFile): string {
+      const existing = byFileName.get(file.fileName)
+      if (existing && files.has(existing)) {
+        files.set(existing, file)
+        return existing
+      }
       let token = random()
       while (files.has(token)) token = random()
       files.set(token, file)
-      while (files.size > max) files.delete(files.keys().next().value as string)
+      byFileName.set(file.fileName, token)
+      while (files.size > max) {
+        const oldest = files.keys().next().value as string
+        const removed = files.get(oldest)
+        files.delete(oldest)
+        if (removed && byFileName.get(removed.fileName) === oldest) byFileName.delete(removed.fileName)
+      }
       return token
     },
     get: (token: string): SharedFile | null => files.get(token) ?? null,
-    clear: () => files.clear(),
+    clear: () => {
+      files.clear()
+      byFileName.clear()
+    },
     get size() {
       return files.size
     },

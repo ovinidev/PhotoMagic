@@ -18,6 +18,7 @@ import type {
   GalleryImage,
   GalleryList,
   GalleryReprintResult,
+  GalleryShare,
   LayoutSaveInput,
   LayoutSaveResult,
   OpenLogsResult,
@@ -138,6 +139,8 @@ export type FotomagicaApi = {
     get: (input: GalleryGetInput) => Promise<GalleryImage>
     /** `Imprimir novamente` from the gallery menu: resends that file, one copy. */
     reprint: (fileName: string) => Promise<GalleryReprintResult>
+    /** Download QR link for one montage (reuses the local share server token). */
+    getShare: (fileName: string) => Promise<GalleryShare>
     /** Pushed after a montage is written in the event folder. */
     onChanged: (listener: () => void) => Unsubscribe
   }

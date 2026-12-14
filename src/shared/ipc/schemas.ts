@@ -489,10 +489,19 @@ export const galleryReprintResultSchema = z.discriminatedUnion('ok', [
 /** `gallery:changed`, main → both windows, after a montage is written. */
 export const galleryChangedSchema = z.strictObject({})
 
+/** `gallery:get-share` output: the download QR link for one montage, or why it is unavailable. */
+export const galleryShareSchema = z.strictObject({
+  url: z.string().max(256).nullable(),
+  wifiQr: z.string().max(512).nullable(),
+  ssid: z.string().max(64),
+  reason: z.enum(['ok', 'server-off', 'server-error', 'no-photos']),
+})
+
 export type GalleryList = z.infer<typeof galleryListSchema>
 export type GalleryGetInput = z.infer<typeof galleryGetInputSchema>
 export type GalleryImage = z.infer<typeof galleryImageSchema>
 export type GalleryReprintResult = z.infer<typeof galleryReprintResultSchema>
+export type GalleryShare = z.infer<typeof galleryShareSchema>
 
 export type Timer = z.infer<typeof timerSchema>
 export type PrintFailureReason = z.infer<typeof printFailureReasonSchema>

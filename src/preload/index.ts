@@ -102,6 +102,7 @@ const api: FotomagicaApi = {
     list: () => invoke(IPC_CHANNELS.galleryList, undefined),
     get: (input) => invoke(IPC_CHANNELS.galleryGet, input),
     reprint: (fileName) => invoke(IPC_CHANNELS.galleryReprint, { fileName }),
+    getShare: (fileName) => invoke(IPC_CHANNELS.galleryGetShare, { fileName }),
     onChanged: (listener) => subscribe(IPC_CHANNELS.galleryChanged, () => listener()),
   },
   printer: {

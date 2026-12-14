@@ -153,6 +153,12 @@ export function createShareService(deps: ShareServiceDeps) {
       current = registry.add(file)
       emit()
     },
+    /** Returns the download link for a montage (reusing its token if already registered), or `null` when the server is not running. */
+    urlFor(file: SharedFile): string | null {
+      if (server === null || host === null) return null
+      const token = registry.add(file)
+      return sharePageUrl(host, settings.port, token)
+    },
     /** A new round: its link goes from the screens, but phones that have it can still download. */
     endRound(): void {
       if (current === null) return
