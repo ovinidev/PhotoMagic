@@ -40,6 +40,22 @@ it.each([1, 2, 3])('skips image %i, retakes and prints only two consecutive capt
   expect(taken(session.newRound())).toBe(0)
 })
 
+it.each([2, 3])('prints and retakes one capture when only image %i is visible', async (visible) => {
+  const { session, saveMontage, print } = setup()
+  const slots = TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo !== visible }))
+  session.start({ ...EVENT, slots })
+  expect(phase(session.addPhoto(1, jpeg(9)))).toEqual({ kind: 'review' })
+  expect(taken(session.addPhoto(2, jpeg(2)))).toBe(1)
+  expect(taken(session.cancel())).toBe(0)
+  const state = session.addPhoto(1, jpeg(1))
+  if (state.kind !== 'event') throw new Error('Expected an event')
+  expect(state.slots.map((slot) => slot.photo)).toEqual(slots.map((slot) => slot.hidden ? null : 1))
+  await session.print()
+  expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, jpeg(9), [[1, jpeg(1)]], expect.any(AbortSignal))
+  expect(print).toHaveBeenCalledOnce()
+  expect(taken(session.newRound())).toBe(0)
+})
+
 function capture3(session: ReturnType<typeof setup>['session']) {
   session.addPhoto(1, jpeg(1))
   session.addPhoto(2, jpeg(2))

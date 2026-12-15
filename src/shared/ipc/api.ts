@@ -117,7 +117,7 @@ export type FotomagicaApi = {
     print: () => Promise<SessionState>
     /** `Imprimir novamente`: resends the same JPG with the current copies (RF13). */
     reprint: () => Promise<SessionState>
-    /** `Nova rodada`: back to the camera at 1/3 (RF13). */
+    /** `Nova rodada`: back to the first capture (RF13). */
     newRound: () => Promise<SessionState>
     /** Laptop: asks main to run the TV's shutter, timer included (RF06). */
     requestShutter: () => void

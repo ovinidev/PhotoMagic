@@ -311,9 +311,9 @@ The folder name goes through a pure function: trim, reject empty, reject the cha
 
 File time: local time, 24 h, `HH-mm-ss.jpg`. A collision in the same second appends `-2`, `-3`, a pure function over the list of existing names.
 
-The editor saves an optional `hidden` flag on each card. Its fixed box shares that flag by slot id. At event start, main maps visible image numbers in ascending order to consecutive captures, keeping hidden slots empty and preserving box indices. For example, visible images 1 and 3 use captures 1 and 2. Saved assignments stay unchanged. Legacy layouts without the flag show all positions and the minimum round size is two.
+The editor saves an optional `hidden` flag on each card. Its fixed box shares that flag by slot id. At event start, main maps visible image numbers in ascending order to consecutive captures, keeping hidden slots empty and preserving box indices. For example, visible images 1 and 3 use captures 1 and 2. Saved assignments stay unchanged. Legacy layouts without the flag show all positions and the minimum round size is one.
 
-The round (two or three JPEGs and the framings) lives in main's memory. There is no draft. Closing the process before `Imprimir` loses the round.
+The round (one to three JPEGs and the framings) lives in main's memory. There is no draft. Closing the process before `Imprimir` loses the round.
 
 The JSON is read with Zod. A missing or invalid file falls back to the PRD seed and an empty webcam, without breaking startup.
 
@@ -611,7 +611,7 @@ The look follows the iPhone camera app (reference: dark translucent bars, a larg
 - The image fills the core, edge to edge, already mirrored
 - Top bar: dark translucent strip, 160 px tall, with the adjustments icon (a white line sun, 96 px target) centered where the iPhone has the flash. No grid toggle and no flip-camera icon
 - Bottom bar: dark translucent; the white shutter in the center, a 240 px ring (10 px white border) around a 192 px filled white circle. Pressed, the circle shrinks to 86% and dims; during a countdown or a capture it is disabled at half opacity. The 128 px circular thumbnail of the last montage on the left; the timer (`Off`, `5s`, `10s`; `Off` is the default, an instant photo, and stays in English by the owner's choice) as a dark pill of three targets on the right, each at least 64 px, the selected one in iPhone yellow (`#ffd60a`) on a light chip
-- `1/2` or `1/3` counter in a dark pill above the shutter, in white, weight 600, 48 px
+- `1/1`, `1/2` or `1/3` counter in a dark pill above the shutter, in white, weight 600, 48 px
 - Countdown right under the top bar (and so under the webcam), about 300 px tall, with `Olhe para a câmera ↑` in a dark pill below it: the guests pose at a distance and look where the number is
 - The capture error and the webcam panel open under the top bar
 - The bars are `rgba(0, 0, 0, 0.45)` with `backdrop-filter: blur(24px)`; without blur they fall back to `rgba(0, 0, 0, 0.7)`. Messages and the webcam panel keep the frosted glass (`rgba(28, 28, 30, 0.62)`, fallback `0.72`), opaque enough for the label to stay legible

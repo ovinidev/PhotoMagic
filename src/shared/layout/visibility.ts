@@ -4,9 +4,9 @@ export function visiblePhotos(slots: readonly Slot[]) {
   return PHOTO_INDEXES.filter((photo) => slots.some((slot) => !slot.hidden && slot.photo === photo))
 }
 
-export const MIN_PHOTOS = 2
+export const MIN_PHOTOS = 1
 
-/** Older layouts may have fewer than two assigned images. */
+/** Legacy layouts can have all positions set to Nenhuma. */
 export function roundSize(slots: readonly Slot[]) {
   return Math.max(MIN_PHOTOS, visiblePhotos(slots).length)
 }

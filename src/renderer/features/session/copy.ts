@@ -9,7 +9,7 @@ export const SESSION_COPY = {
   timerOptions: { 0: 'Sem timer', 5: '5 s', 10: '10 s' },
   copies: 'Cópias',
   photo: (current: number, total: number) => `Foto ${current}/${total}`,
-  review: (total: number) => `As ${total} fotos estão prontas. Imprima ou cancele na TV.`,
+  review: (total: number) => total === 1 ? 'A foto está pronta. Imprima ou cancele na TV.' : `As ${total} fotos estão prontas. Imprima ou cancele na TV.`,
   printing: 'Imprimindo…',
   printed: (fileName: string) => {
     const match = /^(\d{2})-(\d{2})-\d{2}/.exec(fileName)

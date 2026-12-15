@@ -50,6 +50,18 @@ it('leaves hidden boxes empty and uses the second shot for image 3 in preview, p
   expect((await renderFramedPhotos(input)).map(([index]) => index)).toEqual([1, 2])
 })
 
+it.each([[2, 700], [3, 1100]])('places the sole capture in image %i and exports it as photo 1', async (visible, x) => {
+  const slots = roundSlots(TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo !== visible })))
+  const input = { slots, template: await template(), photos: { 1: await capture(1) } }
+  for (const kind of ['preview', 'montage'] as const) {
+    const pixel = await pixels(await renderSheet(input, { kind }))
+    const scale = kind === 'preview' ? PREVIEW_WIDTH / 1844 : 1
+    expect(near(pixel(300 * scale, 460 * scale), GRAY)).toBe(true)
+    expect(near(pixel(x * scale, 460 * scale), BODY[1])).toBe(true)
+  }
+  expect((await renderFramedPhotos(input)).map(([index]) => index)).toEqual([1])
+})
+
 const near = (actual: Rgb, expected: Rgb) => actual.every((value, index) => Math.abs(value - expected[index]!) <= 30)
 
 /** The visible part of a slot on the sheet, after rotation and clipping. */

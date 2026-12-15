@@ -146,8 +146,8 @@ describe('event and round payloads', () => {
 describe('layout payloads (RF03)', () => {
   const save = INVOKE_CONTRACT[IPC_CHANNELS.layoutSave].input
 
-  it('preserves hidden assignments and refuses saves with fewer than two distinct images', () => {
-    const slots = TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo === 1 }))
+  it('preserves hidden assignments and refuses saves with no visible images', () => {
+    const slots = TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo !== 3 }))
     expect(save.parse({ slots })).toEqual({ slots })
     expect(save.safeParse({ slots: slots.filter((slot) => slot.photo !== 3) }).success).toBe(false)
   })
