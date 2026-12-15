@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { closeLayoutEditor, layoutEditor, validTemplate } from './event'
+import { PHOTO_TIMEOUT, PRINT_TIMEOUT, simulatedTickets, closeLayoutEditor, layoutEditor, validTemplate } from './event'
 
 const SHEET_WIDTH = 1844
 
@@ -155,6 +155,41 @@ test.describe('layout editor (RF03)', () => {
     await expect.poll(async () => Math.round(((await card.boundingBox())!.x - x) / scale)).toBeGreaterThan(1095)
     expect(Math.abs(((await card.boundingBox())!.x - x) / scale - 1100)).toBeLessThan(5)
     await expect(editor.getByTestId('layout-save-state')).toHaveText('Salvo')
+  })
+
+  test('RF03 hides both uses of image 2 and prints after two shots including a retake', async ({ app, operatorWindow, dirs }) => {
+    const editor = await importTemplate(operatorWindow)
+    await editor.screenshot({ path: test.info().outputPath('three-photos.png') })
+    await editor.getByRole('button', { name: 'Ocultar Cima 2' }).click()
+    await editor.getByRole('button', { name: 'Ocultar Quadro cinza Baixo 2' }).click()
+    await expect(editor.getByRole('button', { name: 'Ocultar Cima 3' })).toBeDisabled()
+    await editor.screenshot({ path: test.info().outputPath('two-photos.png') })
+    await closeLayoutEditor(operatorWindow)
+    await operatorWindow.getByRole('button', { name: 'Editar posições das fotos' }).click()
+    await expect(editor.getByTestId('fixed-box-top-2')).toHaveCount(0)
+    await expect(editor.getByLabel('Imagem de Cima 2')).toHaveValue('2')
+    await closeLayoutEditor(operatorWindow)
+
+    await operatorWindow.getByLabel('Nome do evento').fill('Festa')
+    const opened = app.waitForEvent('window')
+    await operatorWindow.getByRole('button', { name: 'Iniciar evento' }).click()
+    const tv = await opened
+    const counter = tv.getByTestId('photo-counter')
+    const shutter = tv.getByRole('button', { name: 'Tirar foto' })
+    await expect(counter).toHaveText('1/2')
+    await shutter.click()
+    await expect(counter).toHaveText('2/2', { timeout: PHOTO_TIMEOUT })
+    await tv.getByTestId('hidden-retake').click()
+    await expect(counter).toHaveText('1/2')
+    await shutter.click()
+    await expect(operatorWindow.getByTestId('round-status')).toHaveText('Foto 2/2', { timeout: PHOTO_TIMEOUT })
+    await shutter.click()
+    await expect(tv.getByTestId('print-screen')).toBeVisible({ timeout: PHOTO_TIMEOUT })
+    await expect(operatorWindow.getByTestId('round-status')).toContainText('As 2 fotos')
+    await expect(operatorWindow.getByRole('button', { name: 'Enquadrar Cima 3' })).toBeVisible()
+    await expect(operatorWindow.getByRole('button', { name: 'Enquadrar Cima 2' })).toHaveCount(0)
+    await tv.getByRole('button', { name: 'Imprimir' }).click()
+    await expect.poll(() => simulatedTickets(dirs.userData), { timeout: PRINT_TIMEOUT }).toHaveLength(1)
   })
 
   test('RF03 keeps an edited layout across a restart, and the event uses it', async ({ operatorWindow, dirs, relaunch }) => {

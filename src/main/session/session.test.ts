@@ -21,6 +21,25 @@ function setup(results: PrintResult[] = [{ ok: true }]) {
 const phase = (state: SessionState) => (state.kind === 'event' ? state.phase : null)
 const taken = (state: SessionState) => (state.kind === 'event' ? state.taken : null)
 
+it.each([1, 2, 3])('skips image %i, retakes and prints only two consecutive captures', async (hidden) => {
+  const { session, saveMontage, print } = setup()
+  const slots = TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo === hidden }))
+  session.start({ ...EVENT, slots })
+  session.addPhoto(1, jpeg(9))
+  expect(taken(session.discardLastPhoto())).toBe(0)
+  expect(phase(session.addPhoto(1, jpeg(1)))).toEqual({ kind: 'capturing' })
+  expect(phase(session.addPhoto(2, jpeg(2)))).toEqual({ kind: 'review' })
+  expect(taken(session.addPhoto(3, jpeg(3)))).toBe(2)
+  const state = session.state()
+  if (state.kind !== 'event') throw new Error('Expected an event')
+  expect(state.slots.map((slot) => slot.photo)).toEqual([1, 2, 3, 1, 2].map((n) => n === hidden ? null : n > hidden ? n - 1 : n))
+  expect(slots.map((slot) => slot.photo)).toEqual([1, 2, 3, 1, 2])
+  await session.print()
+  expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, jpeg(9), [[1, jpeg(1)], [2, jpeg(2)]], expect.any(AbortSignal))
+  expect(print).toHaveBeenCalledOnce()
+  expect(taken(session.newRound())).toBe(0)
+})
+
 function capture3(session: ReturnType<typeof setup>['session']) {
   session.addPhoto(1, jpeg(1))
   session.addPhoto(2, jpeg(2))

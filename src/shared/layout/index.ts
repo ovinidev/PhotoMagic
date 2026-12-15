@@ -1,10 +1,10 @@
 export {
   CUT_LINE_Y,
-  PHOTOS_PER_ROUND,
   PHOTO_INDEXES,
   type PhotoIndex,
   type Slot,
 } from './types'
+export { MIN_PHOTOS, roundSize, roundSlots, visiblePhotos } from './visibility'
 export { boxToSlot, defaultFixedBoxes, fixedBox, guideBoxes, photoInBox, slotOnBox, slotToBox, type GuideBox } from './guides'
 export { CLIENT_BOX_BLEED, CLIENT_BOX_RADIUS, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, SEED_BOXES, migrateTwoStrips } from './seed'
 export {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { EventSession } from '@shared/ipc'
-import { PHOTOS_PER_ROUND, type PhotoIndex } from '@shared/layout'
+import { roundSize, type PhotoIndex } from '@shared/layout'
 import { captureStill, type VideoFrameSource } from '../utils/captureStill'
 import { waitForFrame } from '../utils/waitForFrame'
 
@@ -71,7 +71,7 @@ export function useShutter({ session, videoRef, capture = captureStill, wait = s
   const trigger = useCallback(() => {
     const current = sessionRef.current
     const video = videoRef.current
-    if (!current || current.phase.kind !== 'capturing' || current.taken >= PHOTOS_PER_ROUND) return
+    if (!current || current.phase.kind !== 'capturing' || current.taken >= roundSize(current.slots)) return
     if (pendingRef.current !== null || !video) return
     const index = (current.taken + 1) as PhotoIndex
     pendingRef.current = index

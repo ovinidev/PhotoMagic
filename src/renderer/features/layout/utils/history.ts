@@ -46,6 +46,7 @@ export function sameSlots(a: readonly Slot[], b: readonly Slot[]): boolean {
       return (
         slot.id === other.id &&
         slot.photo === other.photo &&
+        Boolean(slot.hidden) === Boolean(other.hidden) &&
         slot.left === other.left &&
         slot.top === other.top &&
         slot.width === other.width &&

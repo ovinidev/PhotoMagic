@@ -3,7 +3,7 @@ import { useId } from 'react'
 import { useCameraStatus } from '@renderer/features/camera'
 import { COPIES } from '@shared/constants'
 import type { EventSession, Timer } from '@shared/ipc'
-import { PHOTOS_PER_ROUND } from '@shared/layout'
+import { roundSize } from '@shared/layout'
 import { TIMER_OPTIONS } from '@shared/round'
 import { PRINT_COPY, copiesLabel } from '@renderer/features/print'
 import { useShareState } from '@renderer/features/share'
@@ -14,9 +14,9 @@ function phaseLine(session: EventSession): { text: string; danger: boolean } {
   const { phase } = session
   switch (phase.kind) {
     case 'capturing':
-      return { text: SESSION_COPY.photo(session.taken + 1, PHOTOS_PER_ROUND), danger: false }
+      return { text: SESSION_COPY.photo(session.taken + 1, roundSize(session.slots)), danger: false }
     case 'review':
-      return { text: SESSION_COPY.review, danger: false }
+      return { text: SESSION_COPY.review(session.taken), danger: false }
     case 'printing':
       return { text: SESSION_COPY.printing, danger: false }
     case 'printed':
