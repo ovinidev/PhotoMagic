@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DisplayState, TemplateInfo, Templates } from '@shared/ipc'
-import { guideBoxes } from '@shared/layout'
+import { guideBoxes, TWO_STRIPS_SEED } from '@shared/layout'
 import { eventState, stubBridge } from '@renderer/test/bridge'
 import { CreateEventForm } from './CreateEventForm'
 
@@ -60,7 +60,10 @@ describe('CreateEventForm (RF01, RF04)', () => {
     await screen.findByAltText('Template')
     await waitFor(() => expect(screen.getByTestId('guide-bottom-2').getAttribute('x')).toBe('900'))
     const reads = api.layout.getBoxes.mock.calls.length
+    api.layout.get.mockResolvedValue(TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.id === 'top-2' })))
     rerender(<CreateEventForm layoutRevision={1} />)
+    await waitFor(() => expect(screen.queryByTestId('guide-top-2')).toBeNull())
+    expect(screen.getByTestId('guide-bottom-2')).toBeInTheDocument()
     await waitFor(() => expect(api.layout.getBoxes.mock.calls.length).toBeGreaterThan(reads))
   })
 
