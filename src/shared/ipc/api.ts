@@ -177,6 +177,8 @@ export type FotomagicaApi = {
     getState: () => Promise<ShareState>
     /** Runs the app-start Windows hotspot sync again (turn on, read, save); returns the new state. Laptop only. */
     syncHotspot: () => Promise<ShareState>
+    /** Adds the Windows Defender Firewall inbound rule for the share port (elevated UAC prompt) and re-checks; returns the new state. Laptop only. */
+    allowFirewall: () => Promise<ShareState>
     /** Pushed when the server starts or stops and when a round's photo link appears or goes. */
     onState: (listener: (state: ShareState) => void) => Unsubscribe
   }

@@ -34,6 +34,7 @@ export function registerIpcHandlers(
     zoom: OperatorZoom
     share: ShareService
     syncHotspot: () => Promise<unknown>
+    allowFirewall: () => Promise<unknown>
   } & EventDeps,
 ): void {
   registerAppHandlers(deps)

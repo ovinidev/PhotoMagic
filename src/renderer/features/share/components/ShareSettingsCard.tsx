@@ -13,8 +13,8 @@ const C = SHARE_COPY.settings
  * address) and the last hotspot sync worked, so the TV has a valid Wi-Fi QR. Off stays `Desligado`
  * once the operator turned it off; off after a failed sync says what to do. A busy port has its own message.
  */
-function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' {
-  if (state.status === 'running') return state.hotspotFailed ? 'failed' : 'working'
+function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' | 'firewall-blocked' {
+  if (state.status === 'running') return state.hotspotFailed ? 'failed' : state.firewallBlocked ? 'firewall-blocked' : 'working'
   if (state.status === 'error') return state.error === 'port-in-use' ? 'port-busy' : 'failed'
   return state.hotspotFailed ? 'failed' : 'off'
 }
@@ -28,7 +28,7 @@ function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' {
  */
 export function ShareSettingsCard() {
   const [state, setState] = useShareState()
-  const [busy, setBusy] = useState<'saving' | 'retrying' | null>(null)
+  const [busy, setBusy] = useState<'saving' | 'retrying' | 'firewall' | null>(null)
   // The switch follows the click at once; main's state takes over when the save answers.
   const [wanted, setWanted] = useState<boolean | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -71,10 +71,38 @@ export function ShareSettingsCard() {
       .finally(() => setBusy(null))
   }
 
+  const allowFirewall = () => {
+    if (busy) return
+    setBusy('firewall')
+    setSaveFailed(false)
+    window.fotomagica.share
+      .allowFirewall()
+      .then(setState)
+      .catch(() => setSaveFailed(true))
+      .finally(() => setBusy(null))
+  }
+
   const now = health(state)
+  const isError = now === 'failed' || now === 'port-busy' || now === 'firewall-blocked' || saveFailed
   const status = (short: boolean) => (
-    <p role="status" data-testid="share-status" className={cn('min-w-0 text-sm', now === 'failed' || now === 'port-busy' || saveFailed ? 'text-danger' : 'text-ink-soft')}>
-      {busy === 'retrying' ? C.retrying : saveFailed ? C.saveFailed : now === 'working' ? C.working(state.ssid) : now === 'off' ? C.off : short ? C.failedShort : now === 'port-busy' ? C.portBusy : C.failed}
+    <p role="status" data-testid="share-status" className={cn('min-w-0 text-sm', isError ? 'text-danger' : 'text-ink-soft')}>
+      {busy === 'retrying'
+        ? C.retrying
+        : busy === 'firewall'
+          ? C.allowingFirewall
+          : saveFailed
+            ? C.saveFailed
+            : now === 'working'
+              ? C.working(state.ssid)
+              : now === 'off'
+                ? C.off
+                : short
+                  ? C.failedShort
+                  : now === 'port-busy'
+                    ? C.portBusy
+                    : now === 'firewall-blocked'
+                      ? C.firewallBlocked
+                      : C.failed}
     </p>
   )
   return (
@@ -102,6 +130,11 @@ export function ShareSettingsCard() {
                 </label>
                 <div className="mt-4">{status(false)}</div>
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
+                  {now === 'firewall-blocked' ? (
+                    <Button variant="ghost" className="aria-disabled:cursor-wait aria-disabled:opacity-50" onClick={allowFirewall} aria-disabled={busy !== null}>
+                      {C.allowFirewall}
+                    </Button>
+                  ) : null}
                   {now !== 'off' ? (
                     <Button variant="ghost" className="aria-disabled:cursor-wait aria-disabled:opacity-50" onClick={retry} aria-disabled={busy !== null}>
                       {C.retry}

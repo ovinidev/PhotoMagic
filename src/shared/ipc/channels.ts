@@ -47,6 +47,7 @@ export const IPC_CHANNELS = {
   shareSetEnabled: 'share:set-enabled',
   shareGetState: 'share:get-state',
   shareSyncHotspot: 'share:sync-hotspot',
+  shareAllowFirewall: 'share:allow-firewall',
   // send: renderer → main, no answer
   cameraReport: 'camera:report',
   cameraReportDevices: 'camera:report-devices',

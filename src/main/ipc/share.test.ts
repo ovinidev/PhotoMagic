@@ -16,11 +16,12 @@ const invoke = (channel: string, sender: WebContents, payload?: unknown) => hand
 
 let share: ShareService
 const syncHotspot = vi.fn(() => Promise.resolve())
+const allowFirewall = vi.fn(() => Promise.resolve())
 
 beforeEach(() => {
   vi.clearAllMocks()
   share = { setEnabled: vi.fn(), state: vi.fn() } as unknown as ShareService
-  registerShareHandlers({ share, isGuestWindow: (contents) => contents === tv, syncHotspot })
+  registerShareHandlers({ share, isGuestWindow: (contents) => contents === tv, syncHotspot, allowFirewall })
 })
 
 describe('share:sync-hotspot', () => {
@@ -44,5 +45,17 @@ describe('share:set-enabled', () => {
   it('ignores the TV', async () => {
     await invoke(IPC_CHANNELS.shareSetEnabled, tv, true).catch(() => {})
     expect(share.setEnabled).not.toHaveBeenCalled()
+  })
+})
+
+describe('share:allow-firewall', () => {
+  it('runs the firewall allow action for the laptop', async () => {
+    await invoke(IPC_CHANNELS.shareAllowFirewall, laptop).catch(() => {})
+    expect(allowFirewall).toHaveBeenCalledTimes(1)
+  })
+
+  it('never lets the TV trigger firewall elevation', async () => {
+    await invoke(IPC_CHANNELS.shareAllowFirewall, tv).catch(() => {})
+    expect(allowFirewall).not.toHaveBeenCalled()
   })
 })

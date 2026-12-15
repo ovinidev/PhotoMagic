@@ -125,6 +125,7 @@ const api: FotomagicaApi = {
     setEnabled: (enabled) => invoke(IPC_CHANNELS.shareSetEnabled, enabled),
     getState: () => invoke(IPC_CHANNELS.shareGetState, undefined),
     syncHotspot: () => invoke(IPC_CHANNELS.shareSyncHotspot, undefined),
+    allowFirewall: () => invoke(IPC_CHANNELS.shareAllowFirewall, undefined),
     onState: (listener) => subscribe(IPC_CHANNELS.shareState, listener),
   },
 }
