@@ -45,6 +45,7 @@ export type Session = {
   start: (event: OpenEvent) => SessionState
   end: () => SessionState
   addPhoto: (index: PhotoIndex, jpeg: Uint8Array) => SessionState
+  discardLastPhoto: () => SessionState
   setTimer: (timer: Timer) => SessionState
   setCopies: (copies: number) => SessionState
   /** RF09: frames one filled slot; refused once the montage is saved or while printing. */
@@ -185,6 +186,17 @@ export function createSession(deps: SessionDeps): Session {
       if (!event || round.phase.kind !== 'capturing' || index !== round.photos.size + 1) return state()
       round.photos.set(index, jpeg)
       if (round.photos.size === 3) round.phase = { kind: 'review' }
+      schedulePreview()
+      return notify()
+    },
+
+    discardLastPhoto: () => {
+      if (!event || round.phase.kind !== 'capturing' || round.photos.size === 0) return state()
+      const removed = round.photos.size as PhotoIndex
+      round.photos.delete(removed)
+      for (const slot of event.slots) {
+        if (slot.photo === removed) round.framings.delete(slot.id)
+      }
       schedulePreview()
       return notify()
     },

@@ -85,6 +85,7 @@ const api: FotomagicaApi = {
     setCopies: (copies) => invoke(IPC_CHANNELS.sessionSetCopies, { copies }),
     setFraming: (input) => invoke(IPC_CHANNELS.sessionSetFraming, input),
     cancel: () => invoke(IPC_CHANNELS.sessionCancel, undefined),
+    discardLastPhoto: () => invoke(IPC_CHANNELS.sessionDiscardLastPhoto, undefined),
     print: () => invoke(IPC_CHANNELS.sessionPrint, undefined),
     reprint: () => invoke(IPC_CHANNELS.sessionReprint, undefined),
     newRound: () => invoke(IPC_CHANNELS.sessionNewRound, undefined),

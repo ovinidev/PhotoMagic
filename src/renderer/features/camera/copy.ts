@@ -65,6 +65,7 @@ export const CLOSE_HOLD_COPY = {
 export const CAPTURE_COPY = {
   shutter: 'Tirar foto',
   cornerShutter: 'Disparar pela logo',
+  discardLastPhoto: 'Descartar última foto',
   timer: 'Timer',
   timerOptions: { 0: 'Sem timer', 5: '5 s', 10: '10 s' },
   // `Off` is kept on purpose (owner's choice), as in the iPhone camera the TV look follows.

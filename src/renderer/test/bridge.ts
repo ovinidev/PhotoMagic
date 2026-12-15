@@ -111,6 +111,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       setCopies: vi.fn(o.session?.setCopies ?? (() => Promise.resolve(IDLE))),
       setFraming: vi.fn(o.session?.setFraming ?? (() => Promise.resolve(IDLE))),
       cancel: vi.fn(o.session?.cancel ?? (() => Promise.resolve(IDLE))),
+      discardLastPhoto: vi.fn(o.session?.discardLastPhoto ?? (() => Promise.resolve(IDLE))),
       print: vi.fn(o.session?.print ?? (() => Promise.resolve(IDLE))),
       reprint: vi.fn(o.session?.reprint ?? (() => Promise.resolve(IDLE))),
       newRound: vi.fn(o.session?.newRound ?? (() => Promise.resolve(IDLE))),

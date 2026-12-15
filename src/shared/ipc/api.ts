@@ -109,6 +109,8 @@ export type FotomagicaApi = {
     setFraming: (input: SetFramingInput) => Promise<SessionState>
     /** `Cancelar`: discards the round, no file (RF10). */
     cancel: () => Promise<SessionState>
+    /** Discards the last captured photo of the current round so it can be retaken. */
+    discardLastPhoto: () => Promise<SessionState>
     /** `Imprimir`: composes, writes `HH-mm-ss.jpg`, sends it to the printer (RF11, RF12). */
     print: () => Promise<SessionState>
     /** `Imprimir novamente`: resends the same JPG with the current copies (RF13). */

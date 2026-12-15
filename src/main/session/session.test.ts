@@ -272,4 +272,37 @@ describe('session', () => {
 
     expect(session.state()).toMatchObject({ kind: 'event', name: 'Event B', taken: 0, phase: { kind: 'capturing' } })
   })
+
+  it('discards only the last captured photo one step at a time and keeps earlier photos', async () => {
+    const { session } = setup()
+    expect(session.discardLastPhoto()).toEqual({ kind: 'idle' })
+
+    session.start(EVENT)
+    expect(taken(session.discardLastPhoto())).toBe(0)
+
+    session.addPhoto(1, jpeg(1))
+    session.addPhoto(2, jpeg(2))
+    session.setFraming('top-2', { zoom: 1.5, panX: 0, panY: 0, rotation: 0 })
+    expect(session.state()).toMatchObject({ taken: 2, framings: { 'top-2': { zoom: 1.5, panX: 0, panY: 0, rotation: 0 } } })
+
+    const afterFirstDiscard = session.discardLastPhoto()
+    expect(taken(afterFirstDiscard)).toBe(1)
+    expect(session.photo(1)).toEqual(jpeg(1))
+    expect(session.photo(2)).toBeNull()
+    expect(afterFirstDiscard).toMatchObject({ framings: {} })
+
+    const afterSecondDiscard = session.discardLastPhoto()
+    expect(taken(afterSecondDiscard)).toBe(0)
+    expect(session.photo(1)).toBeNull()
+    expect(taken(session.discardLastPhoto())).toBe(0)
+
+    await session.settled()
+  })
+
+  it('ignores discardLastPhoto once the round leaves capturing', () => {
+    const { session } = setup()
+    session.start(EVENT)
+    capture3(session)
+    expect(session.discardLastPhoto()).toMatchObject({ taken: 3, phase: { kind: 'review' } })
+  })
 })

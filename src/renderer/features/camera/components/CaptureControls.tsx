@@ -30,6 +30,7 @@ export function CaptureControls({
 }) {
   const current = Math.min(session.taken + 1, PHOTOS_PER_ROUND)
   const setTimer = (timer: Timer) => void window.fotomagica.session.setTimer(timer).catch(() => {})
+  const discardLastPhoto = () => void window.fotomagica.session.discardLastPhoto().catch(() => {})
 
   return (
     <>
@@ -47,6 +48,19 @@ export function CaptureControls({
           {CAPTURE_COPY.captureError}
         </p>
       ) : null}
+
+      {/*
+        Hidden button immediately to the left of the corner logo: discards the last captured photo
+        so the operator can step back one shot without leaving the camera screen.
+      */}
+      <button
+        type="button"
+        data-testid="hidden-retake"
+        aria-label={CAPTURE_COPY.discardLastPhoto}
+        disabled={disabled || cornerDisabled || shutter.busy || session.taken === 0}
+        onClick={discardLastPhoto}
+        className="absolute top-0 right-40 z-10 size-40 cursor-pointer bg-transparent focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-white"
+      />
 
       {/*
         The brand symbol in the top-right corner, where the print screen shows it too, is a second
