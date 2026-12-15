@@ -67,6 +67,8 @@ export const shareStateSchema = z.strictObject({
   url: z.string().max(200).nullable(),
   /** The last hotspot sync (app start or `Tentar de novo`) could not read it or turn it on (laptop notice). */
   hotspotFailed: z.boolean(),
+  /** Windows Defender Firewall has no inbound allow rule (or has an explicit block rule) for the share port on Public/Private. */
+  firewallBlocked: z.boolean(),
   /** Bumped on every saved settings change (operator switch or hotspot sync). */
   revision: z.number().int().min(0),
 })

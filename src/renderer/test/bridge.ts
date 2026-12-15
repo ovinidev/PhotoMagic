@@ -34,7 +34,7 @@ const CLOSED: DisplayState = { guest: { kind: 'missing' }, tv: { kind: 'closed' 
 const NO_TEMPLATES: Templates = null
 const IDLE: SessionState = { kind: 'idle' }
 const DEFAULT_ZOOM: ZoomState = { user: 1, auto: 1, effective: 1 }
-export const SHARE_OFF: ShareState = { status: 'off', error: null, host: null, port: 8787, ssid: '', wifiQr: null, url: null, hotspotFailed: false, revision: 0 }
+export const SHARE_OFF: ShareState = { status: 'off', error: null, host: null, port: 8787, ssid: '', wifiQr: null, url: null, hotspotFailed: false, firewallBlocked: false, revision: 0 }
 const NO_CAMERA_SELECTION: CameraSelectionState = { devices: [], activeDeviceId: null, preferred: null }
 const NO_WEBCAM: WebcamState = { values: { controls: {} }, capabilities: null, live: false }
 
@@ -154,6 +154,7 @@ export function stubBridge(overrides: Overrides = {}): BridgeStub {
       setEnabled: vi.fn(o.share?.setEnabled ?? ((enabled: boolean) => Promise.resolve<ShareState>(enabled ? { ...SHARE_OFF, status: 'error', error: 'no-address' } : SHARE_OFF))),
       getState: vi.fn(o.share?.getState ?? (() => Promise.resolve<ShareState>(SHARE_OFF))),
       syncHotspot: vi.fn(o.share?.syncHotspot ?? (() => Promise.resolve<ShareState>({ ...SHARE_OFF, hotspotFailed: true }))),
+      allowFirewall: vi.fn(o.share?.allowFirewall ?? (() => Promise.resolve<ShareState>(SHARE_OFF))),
       onState: vi.fn(o.share?.onState ?? share.add),
     },
   }

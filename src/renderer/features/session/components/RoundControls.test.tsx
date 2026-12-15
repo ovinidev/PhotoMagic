@@ -81,6 +81,7 @@ describe('RoundControls', () => {
             wifiQr: 'WIFI:T:WPA;S:FotoMagica;;',
             url: 'http://192.168.1.10:3000/p/abc',
             hotspotFailed: false,
+            firewallBlocked: false,
             revision: 1,
           }),
       },

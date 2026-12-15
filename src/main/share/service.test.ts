@@ -115,4 +115,19 @@ describe('share service (DESIGN §17)', () => {
     service.setHotspotFailed(true, service.toggles())
     expect(service.state().hotspotFailed).toBe(true)
   })
+
+  it('tracks firewallBlocked and emits only on changes', () => {
+    const changes: boolean[] = []
+    const service = createShareService({
+      settings: settings({ enabled: false, hostOverride: '' }),
+      interfaces: () => ({}),
+      onChange: (state) => changes.push(state.firewallBlocked),
+    })
+    expect(service.state().firewallBlocked).toBe(false)
+    service.setFirewallBlocked(true)
+    service.setFirewallBlocked(true)
+    service.setFirewallBlocked(false)
+    expect(changes).toEqual([true, false])
+    expect(service.state().firewallBlocked).toBe(false)
+  })
 })

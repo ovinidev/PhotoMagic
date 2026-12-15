@@ -90,9 +90,8 @@ Guests scan two QR codes on the TV print screen: first they join the party Wi-Fi
 
 1. Settings → Network & Internet → Mobile hotspot. Set **Network name** and **Network password** (Edit), band 2.4 GHz for older phones, and turn it **On**. The notebook gets `192.168.137.1` on that network.
 2. Open the app. On start it turns the hotspot on, saves its name and password and turns `Foto no celular` on by itself. The home row must say `Funcionando em <hotspot name>`. If it says `Não está funcionando`, turn the hotspot on in Windows, then `Configurar` → `Tentar de novo`.
-3. **Firewall prompt.** The first time the server starts, Windows Defender Firewall asks whether `Foto Mágica` may communicate on networks. Tick **Private networks** and click Allow. If it was dismissed or denied, phones will time out. Fix it in Windows Security → Firewall & network protection → Allow an app through firewall → `Foto Mágica` → tick Private, or in an admin PowerShell:
+3. **Firewall rule (Public + Private).** Windows Mobile Hotspot's adapter is classified as **Public** by default, so Windows Defender Firewall blocks phones on port 8787 unless an inbound rule allows `Public` (and no explicit Block rule exists for `Foto Mágica.exe`). The app checks this on startup and shows `Configurar` → `Liberar no Firewall`, which adds the `Private,Public` rule and removes any conflicting Block rule for `Foto Mágica.exe` via a single UAC prompt. Or run in an admin PowerShell:
    `New-NetFirewallRule -DisplayName "Foto Magica photo" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private,Public`
-   The hotspot network can be classed as Public. Use the rule above, or set the adapter to Private.
 
 **Hotspot will not turn on without internet.** Windows Mobile Hotspot usually wants a connection to share and greys out or fails with none. Workarounds:
 

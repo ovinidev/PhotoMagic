@@ -31,6 +31,7 @@ export function createShareService(deps: ShareServiceDeps) {
   let error: ShareState['error'] = null
   let current: string | null = null
   let hotspotFailed = false
+  let firewallBlocked = false
   /** A `refreshNetwork` restart is queued or running. */
   let refreshing = false
   /** The last listen failure logged, so a bind retried every 3 s logs once. */
@@ -57,6 +58,7 @@ export function createShareService(deps: ShareServiceDeps) {
       wifiQr: settings.enabled && ssid ? wifiQrText(settings.wifi) : null,
       url: running && current && host ? sharePageUrl(host, settings.port, current) : null,
       hotspotFailed,
+      firewallBlocked,
       revision,
     }
   }
@@ -146,6 +148,12 @@ export function createShareService(deps: ShareServiceDeps) {
       if (since !== undefined && since !== toggles) return
       if (hotspotFailed === failed) return
       hotspotFailed = failed
+      emit()
+    },
+    /** Whether Windows Defender Firewall currently blocks inbound access to the share port on Public/Private. */
+    setFirewallBlocked(blocked: boolean): void {
+      if (firewallBlocked === blocked) return
+      firewallBlocked = blocked
       emit()
     },
     /** A montage was saved: it becomes the round's link. */

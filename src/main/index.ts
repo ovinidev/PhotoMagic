@@ -9,7 +9,7 @@ import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, type Printer } from './print'
 import { createFileLog, QR_LOG, readConfig, saveShare } from './persist'
 import { createSession, saveFramedPhotos, saveMontage } from './session'
-import { createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
+import { allowWindowsFirewall, checkWindowsFirewall, createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
 import { createUpdater } from './updater'
 import {
   createFixtureDisplaySource,
@@ -116,11 +116,24 @@ if (!app.requestSingleInstanceLock()) {
           syncing = null
         }))
     }
+    const checkFirewall = async (): Promise<void> => {
+      if (flags.e2e) return
+      const status = await checkWindowsFirewall({ port: share.settings().port, appPath: process.execPath })
+      if (status === 'blocked') qrLog('warn', `Windows Firewall is blocking inbound TCP port ${share.settings().port}`)
+      share.setFirewallBlocked(status === 'blocked')
+    }
+    const allowFirewall = async (): Promise<void> => {
+      if (flags.e2e) return
+      const result = await allowWindowsFirewall({ port: share.settings().port, appPath: process.execPath })
+      if (result === 'failed') qrLog('error', `failed to add Windows Firewall rule for port ${share.settings().port}`)
+      await checkFirewall()
+    }
     // `Tentar de novo` always runs a sync of its own, after any running one, so it turns sharing on
     // even when the operator switched it off during the start-up sync.
     const retryHotspot = async (): Promise<void> => {
       await syncing
       await syncHotspot()
+      await checkFirewall()
     }
     // The hotspot can be turned off or on in Windows at any time: a cheap address check every 3 s (no
     // PowerShell) rebinds, retries a failed bind or stops the server, so the status says what the guests
@@ -149,6 +162,7 @@ if (!app.requestSingleInstanceLock()) {
         void Promise.race([stop, new Promise((resolve) => setTimeout(resolve, 6_000))]).finally(() => app.quit())
       })
       void syncHotspot()
+      void checkFirewall()
     }
     app.on('will-quit', () => {
       clearInterval(network)
@@ -238,6 +252,7 @@ if (!app.requestSingleInstanceLock()) {
       zoom,
       share,
       syncHotspot: retryHotspot,
+      allowFirewall,
       userData,
       desktop,
       isGuestWindow,

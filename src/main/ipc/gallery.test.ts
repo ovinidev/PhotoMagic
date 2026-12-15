@@ -111,7 +111,7 @@ describe('createGalleryShareResolver', () => {
     const resolve = createGalleryShareResolver({
       session: { openEvent: () => open },
       share: {
-        state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: 'Festa', wifiQr: 'WIFI:S:Festa;;', url: null, hotspotFailed: false, revision: 1 }),
+        state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: 'Festa', wifiQr: 'WIFI:S:Festa;;', url: null, hotspotFailed: false, firewallBlocked: false, revision: 1 }),
         urlFor,
       },
     })
@@ -132,7 +132,7 @@ describe('createGalleryShareResolver', () => {
     const resolve = createGalleryShareResolver({
       session: { openEvent: () => makeOpenEvent(folder) },
       share: {
-        state: () => ({ status: 'off', error: null, host: null, port: 4820, ssid: '', wifiQr: null, url: null, hotspotFailed: false, revision: 0 }),
+        state: () => ({ status: 'off', error: null, host: null, port: 4820, ssid: '', wifiQr: null, url: null, hotspotFailed: false, firewallBlocked: false, revision: 0 }),
         urlFor: () => null,
       },
     })
@@ -144,7 +144,7 @@ describe('createGalleryShareResolver', () => {
     const resolve = createGalleryShareResolver({
       session: { openEvent: () => makeOpenEvent(folder) },
       share: {
-        state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: '', wifiQr: null, url: null, hotspotFailed: false, revision: 1 }),
+        state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: '', wifiQr: null, url: null, hotspotFailed: false, firewallBlocked: false, revision: 1 }),
         urlFor: () => 'http://192.168.137.1:4820/p/tok123',
       },
     })

@@ -14,6 +14,7 @@ const RUNNING: ShareState = {
   wifiQr: 'WIFI:T:WPA;S:Festa;P:segredo;;',
   url: 'http://192.168.137.1:8787/p/abc',
   hotspotFailed: false,
+  firewallBlocked: false,
   revision: 0,
 }
 
@@ -166,5 +167,25 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     openDialog()
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Ligue o Hotspot móvel nas Configurações do Windows'))
+  })
+
+  it('warns when Windows Firewall blocks phones and Liberar no Firewall clears it', async () => {
+    let answer: (state: ShareState) => void = () => {}
+    const { api } = stubBridge({
+      share: {
+        getState: () => Promise.resolve({ ...RUNNING, firewallBlocked: true }),
+        allowFirewall: () => new Promise<ShareState>((resolve) => (answer = resolve)),
+      },
+    })
+    render(<ShareSettingsCard />)
+    expect(await screen.findByTestId('share-status')).toHaveTextContent('Não está funcionando. Veja em Configurar.')
+    openDialog()
+    expect(screen.getByTestId('share-status')).toHaveTextContent('O Firewall do Windows está bloqueando os celulares')
+    fireEvent.click(screen.getByRole('button', { name: 'Liberar no Firewall' }))
+    expect(screen.getByTestId('share-status')).toHaveTextContent('Liberando no Firewall')
+    await act(async () => answer(RUNNING))
+    expect(screen.getByTestId('share-status')).toHaveTextContent('Funcionando em Festa')
+    expect(screen.queryByRole('button', { name: 'Liberar no Firewall' })).not.toBeInTheDocument()
+    expect(api.share.allowFirewall).toHaveBeenCalledTimes(1)
   })
 })

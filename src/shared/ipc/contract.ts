@@ -100,6 +100,7 @@ export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.shareSetEnabled]: { input: shareSetEnabledInputSchema, output: shareStateSchema },
   [IPC_CHANNELS.shareGetState]: { input: noInputSchema, output: shareStateSchema },
   [IPC_CHANNELS.shareSyncHotspot]: { input: noInputSchema, output: shareStateSchema },
+  [IPC_CHANNELS.shareAllowFirewall]: { input: noInputSchema, output: shareStateSchema },
 } as const satisfies Record<string, { input: z.ZodType; output: z.ZodType }>
 
 /** Renderer → main, fire and forget. The preload validates before sending, main again on arrival. */
