@@ -45,6 +45,7 @@ const api: FotomagicaApi = {
   app: {
     getVersion: () => invoke(IPC_CHANNELS.appGetVersion, undefined),
     getDiskStorage: () => invoke(IPC_CHANNELS.appGetDiskStorage, undefined),
+    downloadLogs: () => invoke(IPC_CHANNELS.appDownloadLogs, undefined),
   },
   display: {
     getState: () => invoke(IPC_CHANNELS.displayGetState, undefined),
@@ -110,7 +111,6 @@ const api: FotomagicaApi = {
     getStatus: () => invoke(IPC_CHANNELS.printerStatus, undefined),
     onStatus: (listener) => subscribe(IPC_CHANNELS.printerStatusChanged, listener),
     inspect: () => invoke(IPC_CHANNELS.printerInspect, undefined),
-    openLogs: () => invoke(IPC_CHANNELS.printerOpenLogs, undefined),
   },
   update: {
     getStatus: () => invoke(IPC_CHANNELS.updateGetStatus, undefined),

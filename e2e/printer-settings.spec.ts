@@ -22,7 +22,7 @@ test.describe('printer screen (DESIGN §10)', () => {
     expect(ticket).toMatchObject({ copies: 1 })
   })
 
-  test('writes startup diagnostics to print.log, shows not-found guidance, and opens the logs folder', async ({ app, operatorWindow, dirs }) => {
+  test('writes startup diagnostics to print.log, shows not-found guidance, and downloads unified printer + QR logs', async ({ app, operatorWindow, dirs }) => {
     // Startup wrote the diagnostic header to userData/logs/print.log.
     const logPath = join(dirs.userData, 'logs', 'print.log')
     await expect.poll(async () => readFile(logPath, 'utf8').catch(() => '')).toContain('startup ')
@@ -36,11 +36,17 @@ test.describe('printer screen (DESIGN §10)', () => {
     })
     await operatorWindow.getByTestId('printer-settings').getByRole('button', { name: 'Configurar' }).click()
     const panel = operatorWindow.getByRole('dialog', { name: 'Impressora' })
-    await expect(panel.getByTestId('printer-not-found-help')).toContainText('Pasta de diagnóstico')
-    await expect(panel.getByTestId('printer-not-found-help')).toContainText('print.log')
+    await expect(panel.getByTestId('printer-not-found-help')).toContainText('Baixar logs')
+    await expect(panel.getByTestId('printer-open-logs')).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Fechar' }).click()
 
-    // Clicking "Abrir pasta de logs" succeeds and shows the confirmation notice.
-    await panel.getByTestId('printer-open-logs').click()
-    await expect(panel.getByTestId('printer-logs-notice')).toContainText('Pasta de diagnóstico aberta')
+    // Clicking the unified "Baixar logs" button in the header writes a bundle with both printer and QR logs.
+    await operatorWindow.getByTestId('download-logs-button').click()
+    await expect(operatorWindow.getByTestId('download-logs-notice')).toContainText('Logs salvos')
+    const bundlePath = join(dirs.userData, 'logs', 'fotomagica-logs.txt')
+    const bundle = await readFile(bundlePath, 'utf8')
+    expect(bundle).toContain('--- Impressora (print.log) ---')
+    expect(bundle).toContain('"matchRule":"/DS-RX1/i"')
+    expect(bundle).toContain('--- QR code (qr.log) ---')
   })
 })

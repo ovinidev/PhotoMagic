@@ -45,8 +45,8 @@ export const PRINT_COPY = {
   } satisfies Record<PrinterStatus['kind'] | 'checking', string>,
   /** The spooler's or driver's own words, for whoever supports the operator. Laptop only. */
   technicalDetail: (detail: string) => `Detalhe técnico: ${detail}`,
-  /** Shown on the laptop when DS-RX1 is not found, pointing the operator to the diagnostic log. */
-  notFoundHint: 'Abra Impressora → Configurar → Pasta de diagnóstico e envie o arquivo print.log para o suporte.',
+  /** Shown on the laptop when DS-RX1 is not found, pointing the operator to the unified diagnostic log button. */
+  notFoundHint: 'Clique em "Baixar logs" no topo da tela e envie o arquivo para o suporte.',
   /** Under a print failure on the TV: the montage is safe; the file name stays on the laptop. */
   savedKept: 'Sua foto está guardada.',
 } as const
@@ -64,11 +64,7 @@ export const PRINTER_SETTINGS_COPY = {
   readTitle: 'O que está salvo na impressora agora',
   read: 'Ler impressora',
   reading: 'Lendo…',
-  openLogs: 'Pasta de diagnóstico',
-  openingLogs: 'Abrindo…',
-  logsOpened: 'Pasta de diagnóstico aberta. Envie o arquivo print.log para o suporte.',
-  logsError: 'Não foi possível abrir a pasta de diagnóstico.',
-  notFoundHelp: 'Impressora DS-RX1 não encontrada. Clique em "Pasta de diagnóstico" e envie o arquivo print.log para o suporte.',
+  notFoundHelp: 'Impressora DS-RX1 não encontrada. Clique em "Baixar logs" no topo da tela e envie o arquivo para o suporte.',
   readHint: 'Só lê. Não imprime nem muda nada.',
   readError: 'Não foi possível ler a impressora.',
   queue: 'Impressora',
