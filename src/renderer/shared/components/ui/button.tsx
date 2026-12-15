@@ -17,7 +17,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-primary text-primary-ink hover:bg-primary/85',
-        ghost: 'border border-line bg-transparent text-ink hover:bg-bg-raised',
+        ghost: 'border border-line bg-transparent text-ink hover:bg-bg-raised disabled:border-ink/35',
         danger: 'bg-danger text-primary-ink hover:bg-danger/90',
       },
       size: {

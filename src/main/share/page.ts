@@ -89,3 +89,13 @@ export function sharePage(token: string, fileName: string, indexes: readonly Ori
   const content = items ? `${saveHint()}<div class="round-grid">${items}</div>` : '<p class="empty">As fotos desta rodada não estão disponíveis.</p>'
   return phonePage({ heading: 'Fotos da rodada', subtitle: items ? photoCount(indexes.length) : '', content, footer: 'Feito por @ovinidev' })
 }
+
+/** Styled 404 page for expired or unknown round links, matching the photo page look. */
+export function notFoundPage(): string {
+  return phonePage({
+    heading: 'Link expirado',
+    subtitle: '',
+    content: '<p class="empty">Este link expirou. Peça a foto ao anfitrião da festa.</p>',
+    footer: 'Feito por @ovinidev',
+  })
+}

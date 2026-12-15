@@ -15,6 +15,7 @@ export const SESSION_COPY = {
     const match = /^(\d{2})-(\d{2})-\d{2}/.exec(fileName)
     return match ? `Foto impressa às ${match[1]}:${match[2]}. Inicie uma nova rodada na TV.` : 'Foto impressa. Inicie uma nova rodada na TV.'
   },
+  qrLive: 'QR no ar na TV.',
   end: 'Encerrar evento',
   ending: 'Encerrando…',
   endError: 'Não foi possível encerrar o evento. Tente de novo.',

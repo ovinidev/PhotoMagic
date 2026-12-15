@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { basename, dirname, join } from 'node:path'
 import { FRAMED_DIR } from '@shared/files'
 import { parseShareRoute } from '@shared/share'
-import { sharePage } from './page'
+import { notFoundPage, sharePage } from './page'
 import type { ShareRegistry } from './registry'
 
 /** What the server can answer: each round's originals by token. */
@@ -27,13 +27,8 @@ const BASE_HEADERS = {
   'X-Frame-Options': 'DENY',
 }
 
-function notFound(res: ServerResponse): void {
-  res.writeHead(404, { ...BASE_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' })
-  res.end('Não encontrado')
-}
-
-function sendHtml(req: IncomingMessage, res: ServerResponse, body: string): void {
-  res.writeHead(200, {
+function sendHtml(req: IncomingMessage, res: ServerResponse, body: string, status = 200): void {
+  res.writeHead(status, {
     ...BASE_HEADERS,
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
@@ -42,9 +37,13 @@ function sendHtml(req: IncomingMessage, res: ServerResponse, body: string): void
   res.end(req.method === 'HEAD' ? undefined : body)
 }
 
+function notFound(req: IncomingMessage, res: ServerResponse): void {
+  sendHtml(req, res, notFoundPage(), 404)
+}
+
 async function sendJpeg(req: IncomingMessage, res: ServerResponse, path: string, fileName: string): Promise<void> {
   const info = await stat(path).catch(() => null)
-  if (!info?.isFile()) return notFound(res)
+  if (!info?.isFile()) return notFound(req, res)
   res.writeHead(200, {
     ...BASE_HEADERS,
     'Content-Type': 'image/jpeg',
@@ -67,13 +66,13 @@ async function handle(sources: ShareSources, req: IncomingMessage, res: ServerRe
     return
   }
   const route = parseShareRoute(req.url ?? '')
-  if (!route) return notFound(res)
+  if (!route) return notFound(req, res)
 
   const file = sources.registry.get(route.token)
-  if (!file) return notFound(res)
+  if (!file) return notFound(req, res)
   if (route.kind === 'page') return sendHtml(req, res, sharePage(route.token, file.fileName, file.photos.map((photo) => photo.index)))
   const photo = file.photos.find((candidate) => candidate.index === route.index)
-  if (!photo) return notFound(res)
+  if (!photo) return notFound(req, res)
   return sendJpeg(req, res, await guestPhotoPath(photo.path), file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
 }
 
@@ -86,7 +85,7 @@ async function handle(sources: ShareSources, req: IncomingMessage, res: ServerRe
 export function startShareServer(sources: ShareSources, host: string, port: number): Promise<Server> {
   const server = createServer((req, res) => {
     handle(sources, req, res).catch(() => {
-      if (!res.headersSent) notFound(res)
+      if (!res.headersSent) notFound(req, res)
       else res.destroy()
     })
   })

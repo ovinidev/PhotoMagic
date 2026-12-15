@@ -67,7 +67,10 @@ describe('local photo server over localhost (DESIGN §17)', () => {
   ])('answers 404 to %s', async (path) => {
     const response = await fetch(`${base}${path.replace('TOKEN', token)}`)
     expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; img-src 'self'; style-src 'unsafe-inline'")
     const text = await response.text()
+    expect(text).toContain('Este link expirou. Peça a foto ao anfitrião da festa.')
     expect(text).not.toContain('nope')
     expect(text).not.toContain('montage')
   })
