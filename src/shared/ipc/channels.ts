@@ -6,6 +6,7 @@ export const IPC_CHANNELS = {
   // invoke: renderer asks, main answers
   appGetVersion: 'app:get-version',
   appGetDiskStorage: 'app:get-disk-storage',
+  appDownloadLogs: 'app:download-logs',
   displayGetState: 'display:get-state',
   displayHideTv: 'display:hide-tv',
   displayShowTv: 'display:show-tv',
@@ -34,7 +35,6 @@ export const IPC_CHANNELS = {
   boxesSave: 'boxes:save',
   printerStatus: 'printer:status',
   printerInspect: 'printer:inspect',
-  printerOpenLogs: 'printer:open-logs',
   galleryList: 'gallery:list',
   galleryGet: 'gallery:get',
   galleryReprint: 'gallery:reprint',

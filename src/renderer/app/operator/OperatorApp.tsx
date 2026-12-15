@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import logoUrl from '@brand/logo.png'
 import { CameraAlert } from '@renderer/features/camera'
 import { PrinterAlert } from '@renderer/features/print'
@@ -61,6 +62,47 @@ function DiskStorageLabel({ storage }: { storage: DiskStorage }) {
   )
 }
 
+/** Discreet header button that downloads printer + QR error logs into one file. */
+function DownloadLogsButton() {
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+  const onClick = useCallback(() => {
+    setState('saving')
+    window.fotomagica.app
+      .downloadLogs()
+      .then((result) => {
+        if (result.status === 'saved') setState('saved')
+        else if (result.status === 'cancelled') setState('idle')
+        else setState('error')
+      })
+      .catch(() => setState('error'))
+  }, [])
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button
+        type="button"
+        data-testid="download-logs-button"
+        onClick={onClick}
+        disabled={state === 'saving'}
+        className="cursor-pointer rounded px-2 py-0.5 text-[13px] text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
+      >
+        {state === 'saving' ? 'Salvando logs…' : 'Baixar logs'}
+      </button>
+      {state === 'saved' ? (
+        <span role="status" data-testid="download-logs-notice" className="text-xs text-ink-soft">
+          Logs salvos
+        </span>
+      ) : null}
+      {state === 'error' ? (
+        <span role="alert" data-testid="download-logs-notice" className="text-xs text-danger">
+          Erro ao salvar logs
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 /** Startup (RNF12): the full logo, centered, until main says whether an event is open. */
 function Splash() {
   return (
@@ -101,6 +143,7 @@ export function OperatorApp() {
             <span data-testid="app-version">
               <VersionLabel state={version} />
             </span>
+            <DownloadLogsButton />
             <CameraAlert />
             <PrinterAlert />
             <EndEventButton />
@@ -113,6 +156,7 @@ export function OperatorApp() {
           <span data-testid="app-version">
             <VersionLabel state={version} />
           </span>
+          <DownloadLogsButton />
         </div>
       )}
       <main className="flex min-h-0 flex-1 justify-center overflow-auto">
