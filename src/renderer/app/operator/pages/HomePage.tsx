@@ -15,7 +15,7 @@ export function HomePage() {
   // Bumped when the editor closes: the create-event preview reads the saved boxes again.
   const [layoutRevision, setLayoutRevision] = useState(0)
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1280px] flex-col items-center px-6 pt-1 pb-5">
+    <div className="m-auto flex w-full min-w-0 max-w-[1280px] flex-col items-center px-6 py-5">
       {/* RNF12: the full logo on the create-event screen, beside the title so the form fits the window. */}
       {/* The photo-download row sits in the form's left column so 1280×800 keeps no vertical scroll. */}
       <CreateEventForm onEditLayout={() => setEditing(true)} layoutRevision={layoutRevision} logo={<img src={logoUrl} alt="Foto Mágica" className="h-14 w-auto" draggable={false} />} footer={
