@@ -140,10 +140,10 @@ export function OperatorApp() {
           <div className="ml-auto flex shrink-0 items-center gap-4 text-[13px] text-ink-soft">
             <UpdateLabel status={update} />
             <DiskStorageLabel storage={diskStorage} />
+            <DownloadLogsButton />
             <span data-testid="app-version">
               <VersionLabel state={version} />
             </span>
-            <DownloadLogsButton />
             <CameraAlert />
             <PrinterAlert />
             <EndEventButton />
@@ -153,10 +153,10 @@ export function OperatorApp() {
         <div className="flex h-9 shrink-0 items-center justify-end gap-4 px-6 text-[13px] text-ink-soft">
           <UpdateLabel status={update} />
           <DiskStorageLabel storage={diskStorage} />
+          <DownloadLogsButton />
           <span data-testid="app-version">
             <VersionLabel state={version} />
           </span>
-          <DownloadLogsButton />
         </div>
       )}
       <main className="flex min-h-0 flex-1 justify-center overflow-auto">
