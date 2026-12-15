@@ -62,7 +62,7 @@ export {
   sessionPhotoSchema,
   sessionPreviewSchema,
   sessionStateSchema,
-  setCopiesInputSchema,
+  adjustCopiesInputSchema,
   setFramingInputSchema,
   setTimerInputSchema,
   shutterSchema,

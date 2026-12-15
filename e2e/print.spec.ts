@@ -49,25 +49,23 @@ test.describe('print', () => {
     await tv.getByRole('button', { name: 'Mais' }).click()
     await tv.getByRole('button', { name: 'Imprimir' }).click()
     await expect(tv.getByTestId('print-screen')).toHaveAttribute('data-phase', 'printed', { timeout: PRINT_TIMEOUT })
-    // The print animation reaches its end only on the printer's answer (DESIGN §14, Print progress).
+    // The progress bar reaches its end only on the printer's answer (DESIGN §14, Print progress).
     await expect(tv.getByTestId('print-message')).toHaveText('Sua foto está pronta!')
     await expect(tv.getByRole('progressbar', { name: 'Progresso da impressão' })).toHaveAttribute('aria-valuenow', '100')
-    await expect(tv.getByTestId('print-photo')).toHaveAttribute('data-eject', 'out')
     const [file] = montagesIn(join(dirs.desktop, 'Foto mágica', 'Festa'))
     expect(await simulatedTickets(dirs.userData)).toEqual([{ jpegPath: join(dirs.desktop, 'Foto mágica', 'Festa', file!), copies: 2 }])
   })
 
-  test('the print animation follows the job: feeding while the printer holds it, ready only on its answer', async ({ app, operatorWindow }) => {
+  test('the static status follows the job: waiting while the printer holds it, ready only on its answer', async ({ app, operatorWindow }) => {
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 3)
     await setSimulatedPrinter(app, { delayMs: 2_000 })
     await tv.getByRole('button', { name: 'Imprimir' }).click()
-    await expect(tv.getByTestId('print-photo')).toHaveAttribute('data-eject', 'feeding')
+    expect(await tv.getByTestId('print-job').evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0)
     await expect(tv.getByTestId('print-message')).toHaveText('Imprimindo…')
     await expect(tv.getByRole('progressbar', { name: 'Progresso da impressão' })).toHaveAttribute('aria-valuenow', '67')
     await expect(tv.getByText('Sua foto está pronta!')).toHaveCount(0)
     await expect(tv.getByTestId('print-message')).toHaveText('Sua foto está pronta!', { timeout: PRINT_TIMEOUT })
-    await expect(tv.getByTestId('print-photo')).toHaveAttribute('data-eject', 'out')
   })
 
   test('RF12 saves a single HH-mm-ss.jpg montage of 1844×1240 at 300 DPI', async ({ app, operatorWindow, dirs }) => {

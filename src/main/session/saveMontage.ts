@@ -21,15 +21,18 @@ export async function saveMontage(
   originals: readonly (readonly [OriginalIndex, Uint8Array])[] = [],
   now: () => Date = () => new Date(),
   log: (message: string, error: unknown) => void = () => {},
+  signal?: AbortSignal,
 ): Promise<SavedMontage> {
   const base = localTimeStamp(now())
+  signal?.throwIfAborted()
   await mkdir(folder, { recursive: true })
   for (let attempt = 0; attempt < 20; attempt++) {
     const fileName = attempt === 0 ? `${base}.jpg` : `${base}-${attempt + 1}.jpg`
     const path = join(folder, fileName)
     try {
+      signal?.throwIfAborted()
       await writeFile(path, jpeg, { flag: 'wx' })
-      return { fileName, path, photos: await savePhotos(join(folder, ORIGINALS_DIR), fileName, originals, log) }
+      return { fileName, path, photos: await savePhotos(join(folder, ORIGINALS_DIR), fileName, originals, log, signal) }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
@@ -46,8 +49,9 @@ export function saveFramedPhotos(
   montage: string,
   photos: readonly (readonly [OriginalIndex, Uint8Array])[],
   log: (message: string, error: unknown) => void = () => {},
+  signal?: AbortSignal,
 ): Promise<SavedPhoto[]> {
-  return savePhotos(join(folder, FRAMED_DIR), montage, photos, log)
+  return savePhotos(join(folder, FRAMED_DIR), montage, photos, log, signal)
 }
 
 async function savePhotos(
@@ -55,8 +59,9 @@ async function savePhotos(
   montage: string,
   originals: readonly (readonly [OriginalIndex, Uint8Array])[],
   log: (message: string, error: unknown) => void,
+  signal?: AbortSignal,
 ): Promise<SavedPhoto[]> {
-  if (originals.length === 0) return []
+  if (signal?.aborted || originals.length === 0) return []
   const saved: SavedPhoto[] = []
   try {
     await mkdir(dir, { recursive: true })
@@ -65,12 +70,14 @@ async function savePhotos(
     return saved
   }
   for (const [index, bytes] of originals) {
+    if (signal?.aborted) break
     const fileName = originalFileName(montage, index)
     const path = join(dir, fileName)
     // Written beside it and renamed, so the share server never hands out a half-written photo.
     const partial = `${path}.part`
     try {
       await writeFile(partial, bytes)
+      signal?.throwIfAborted()
       await rename(partial, path)
       saved.push({ index, fileName, path })
     } catch (error) {

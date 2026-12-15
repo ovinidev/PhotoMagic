@@ -19,11 +19,22 @@ describe('PrintScreen (RF10, RF13)', () => {
     expect(screen.getByTestId('copies')).toHaveTextContent('1 Cópia')
     expect(screen.getByRole('button', { name: 'Menos' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Mais' }))
-    expect(api.session.setCopies).toHaveBeenCalledWith(2)
+    expect(api.session.adjustCopies).toHaveBeenCalledWith(1)
     await userEvent.click(screen.getByRole('button', { name: 'Imprimir' }))
     expect(api.session.print).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(api.session.cancel).toHaveBeenCalled()
+  })
+
+  it('blocks duplicate submissions and recovers after an IPC failure', async () => {
+    const { api } = stubBridge({ session: { print: () => Promise.reject(new Error('offline')) } })
+    render(<PrintScreen session={review()} />)
+    const button = screen.getByRole('button', { name: 'Imprimir' })
+    button.click()
+    button.click()
+    expect(api.session.print).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha no comando')
+    expect(button).toBeEnabled()
   })
 
   it('disables Mais at 10', () => {
@@ -62,15 +73,13 @@ describe('PrintScreen (RF10, RF13)', () => {
     for (const name of ['Imprimir', 'Cancelar', 'Mais', 'Menos']) expect(screen.getByRole('button', { name })).toBeDisabled()
   })
 
-  it('follows the real job steps: the sheet stays inside while saving, then feeds out while sending', () => {
+  it('follows the real job steps: saving then sending', () => {
     stubBridge()
     const { rerender } = render(<PrintScreen session={eventState({ taken: 3, phase: { kind: 'printing', step: 'saving' } })} />)
     expect(screen.getByTestId('print-message')).toHaveTextContent('Preparando sua foto…')
     expect(screen.getByRole('progressbar', { name: 'Progresso da impressão' })).toHaveAttribute('aria-valuenow', '33')
-    expect(screen.getByTestId('print-photo')).toHaveAttribute('data-eject', 'inside')
     rerender(<PrintScreen session={eventState({ taken: 3, phase: { kind: 'printing', step: 'sending' } })} />)
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67')
-    expect(screen.getByTestId('print-photo')).toHaveAttribute('data-eject', 'feeding')
     expect(screen.queryByText('Sua foto está pronta!')).toBeNull()
   })
 
@@ -79,10 +88,9 @@ describe('PrintScreen (RF10, RF13)', () => {
     render(<PrintScreen session={eventState({ taken: 3, phase: { kind: 'printed', fileName: '21-45-08.jpg' } })} />)
     expect(screen.getByTestId('print-message')).toHaveTextContent('Sua foto está pronta!')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
-    expect(screen.getByTestId('print-photo')).toHaveAttribute('data-eject', 'out')
   })
 
-  it('a failure drops the animation for the existing error screen', () => {
+  it('a failure drops the progress bar for the existing error screen', () => {
     stubBridge()
     render(<PrintScreen session={eventState({ taken: 3, phase: { kind: 'print-failed', reason: 'offline', detail: '', fileName: '21-45-08.jpg' } })} />)
     expect(screen.queryByRole('progressbar')).toBeNull()

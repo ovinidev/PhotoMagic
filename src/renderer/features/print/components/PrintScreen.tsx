@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useSessionAction } from '@renderer/shared/hooks/useSessionAction'
+import type { ReactNode } from 'react'
 import markUrl from '@brand/mark.png'
 import { COPIES } from '@shared/constants'
-import type { EventSession, SessionState } from '@shared/ipc'
-import { stepCopies } from '@shared/round'
+import type { EventSession } from '@shared/ipc'
 import { ShareQrPanel, useShareState } from '@renderer/features/share'
 import { useMontagePreview } from '@renderer/shared/hooks/useMontagePreview'
 import { cn } from '@renderer/shared/utils/cn'
@@ -31,7 +31,7 @@ function TvAction({ label, icon, onClick, disabled, primary }: { label: string; 
 /**
  * The TV print screen (PRD §6.5, DESIGN §14, figure 9). The operator runs the TV; the guests watch
  * from a distance. Over the darkened camera: a printer warning on top when there is one, the sheet
- * preview (or the print animation, `PrintJob`, driven only by the steps main reports) and the
+ * preview (or the print status, `PrintJob`, driven only by the steps main reports) and the
  * download QR codes. Every action sits in one bottom bar that never moves between phases, where the
  * shutter was: `Menos`, the copies and `Mais`, then the main action and the secondary one. Before a
  * print `Imprimir` leads; after it `Nova rodada` leads and `Imprimir novamente` is secondary; a
@@ -44,14 +44,11 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
   const printer = usePrinterStatus()
   const [share] = useShareState()
   const { phase, copies } = session
-  const run = (action: () => Promise<SessionState>) => void action().catch(() => {})
+  const { run, pending, error } = useSessionAction()
   const api = window.fotomagica.session
-  const busy = phase.kind === 'printing'
-  const setCopies = (delta: 1 | -1) => run(() => api.setCopies(stepCopies(copies, delta)))
+  const busy = pending || phase.kind === 'printing'
+  const adjustCopies = (delta: 1 | -1) => run(() => api.adjustCopies(delta))
   const progress = printProgress(phase)
-  // Each job (Imprimir, Imprimir novamente) starts the sheet back inside the printer.
-  const [job, setJob] = useState({ count: 0, busy })
-  if (job.busy !== busy) setJob({ count: job.count + (busy ? 1 : 0), busy })
   const printerProblem = Boolean(printer && printer.kind !== 'ready')
   const printerWarning =
     printerProblem && printer && (phase.kind === 'review' || phase.kind === 'printed')
@@ -65,6 +62,7 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 px-16 pt-28 pb-6">
         <div role="status" aria-live="polite" className="w-full empty:hidden">
+        {error ? <p role="alert" className="rounded-2xl bg-warning p-6 text-center text-4xl text-ink">Falha no comando. Tente novamente.</p> : null}
           {phase.kind === 'print-failed' ? (
             <div data-testid="tv-print-alert" className="rounded-[32px] bg-warning px-10 py-8 text-center text-ink">
               <p className="flex items-center justify-center gap-4 text-5xl font-semibold">
@@ -80,10 +78,10 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
           ) : null}
         </div>
 
-        {/* The sheet stays narrower than the screen so preview, animation and QR codes fit above the action bar. */}
+        {/* The sheet stays narrower than the screen so preview, status and QR codes fit above the action bar. */}
         <div className="flex w-[78%] justify-center">
         {progress.kind === 'job' ? (
-          <PrintJob key={job.count} progress={progress} previewUrl={preview.status === 'ready' ? preview.url : null} />
+          <PrintJob progress={progress} />
         ) : (
           <div className="relative flex aspect-[1844/1240] w-full items-center justify-center overflow-hidden rounded-[24px] bg-white/10 shadow-2xl">
             {preview.status === 'ready' && preview.url ? (
@@ -104,22 +102,22 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
 
       <div data-testid="print-actions" className={cn('flex flex-col items-center gap-6 px-12 pt-8 pb-12', BAR)}>
         <div className="flex items-center gap-12">
-          <TvAction label={PRINT_COPY.less} icon="−" disabled={busy || copies <= COPIES.min} onClick={() => setCopies(-1)} />
+          <TvAction label={PRINT_COPY.less} icon="−" disabled={busy || copies <= COPIES.min} onClick={() => adjustCopies(-1)} />
           <p data-testid="copies" className="min-w-72 text-center text-5xl font-semibold whitespace-nowrap text-white tabular-nums">
             {copiesLabel(copies)}
           </p>
-          <TvAction label={PRINT_COPY.more} icon="+" disabled={busy || copies >= COPIES.max} onClick={() => setCopies(1)} />
+          <TvAction label={PRINT_COPY.more} icon="+" disabled={busy || copies >= COPIES.max} onClick={() => adjustCopies(1)} />
         </div>
         <div className="flex items-start justify-center gap-24">
           {phase.kind === 'printed' ? (
             <>
-              <TvAction label={PRINT_COPY.newRound} icon="↺" primary onClick={() => run(api.newRound)} />
-              <TvAction label={PRINT_COPY.again} icon="⎙" onClick={() => run(api.reprint)} />
+              <TvAction label={PRINT_COPY.newRound} disabled={busy} icon="↺" primary onClick={() => run(api.newRound, true)} />
+              <TvAction label={PRINT_COPY.again} disabled={busy} icon="⎙" onClick={() => run(api.reprint, true)} />
             </>
           ) : (
             <>
-              <TvAction label={phase.kind === 'print-failed' ? PRINT_COPY.retry : PRINT_COPY.print} icon="⎙" primary={!printerProblem} disabled={busy} onClick={() => run(api.print)} />
-              <TvAction label={PRINT_COPY.cancel} icon="✕" disabled={busy} onClick={() => run(api.cancel)} />
+              <TvAction label={phase.kind === 'print-failed' ? PRINT_COPY.retry : PRINT_COPY.print} icon="⎙" primary={!printerProblem} disabled={busy} onClick={() => run(api.print, true)} />
+              <TvAction label={PRINT_COPY.cancel} icon="✕" disabled={busy} onClick={() => run(api.cancel, true)} />
             </>
           )}
         </div>

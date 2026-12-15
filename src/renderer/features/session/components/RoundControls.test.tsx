@@ -17,7 +17,19 @@ describe('RoundControls', () => {
     expect(api.session.setTimer).toHaveBeenCalledWith(10)
     expect(screen.getByRole('button', { name: 'Menos' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Mais' }))
-    expect(api.session.setCopies).toHaveBeenCalledWith(2)
+    expect(api.session.adjustCopies).toHaveBeenCalledWith(1)
+  })
+
+  it('sends both taps before refresh and reports rejected commands', async () => {
+    const { api } = stubBridge()
+    api.session.adjustCopies.mockRejectedValueOnce(new Error('IPC'))
+    render(<RoundControls session={eventState()} />)
+    const more = screen.getByRole('button', { name: 'Mais' })
+    await userEvent.click(more)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha no comando')
+    await userEvent.click(more)
+    expect(api.session.adjustCopies.mock.calls).toEqual([[1], [1]])
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('disables Tirar foto without a live camera and disables both shutter and timer while counting down', async () => {

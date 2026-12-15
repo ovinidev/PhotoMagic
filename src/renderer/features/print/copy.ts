@@ -9,7 +9,7 @@ export const PRINT_COPY = {
   again: 'Imprimir novamente',
   newRound: 'Nova rodada',
   retry: 'Tentar novamente',
-  /** The print animation's line for each real job stage (DESIGN §14). */
+  /** The print status's line for each real job stage (DESIGN §14). */
   stage: {
     saving: 'Preparando sua foto…',
     sending: 'Imprimindo…',
