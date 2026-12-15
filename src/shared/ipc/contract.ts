@@ -77,6 +77,7 @@ export const INVOKE_CONTRACT = {
   [IPC_CHANNELS.sessionSetCopies]: { input: setCopiesInputSchema, output: sessionStateSchema },
   [IPC_CHANNELS.sessionSetFraming]: { input: setFramingInputSchema, output: sessionStateSchema },
   [IPC_CHANNELS.sessionCancel]: { input: noInputSchema, output: sessionStateSchema },
+  [IPC_CHANNELS.sessionDiscardLastPhoto]: { input: noInputSchema, output: sessionStateSchema },
   [IPC_CHANNELS.sessionPrint]: { input: noInputSchema, output: sessionStateSchema },
   [IPC_CHANNELS.sessionReprint]: { input: noInputSchema, output: sessionStateSchema },
   [IPC_CHANNELS.sessionNewRound]: { input: noInputSchema, output: sessionStateSchema },

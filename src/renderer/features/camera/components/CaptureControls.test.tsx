@@ -60,6 +60,26 @@ describe('CaptureControls', () => {
     expect(screen.queryByRole('dialog', { name: 'Galeria' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Abrir a galeria' })).toBeDisabled()
   })
+
+  it('places an invisible retake button left of the logo that discards the last photo when capturing', async () => {
+    const discardLastPhoto = vi.fn(() => Promise.resolve(eventState({ taken: 1 })))
+    stubBridge({ session: { discardLastPhoto } })
+    const { rerender } = render(<CaptureControls session={eventState({ taken: 0 })} shutter={shutter()} disabled={false} />)
+    const hiddenRetake = screen.getByTestId('hidden-retake')
+    expect(hiddenRetake).toBeDisabled()
+    expect(hiddenRetake).toBeEmptyDOMElement()
+
+    rerender(<CaptureControls session={eventState({ taken: 2 })} shutter={shutter()} disabled={false} />)
+    expect(hiddenRetake).toBeEnabled()
+    await userEvent.click(hiddenRetake)
+    expect(discardLastPhoto).toHaveBeenCalledTimes(1)
+
+    rerender(<CaptureControls session={eventState({ taken: 2 })} shutter={shutter({ busy: true, countdown: 3 })} disabled={false} />)
+    expect(hiddenRetake).toBeDisabled()
+
+    rerender(<CaptureControls session={eventState({ taken: 2 })} shutter={shutter()} disabled={false} cornerDisabled />)
+    expect(hiddenRetake).toBeDisabled()
+  })
 })
 
 describe('TvTopBar', () => {

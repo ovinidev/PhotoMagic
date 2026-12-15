@@ -24,6 +24,7 @@ export const IPC_CHANNELS = {
   sessionSetCopies: 'session:set-copies',
   sessionSetFraming: 'session:set-framing',
   sessionCancel: 'session:cancel',
+  sessionDiscardLastPhoto: 'session:discard-last-photo',
   sessionPrint: 'session:print',
   sessionReprint: 'session:reprint',
   sessionNewRound: 'session:new-round',
