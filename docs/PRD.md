@@ -8,9 +8,9 @@
 
 ## 1. Product
 
-Foto Mágica is a party photobooth. A TV stands upright, with touch and a webcam on top. Guests pose for 3 photos, taken by the operator on the TV. The app fits those photos into the event template and sends the sheet to the DNP DS-RX1. The printer cuts the sheet into two strips.
+Foto Mágica is a party photobooth. A TV stands upright, with touch and a webcam on top. Guests pose for one to three photos, taken by the operator on the TV. The app fits those photos into the event template and sends the sheet to the DNP DS-RX1. The printer cuts the sheet into two strips.
 
-Today this runs on Webcam Photobooth. The new app keeps the rhythm of the queue (arrive, pose, three taps, print) and replaces what freezes, what needs configuration in the middle of the party, and what the operator has to switch on by hand in the printer.
+Today this runs on Webcam Photobooth. The new app keeps the rhythm of the queue (arrive, pose, one to three taps, print) and replaces what freezes, what needs configuration in the middle of the party, and what the operator has to switch on by hand in the printer.
 
 ![Figure 1 — Vertical TV, webcam on top and the DS-RX1 in the cabinet](assets/briefing/image7.png)
 
@@ -22,7 +22,7 @@ Today this runs on Webcam Photobooth. The new app keeps the rhythm of the queue 
 
 The booth owner, who runs the party on **both** the laptop and the touch TV. Imports the template, adjusts the slots once, positions people, taps the white button (or the laptop's), and triggers or fixes the framing when a group was cropped. Every control on the TV (shutter, timer, copies, `Imprimir`, `Nova rodada`, webcam adjustments, gallery) is for the operator, who may do anything there; nothing on the TV needs to be hidden or locked from guests. Not a developer. In the middle of the queue they do not open printer properties, do not hunt for files and do not wait for a Windows dialog.
 
-Their success is: creating the event in a few fields, shooting a round in three taps, watching the montage grow with each photo, fixing a framing without redoing the round, seeing a printer or camera problem at once, and reprinting a montage that already came out.
+Their success is: creating the event in a few fields, shooting a round in one to three taps, watching the montage grow with each photo, fixing a framing without redoing the round, seeing a printer or camera problem at once, and reprinting a montage that already came out.
 
 ### Guests
 
@@ -58,7 +58,7 @@ These decisions came from the product owner. The implementation follows them, wi
 7. **Webcam adjustments.** Brightness, contrast, saturation, sharpness, white balance and gain go through device constraints. Backlight compensation only appears if the device exposes that capability.
 8. **Event folder.** `Desktop\<Event name>`, using `app.getPath('desktop')`. The saved file is only the JPG montage, named `HH-mm-ss.jpg`.
 9. **Copies.** `Mais` stops at 10. `Menos` stops at 1. Approved by the owner.
-10. **Crash mid-round.** Until `Imprimir`, the round lives in memory. If the process crashes before that, the three photos are lost. There is no draft on disk, because the event folder only receives the montage. Approved by the owner.
+10. **Crash mid-round.** Until `Imprimir`, the round lives in memory. If the process crashes before that, the captures are lost. There is no draft on disk, because the event folder only receives the montage. Approved by the owner.
 11. **Editor snap.** The slot snaps to edges and centers. Rotation snaps to 0°, 90°, 180° and 270° within 4°. Alt turns snap off. Approved by the owner.
 12. **Release.** Every push to `main` produces the installer. Every push to `main` also publishes a GitHub Release, which electron-updater sees: the next patch after the latest release, or the `package.json` version when it was bumped higher (minor or major). Approved by the owner.
 
@@ -71,7 +71,7 @@ flowchart TD
   C --> D["Iniciar evento"]
   D --> E["Create or reuse Desktop/Event name"]
   E --> F["Fullscreen camera on the TV"]
-  F --> G{"Have 3 photos been taken?"}
+  F --> G{"Have all visible images been captured?"}
   G -->|No| H["Tap the white button, with timer off, 5 s or 10 s"]
   H --> I["The photo goes into every slot of that index"]
   I --> G
@@ -122,6 +122,8 @@ The layout has five slots and the cut-line guide:
 
 
 The template is the background, at the real sheet proportion (1844×1240), or the plain white sheet when there is none. Over it, under the cards, the editor always draws the **standard boxes** as gray rounded rectangles: the client's measured boxes (three portrait on top, two landscape below). They come from the seed, not from the artwork, and do not move with the cards, so the operator sees where the photos go even when the art has no boxes. **The standard boxes are fixed masks.** The final montage, the laptop framing preview and the TV preview never draw anything outside them: whatever overflows is cut. Inside a box the photo always covers it, with no black or empty area. The editor cards and round framing (move, zoom, rotate) only change how the photo sits inside its fixed box. Each slot is a colored card with its photo number, as in the current app: green 1, blue 2, yellow 3. This is how the operator sees and assigns which webcam photo goes into which gray square.
+
+A filled dot beside a position hides its card and fixed box together. Both rows stay in the tables with a hollow dot to restore them. The saved image number and geometry stay unchanged. The round counts distinct visible image numbers, ignoring `Nenhuma`. Hiding a position or changing its image cannot leave zero images. The default uses three.
 
 The numbers panel on the left is a table with one row per slot, in the current app's order: Image, Left, Top, Width, Height, Angle. Image is the photo (1, 2 or 3) or `Nenhuma`, which leaves the slot empty on the montage (the template shows there). Typing a number moves the card while typing; Enter or leaving the field saves it. Clicking a card or a row selects that slot. In the preview, the selected slot has a dashed red border, 8 resize handles and a rotation handle below the bottom center. Left, Top and Angle change live during drag and rotation. Width and Height change live during resizing.
 
@@ -190,7 +192,7 @@ The slot editor does not open while an event is in progress. To change Left/Top/
 Opens fullscreen on the TV monitor as soon as the event starts. The look follows the current iPhone camera: dark translucent bars, a large white button, gallery thumbnail. The VIDEO/PHOTO/PORTRAIT selector and the front-camera button go away.
 
 - Live image mirrored. The person sees themselves as in a mirror, and the saved JPG shows exactly that
-- White button, bottom center. Each tap takes a photo. Three taps per round. A counter shows 1/3, 2/3 and 3/3
+- White button, bottom center. Each tap takes a photo. The counter starts at 1/1, 1/2 or 1/3, depending on the layout
 - Timer: `Off` (the default: the photo is taken at once; the owner keeps the word `Off`, as on the iPhone camera), 5 s or 10 s. The countdown sits right under the webcam with `Olhe para a câmera ↑`, so the guests look at the lens, not down at the number
 - Thumbnail of the last montage in the bottom-left corner. Tapping it opens the gallery. With no montage yet, no empty ring is drawn
 - In place of the flash, the webcam adjustments icon
@@ -204,7 +206,7 @@ Opens fullscreen on the TV monitor as soon as the event starts. The look follows
 
 ### 6.5 Printing (TV)
 
-After the third photo the TV shows the sheet preview, `Imprimir`, `Cancelar`, `Mais` and `Menos`. All the actions sit in one bottom bar, where the shutter was, and keep their place in every phase (preview, printing, printed, failure): `Menos`, the copies and `Mais` on one row, the main action and the secondary one below. Copies start at 1 and stop at 10. One copy is always one 6×4 sheet. The blade cuts that sheet in two.
+After the last photo the TV shows the sheet preview, `Imprimir`, `Cancelar`, `Mais` and `Menos`. All the actions sit in one bottom bar, where the shutter was, and keep their place in every phase (preview, printing, printed, failure): `Menos`, the copies and `Mais` on one row, the main action and the secondary one below. Copies start at 1 and stop at 10. One copy is always one 6×4 sheet. The blade cuts that sheet in two.
 
 `Cancelar` discards the round and returns to the camera, with no file. `Imprimir` writes the JPG and sends it to the DS-RX1. Then the TV offers `Nova rodada` as the main action and `Imprimir novamente` as the secondary one.
 
@@ -277,7 +279,7 @@ The montage JPG, opened afterwards, shows the same orientation and the same mirr
 
 ### RF06 — Three photos and counter
 
-Given the event on the camera, the counter reads 1/3. Each tap on the white button, with the timer off, consumes one photo and advances the counter to 2/3 and 3/3. The fourth tap does not take a photo: the TV has already moved to printing.
+With one visible image, the counter shows 1/1 and the first capture opens review. To retake it, use `Cancelar` and capture again. With two visible images, the counter advances from 1/2 to 2/2 and the second capture opens review. With the default layout, the counter starts at 1/3. Each tap on the white button, with the timer off, consumes one photo and advances the counter to 2/3 and 3/3. The fourth tap does not take a photo: the TV has already moved to printing.
 
 The take-photo button on the laptop triggers the same capture, including the timer if it is armed.
 
@@ -308,9 +310,9 @@ The TV updates the print preview with that framing. On the TV print screen, befo
 
 ### RF10 — Print screen
 
-After the third photo the TV shows the preview, `Imprimir`, `Cancelar`, and `Menos`, `1 Cópia`, `Mais` in that order. `Mais` goes to 2, 3, up to 10. At 10, `Mais` is disabled. At 1, `Menos` is disabled.
+After the last photo the TV shows the preview, `Imprimir`, `Cancelar`, and `Menos`, `1 Cópia`, `Mais` in that order. `Mais` goes to 2, 3, up to 10. At 10, `Mais` is disabled. At 1, `Menos` is disabled.
 
-`Cancelar` returns to the camera with the counter at 1/3 and creates no file in the event folder.
+`Cancelar` returns to the camera at 1/1, 1/2 or 1/3 and creates no file in the event folder.
 
 ### RF11 — Direct printing with 2" cut
 
@@ -332,7 +334,7 @@ After a successful `Imprimir`, the TV shows `Imprimir novamente` and `Nova rodad
 
 `Imprimir novamente` sends the same JPG again, with the current number of copies, and does not create another file.
 
-`Nova rodada` returns to the camera at 1/3, with the previous montage only in the gallery.
+`Nova rodada` returns to the camera at 1/1, 1/2 or 1/3, with the previous montage only in the gallery.
 
 If printing fails, the JPG stays in the folder when the file has already been written, the round is not discarded, and the screen offers to try again.
 
@@ -416,7 +418,7 @@ The icon of the installer, shortcut, taskbar and window is the symbol (M, double
 
 - Video, portrait mode and front camera
 - The current app's settings screen (choosing the camera in a wizard, resolution, audio, manual rotation). The printer screen for the 2" cut and the Windows printing preferences is in scope since 2026-11-28 (DESIGN §10). The app already starts with 90° rotation, no audio and with the MX Brio when it is present. If there is more than one camera and none with "MX Brio" in the name, create-event shows the list only in that case
-- Saving the original photos outside the event folder (since 2026-11-28 the round's three captures are kept in `Originais/` inside it, and since 2026-12-03 their framed copies in `Fotos/`, for the guests' download; DESIGN §17)
+- Saving the original photos outside the event folder (since 2026-11-28 the round's captures are kept in `Originais/` inside it, and since 2026-12-03 their framed copies in `Fotos/`, for the guests' download; DESIGN §17)
 - User account, cloud, payment, animated frame, sharing
 - Webcam hue, gamma and "enable color"
 - Listing or reopening old events on the home screen. The JPGs stay in the Desktop folder and the Windows file system serves that purpose

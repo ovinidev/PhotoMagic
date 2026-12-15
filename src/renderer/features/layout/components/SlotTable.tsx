@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { MIN_SLOT_SIZE, PHOTO_INDEXES, roundSlot, type PhotoIndex, type Slot } from '@shared/layout'
+import { MIN_PHOTOS, MIN_SLOT_SIZE, PHOTO_INDEXES, visiblePhotos, roundSlot, type PhotoIndex, type Slot } from '@shared/layout'
 import { cn } from '@renderer/shared/utils/cn'
 import { LAYOUT_COPY } from '../copy'
 import { BOX_FIELDS, NUMBER_FIELDS, fieldKey, fieldValue, paintSlot, type LiveRegistry, type NumberField } from '../utils/livePaint'
 import { boxSlotId } from '../utils/boxes'
+import { replaceSlot } from '../utils/history'
 import { photoColor } from '../utils/slotColors'
 
 /** The largest corner radius the editor takes, in sheet pixels (the saved schema allows 500). */
@@ -32,12 +33,14 @@ function parseField(field: NumberField, text: string, slot: Slot): number | null
  */
 function SlotNumber({
   slot,
+  disabled,
   field,
   registry,
   onSelect,
   onCommit,
 }: {
   slot: Slot
+  disabled: boolean
   field: NumberField
   registry: LiveRegistry
   onSelect: () => void
@@ -84,12 +87,13 @@ function SlotNumber({
     <input
       ref={ref}
       type="text"
+      disabled={disabled}
       inputMode="numeric"
       defaultValue={String(value)}
       aria-label={label}
       data-testid={`field-${slot.id.replace(':', '-')}-${field}`}
       className={cn(
-        'h-8 w-full min-w-0 rounded-[6px] border border-line bg-bg-raised px-1.5 text-right text-[13px] text-ink tabular-nums',
+        'h-8 w-full min-w-0 disabled:opacity-50 rounded-[6px] border border-line bg-bg-raised px-1.5 text-right text-[13px] text-ink tabular-nums',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
       )}
       onFocus={onSelect}
@@ -128,6 +132,7 @@ export function SlotTable({
   registry,
   onSelect,
   onCommit,
+  cards: layout = slots,
   variant = 'cards',
 }: {
   slots: readonly Slot[]
@@ -135,6 +140,7 @@ export function SlotTable({
   registry: LiveRegistry
   onSelect: (id: string) => void
   onCommit: (slot: Slot) => void
+  cards?: readonly Slot[]
   variant?: 'cards' | 'boxes'
 }) {
   const { columns } = LAYOUT_COPY
@@ -169,26 +175,42 @@ export function SlotTable({
       <tbody>
         {slots.map((slot) => {
           const label = LAYOUT_COPY.slotLabel(boxSlotId(slot.id))
-          const selected = slot.id === selectedId
+          const card = layout.find((item) => item.id === boxSlotId(slot.id))
+          const hidden = !!card?.hidden
+          const selected = !hidden && slot.id === selectedId
+          const allowed = (next: Slot) => visiblePhotos(replaceSlot(layout, next)).length >= MIN_PHOTOS
+          const blocked = !card || (!hidden && !allowed({ ...card, hidden: true }))
+          const action = LAYOUT_COPY.visibility(LAYOUT_COPY.itemLabel(slot.id), hidden)
           return (
-            <tr key={slot.id} data-testid={`${cards ? 'slot' : 'box'}-row-${boxSlotId(slot.id)}`} aria-selected={selected} onPointerDown={() => onSelect(slot.id)}>
+            <tr key={slot.id} data-testid={`${cards ? 'slot' : 'box'}-row-${boxSlotId(slot.id)}`} aria-selected={selected} onPointerDown={hidden ? undefined : () => onSelect(slot.id)}>
               <th
                 scope="row"
                 className={cn(
-                  'rounded-[6px] px-1.5 text-left text-xs font-medium whitespace-nowrap',
+                  'rounded-[6px] text-left text-xs font-medium whitespace-nowrap',
                   selected ? 'bg-selection text-white' : 'text-ink',
                 )}
               >
-                <span
-                  className="mr-1 inline-block size-2 rounded-full align-middle ring-1 ring-ink/20"
-                  style={{ backgroundColor: cards ? photoColor(slot.photo).fill : 'rgb(120 113 108 / 0.6)' }}
-                />
-                {label}
+                <button
+                  type="button"
+                  aria-label={action}
+                  title={blocked ? LAYOUT_COPY.minimum : action}
+                  disabled={blocked}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => card && onCommit({ ...card, hidden: !hidden })}
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full align-middle disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <span
+                    className={cn('size-2.5 rounded-full border', hidden ? 'border-dashed border-ink' : 'border-ink/30')}
+                    style={{ backgroundColor: hidden ? 'transparent' : cards ? photoColor(slot.photo).fill : 'rgb(120 113 108 / 0.6)' }}
+                  />
+                </button>
+                <span className={hidden ? 'text-ink-soft line-through' : undefined}>{label}</span>
               </th>
               {cards ? (
                 <td>
                 <select
                   aria-label={LAYOUT_COPY.fieldLabel(columns.photo, label)}
+                  disabled={hidden}
                   value={slot.photo ?? 'none'}
                   onFocus={() => onSelect(slot.id)}
                   onChange={(event) => {
@@ -196,22 +218,22 @@ export function SlotTable({
                     onCommit({ ...slot, photo: value === 'none' ? null : (Number(value) as PhotoIndex) })
                   }}
                   className={cn(
-                    'h-8 w-full cursor-pointer rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
+                    'h-8 w-full cursor-pointer disabled:opacity-50 rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
                     'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
                   )}
                 >
                   {PHOTO_INDEXES.map((photo) => (
-                    <option key={photo} value={photo}>
+                    <option key={photo} value={photo} disabled={!allowed({ ...slot, photo })}>
                       {photo}
                     </option>
                   ))}
-                  <option value="none">{LAYOUT_COPY.photoNone}</option>
+                  <option value="none" disabled={!allowed({ ...slot, photo: null })}>{LAYOUT_COPY.photoNone}</option>
                 </select>
                 </td>
               ) : null}
               {fields.map((field) => (
                 <td key={field}>
-                  <SlotNumber slot={slot} field={field} registry={registry} onSelect={() => onSelect(slot.id)} onCommit={onCommit} />
+                  <SlotNumber disabled={hidden} slot={slot} field={field} registry={registry} onSelect={() => onSelect(slot.id)} onCommit={onCommit} />
                 </td>
               ))}
             </tr>

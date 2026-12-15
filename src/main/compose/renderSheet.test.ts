@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoInBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
+import { roundSlots, TWO_STRIPS_CLIENT_BOXES, TWO_STRIPS_SEED, clipToSheet, guideBoxes, type GuideBox, photoInBox, photoPlacement, planSlot, slotBounds, slotCenter, type Framing, type PhotoIndex, type Slot } from '@shared/layout'
 import { PREVIEW_WIDTH, composeSheet, renderFramedPhotos, renderSheet } from './renderSheet'
 
 type Rgb = [number, number, number]
@@ -36,6 +36,31 @@ async function pixels(jpeg: Buffer) {
     return [data[at]!, data[at + 1]!, data[at + 2]!]
   }
 }
+
+it('leaves hidden boxes empty and uses the second shot for image 3 in preview, print and downloads', async () => {
+  const slots = roundSlots(TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo === 2 })))
+  const input = { slots, template: await template(), photos: { 1: await capture(1), 2: await capture(2) } }
+  for (const kind of ['preview', 'montage'] as const) {
+    const pixel = await pixels(await renderSheet(input, { kind }))
+    const scale = kind === 'preview' ? PREVIEW_WIDTH / 1844 : 1
+    expect(near(pixel(700 * scale, 320 * scale), GRAY)).toBe(true)
+    expect(near(pixel(1000 * scale, 940 * scale), GRAY)).toBe(true)
+    expect(near(pixel(1100 * scale, 460 * scale), BODY[2])).toBe(true)
+  }
+  expect((await renderFramedPhotos(input)).map(([index]) => index)).toEqual([1, 2])
+})
+
+it.each([[2, 700], [3, 1100]])('places the sole capture in image %i and exports it as photo 1', async (visible, x) => {
+  const slots = roundSlots(TWO_STRIPS_SEED.map((slot) => ({ ...slot, hidden: slot.photo !== visible })))
+  const input = { slots, template: await template(), photos: { 1: await capture(1) } }
+  for (const kind of ['preview', 'montage'] as const) {
+    const pixel = await pixels(await renderSheet(input, { kind }))
+    const scale = kind === 'preview' ? PREVIEW_WIDTH / 1844 : 1
+    expect(near(pixel(300 * scale, 460 * scale), GRAY)).toBe(true)
+    expect(near(pixel(x * scale, 460 * scale), BODY[1])).toBe(true)
+  }
+  expect((await renderFramedPhotos(input)).map(([index]) => index)).toEqual([1])
+})
 
 const near = (actual: Rgb, expected: Rgb) => actual.every((value, index) => Math.abs(value - expected[index]!) <= 30)
 

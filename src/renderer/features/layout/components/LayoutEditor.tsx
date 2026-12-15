@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { TWO_STRIPS_SEED, crossesCutLine, type Slot } from '@shared/layout'
+import { TWO_STRIPS_SEED, crossesCutLine, roundSize, type Slot } from '@shared/layout'
 import { Button } from '@renderer/shared/components/ui/button'
 import { cn } from '@renderer/shared/utils/cn'
 import { LAYOUT_COPY } from '../copy'
 import { useLayouts, type EditorData } from '../hooks/useLayouts'
 import { useTemplatePreview } from '../hooks/useTemplatePreview'
-import { boxItemsOf, boxesOf, cardsOf, isBoxId, joinItems } from '../utils/boxes'
+import { boxSlotId, boxItemsOf, boxesOf, cardsOf, isBoxId, joinItems } from '../utils/boxes'
 import { canRedo, canUndo, commit, redo, replaceSlot, sameSlots, startHistory, undo, type History } from '../utils/history'
 import { createRegistry } from '../utils/livePaint'
 import { SheetCanvas } from './SheetCanvas'
@@ -44,6 +44,8 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
   const items = history.present
   const slots = cardsOf(items)
   const boxItems = boxItemsOf(items)
+  const hidden = new Set(slots.filter((slot) => slot.hidden).map((slot) => slot.id))
+  const visible = (item: Slot) => !hidden.has(boxSlotId(item.id))
   const target: Target = selectedId !== null && isBoxId(selectedId) ? 'boxes' : 'cards'
 
   /** Applies a history change and writes it once (DESIGN §7). */
@@ -75,9 +77,9 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
     return () => window.removeEventListener('keydown', onKey)
   }, [apply])
 
-  const crossing = items.filter((slot) => crossesCutLine(slot)).map((slot) => LAYOUT_COPY.itemLabel(slot.id))
+  const crossing = items.filter((slot) => visible(slot) && crossesCutLine(slot)).map((slot) => LAYOUT_COPY.itemLabel(slot.id))
   const pickTarget = (next: Target) => {
-    const first = (next === 'boxes' ? boxItems : slots)[0]
+    const first = (next === 'boxes' ? boxItems : slots).find(visible)
     if (first && next !== target) select(first.id)
   }
 
@@ -123,11 +125,11 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
 
       <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-3">
         <aside className="flex min-h-0 flex-col gap-2 overflow-auto">
-          <h2 className="px-1 text-xs font-semibold text-ink">{LAYOUT_COPY.cardsHeading}</h2>
+          <h2 className="px-1 text-xs font-semibold text-ink">{LAYOUT_COPY.cardsHeading} · {LAYOUT_COPY.roundCount(roundSize(slots))}</h2>
           <SlotTable slots={slots} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
           <h2 className="mt-2 px-1 text-xs font-semibold text-ink">{LAYOUT_COPY.boxesHeading}</h2>
           <p className="px-1 text-xs text-ink-soft">{LAYOUT_COPY.boxesHint}</p>
-          <SlotTable variant="boxes" slots={boxItems} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
+          <SlotTable cards={slots} variant="boxes" slots={boxItems} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
           <p
             role="status"
             data-testid="layout-save-state"
@@ -147,8 +149,8 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
         <section className="flex min-h-0 min-w-0 flex-col gap-2">
           <ZoomableSheet>
             <SheetCanvas
-              slots={slots}
-              boxes={boxItems}
+              slots={slots.filter(visible)}
+              boxes={boxItems.filter(visible)}
               selectedId={selectedId}
               templateUrl={templateUrl}
               registry={registry}

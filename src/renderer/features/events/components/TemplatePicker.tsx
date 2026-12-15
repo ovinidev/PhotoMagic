@@ -36,8 +36,7 @@ export function TemplatePicker({
   const error = rejection(importState)
   const loading = importState.status === 'loading'
   // Where the photos go on this template (the fixed gray boxes), drawn over the preview (DESIGN §6).
-  const fixed = useFixedBoxes(`${layoutRevision ?? 0}:${template?.fileName ?? ''}:${template?.preview.length ?? 0}`)
-  const boxes = fixed?.boxes ?? null
+  const boxes = useFixedBoxes(`${layoutRevision ?? 0}:${template?.fileName ?? ''}:${template?.preview.length ?? 0}`)
 
   return (
     <fieldset className="flex min-w-0 max-w-full flex-col gap-3">

@@ -13,6 +13,12 @@ beforeEach(() => {
 const shutter = (over: Partial<ShutterState> = {}): ShutterState => ({ trigger: vi.fn(), busy: false, countdown: null, flashing: false, failed: false, ...over })
 
 describe('CaptureControls', () => {
+  it('shows 1/1 for a layout with one visible capture', () => {
+    const session = eventState()
+    render(<CaptureControls session={{ ...session, slots: session.slots.filter((slot) => slot.photo === 1) }} shutter={shutter()} disabled={false} />)
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('1/1')
+  })
+
   it('draws a 240 px iPhone-style shutter with a pressed state and fires on tap', async () => {
     const state = shutter()
     render(<CaptureControls session={eventState({ taken: 1 })} shutter={state} disabled={false} />)

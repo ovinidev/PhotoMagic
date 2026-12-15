@@ -1,6 +1,6 @@
 import markUrl from '@brand/mark.png'
 import type { EventSession, Timer } from '@shared/ipc'
-import { PHOTOS_PER_ROUND } from '@shared/layout'
+import { roundSize } from '@shared/layout'
 import { TIMER_OPTIONS } from '@shared/round'
 import { TvGallery } from '@renderer/features/gallery'
 import { cn } from '@renderer/shared/utils/cn'
@@ -30,7 +30,8 @@ export function CaptureControls({
   cornerDisabled?: boolean
   onGalleryOpenChange?: ((open: boolean) => void) | undefined
 }) {
-  const current = Math.min(session.taken + 1, PHOTOS_PER_ROUND)
+  const total = roundSize(session.slots)
+  const current = Math.min(session.taken + 1, total)
   const setTimer = (timer: Timer) => void window.fotomagica.session.setTimer(timer).catch(() => {})
   const discardLastPhoto = () => void window.fotomagica.session.discardLastPhoto().catch(() => {})
 
@@ -90,7 +91,7 @@ export function CaptureControls({
 
       <div data-testid="tv-bottom-bar" className={cn('absolute inset-x-0 bottom-0 flex flex-col items-center gap-8 pt-8 pb-16', BAR)}>
         <p data-testid="photo-counter" className="rounded-full bg-black/40 px-8 py-2 text-5xl font-semibold text-white tabular-nums">
-          {CAPTURE_COPY.counter(current, PHOTOS_PER_ROUND)}
+          {CAPTURE_COPY.counter(current, total)}
         </p>
         <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center px-12">
           <div className="flex justify-start">

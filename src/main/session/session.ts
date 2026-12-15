@@ -1,13 +1,12 @@
 import type { EventSession, PrintFailureReason, RoundPhase, SessionPreview, SessionState, Timer } from '@shared/ipc'
-import { clampFraming, isDefaultFraming, type Framing, type GuideBox, type PhotoIndex, type Slot } from '@shared/layout'
+import { clampFraming, isDefaultFraming, roundSize, roundSlots, type Framing, type GuideBox, type PhotoIndex, type Slot } from '@shared/layout'
 import { stepCopies } from '@shared/round'
 import type { SheetInput, SheetOutput } from '../compose/renderSheet'
 import type { SavedMontage } from './saveMontage'
 import { ticketFor, type Printer } from '../print'
 
 /**
- * The event and its round, in main's memory (DESIGN §2, §9). The three captures never touch the
- * disk: the only file is the montage, written at `Imprimir`. If the process dies before that, the
+ * The event and its round, in main's memory (DESIGN §2, §9). Captures stay in memory until `Imprimir`. If the process dies before that, the
  * round is lost, by design (PRD §4.10).
  */
 
@@ -168,7 +167,7 @@ export function createSession(deps: SessionDeps): Session {
       if (event) deps.onEventClosed()
       lifetime.abort()
       lifetime = new AbortController()
-      event = { ...next }
+      event = { ...next, slots: roundSlots(next.slots) }
       copies = 1
       preview = { revision: preview.revision, jpeg: null }
       resetRound()
@@ -189,7 +188,7 @@ export function createSession(deps: SessionDeps): Session {
       // Only the next photo of a round still capturing: a double tap or a late shutter adds nothing (RF06).
       if (!event || round.phase.kind !== 'capturing' || index !== round.photos.size + 1) return state()
       round.photos.set(index, jpeg)
-      if (round.photos.size === 3) round.phase = { kind: 'review' }
+      if (round.photos.size === roundSize(event.slots)) round.phase = { kind: 'review' }
       schedulePreview()
       return notify()
     },

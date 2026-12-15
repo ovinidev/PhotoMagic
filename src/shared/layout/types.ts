@@ -2,8 +2,6 @@
  * Slot layout of the 2 tiras sheet (PRD §4.3, §6.2; DESIGN §6). No React and no Electron.
  */
 
-/** A round always has three photos (PRD §6.4, RF06). */
-export const PHOTOS_PER_ROUND = 3
 export const PHOTO_INDEXES = [1, 2, 3] as const
 export type PhotoIndex = (typeof PHOTO_INDEXES)[number]
 
@@ -17,6 +15,7 @@ export type Slot = {
   id: string
   /** Which photo of the round fills this slot, or `null` (`Nenhuma` in the editor): the slot stays empty and the template shows. */
   photo: PhotoIndex | null
+  hidden?: boolean | undefined
   left: number
   top: number
   width: number

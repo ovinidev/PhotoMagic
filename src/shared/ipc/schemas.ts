@@ -3,7 +3,7 @@ import { COPIES } from '../constants'
 import type { DisplayInfo, GuestChoice } from '../displays'
 import { WEBCAM_CONTROL_IDS, WHITE_BALANCE_MODES, type WebcamCapabilities, type WebcamValues } from '../webcam'
 import { EVENT_NAME_MAX_LENGTH, isMontageFileName } from '../files'
-import { FRAMING_ROTATION_RANGE, ZOOM_RANGE, type Framing } from '../layout'
+import { MIN_PHOTOS, visiblePhotos, FRAMING_ROTATION_RANGE, ZOOM_RANGE, type Framing } from '../layout'
 
 /** `app:get-version` takes no input. */
 export const appGetVersionInputSchema = z.undefined()
@@ -205,6 +205,7 @@ export const photoIndexSchema = z.union([z.literal(1), z.literal(2), z.literal(3
 export const slotSchema = z.strictObject({
   id: z.string().min(1).max(32),
   photo: photoIndexSchema.nullable(),
+  hidden: z.boolean().optional(),
   left: z.number().finite(),
   top: z.number().finite(),
   width: z.number().finite().min(40),
@@ -224,7 +225,7 @@ export const slotListSchema = z.array(slotSchema).min(1).max(12)
 
 /** `layout:save` input. */
 export const layoutSaveInputSchema = z.strictObject({
-  slots: slotListSchema,
+  slots: slotListSchema.refine((slots) => visiblePhotos(slots).length >= MIN_PHOTOS),
 })
 
 /** `layout:save` output. `event-open`: the editor does not write while an event runs (PRD §6.3). */
