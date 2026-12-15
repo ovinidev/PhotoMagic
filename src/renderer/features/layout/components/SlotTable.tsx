@@ -149,7 +149,7 @@ export function SlotTable({
   return (
     <table className="w-full table-fixed border-separate border-spacing-x-1 border-spacing-y-1 text-[13px]" data-testid={cards ? 'slot-table' : 'box-table'}>
       <colgroup>
-        <col className="w-[83px]" />
+        <col className="w-[68px]" />
         {cards ? <col className="w-[64px]" /> : null}
         {fields.map((field) => (
           <col key={field} />
@@ -197,10 +197,10 @@ export function SlotTable({
                   disabled={blocked}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => card && onCommit({ ...card, hidden: !hidden })}
-                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full align-middle disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full align-middle disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span
-                    className={cn('size-3 rounded-full border', hidden ? 'border-dashed border-ink' : 'border-ink/30')}
+                    className={cn('size-2.5 rounded-full border', hidden ? 'border-dashed border-ink' : 'border-ink/30')}
                     style={{ backgroundColor: hidden ? 'transparent' : cards ? photoColor(slot.photo).fill : 'rgb(120 113 108 / 0.6)' }}
                   />
                 </button>

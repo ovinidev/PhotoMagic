@@ -123,7 +123,7 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[440px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-3">
         <aside className="flex min-h-0 flex-col gap-2 overflow-auto">
           <h2 className="px-1 text-xs font-semibold text-ink">{LAYOUT_COPY.cardsHeading} · {LAYOUT_COPY.roundCount(roundSize(slots))}</h2>
           <SlotTable slots={slots} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
