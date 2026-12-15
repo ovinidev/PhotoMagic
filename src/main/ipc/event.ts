@@ -1,5 +1,5 @@
 import { mkdir, readdir, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { BrowserWindow, dialog, type WebContents } from 'electron'
 import { EVENTS_ROOT_FOLDER, checkEventName, eventNameFromFolder, isEventFolderEntries } from '@shared/files'
 import { defaultFixedBoxes } from '@shared/layout'
@@ -43,11 +43,13 @@ async function isDirectory(path: string): Promise<boolean> {
   }
 }
 
-async function isValidEventFolder(folder: string): Promise<boolean> {
+async function isValidEventFolder(folder: string, eventsRoot: string): Promise<boolean> {
   try {
     const info = await stat(folder)
     if (!info.isDirectory()) return false
     const entries = await readdir(folder)
+    // Before the first print, only a valid direct child of the events root can be an empty event.
+    if (entries.length === 0) return checkEventName(relative(eventsRoot, folder)).ok
     return isEventFolderEntries(entries)
   } catch {
     return false
@@ -135,7 +137,7 @@ export function registerEventHandlers(deps: EventDeps): void {
     if (!folder) return { ok: false, reason: 'cancelled' }
 
     const name = eventNameFromFolder(folder)
-    if (!name || !(await isValidEventFolder(folder))) {
+    if (!name || !(await isValidEventFolder(folder, eventsRoot))) {
       return { ok: false, reason: 'invalid-folder' }
     }
 

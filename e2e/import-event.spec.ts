@@ -4,6 +4,21 @@ import sharp from 'sharp'
 import { expect, test } from './fixtures'
 
 test.describe('import event folder', () => {
+  test('reopens an event ended before its first photo', async ({ app, operatorWindow, dirs }) => {
+    const folder = join(dirs.desktop, 'Foto mágica', 'Festa')
+    expect(await operatorWindow.evaluate(() => window.fotomagica.event.start({ name: 'Festa' }))).toMatchObject({ ok: true })
+    await operatorWindow.evaluate(() => window.fotomagica.event.end())
+
+    await app.evaluate(({ dialog }, targetFolder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [targetFolder] })) as typeof dialog.showOpenDialog
+    }, folder)
+
+    expect(await operatorWindow.evaluate(() => window.fotomagica.event.import())).toMatchObject({
+      ok: true,
+      session: { kind: 'event', name: 'Festa' },
+    })
+  })
+
   test('opens folder picker on Desktop/Foto mágica and resumes an existing event folder', async ({ app, operatorWindow, dirs }) => {
     const folder = join(dirs.desktop, 'Foto mágica', 'Festa Importada')
     mkdirSync(folder, { recursive: true })
@@ -35,6 +50,16 @@ test.describe('import event folder', () => {
 
     const laptopGallery = operatorWindow.getByTestId('laptop-gallery')
     await expect(laptopGallery.getByRole('button', { name: 'Abrir a montagem 20-00-00.jpg' })).toBeVisible()
+  })
+
+  test('rejects an empty folder outside the events root', async ({ app, operatorWindow, dirs }) => {
+    const folder = join(dirs.desktop, 'Other')
+    mkdirSync(folder, { recursive: true })
+    await app.evaluate(({ dialog }, targetFolder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [targetFolder] })) as typeof dialog.showOpenDialog
+    }, folder)
+
+    expect(await operatorWindow.evaluate(() => window.fotomagica.event.import())).toEqual({ ok: false, reason: 'invalid-folder' })
   })
 
   test('shows a clear pt-BR error for an invalid folder without crashing', async ({ app, operatorWindow, dirs }) => {
