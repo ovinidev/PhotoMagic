@@ -195,6 +195,7 @@ export function SlotTable({
                   aria-label={action}
                   title={blocked ? LAYOUT_COPY.minimum : action}
                   disabled={blocked}
+                  onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => card && onCommit({ ...card, hidden: !hidden })}
                   className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full align-middle disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -217,7 +218,7 @@ export function SlotTable({
                     onCommit({ ...slot, photo: value === 'none' ? null : (Number(value) as PhotoIndex) })
                   }}
                   className={cn(
-                    'h-8 w-full cursor-pointer rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
+                    'h-8 w-full cursor-pointer disabled:opacity-50 rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
                     'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
                   )}
                 >
