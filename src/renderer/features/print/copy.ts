@@ -65,6 +65,8 @@ export const PRINTER_SETTINGS_COPY = {
   read: 'Ler impressora',
   reading: 'Lendo…',
   notFoundHelp: 'Impressora DS-RX1 não encontrada. Clique em "Baixar logs" no topo da tela e envie o arquivo para o suporte.',
+  disconnected: 'Impressora não conectada',
+  disconnectedHint: 'Conecte a impressora DS-RX1 e clique em "Ler impressora" para tentar novamente.',
   readHint: 'Só lê. Não imprime nem muda nada.',
   readError: 'Não foi possível ler a impressora.',
   queue: 'Impressora',

@@ -155,5 +155,15 @@ describe('WindowsDnpPrinter inspect (printer screen)', () => {
     const { bridge } = fakeBridge({ queues: ['Microsoft Print to PDF'] })
     expect(await createDnpPrinter({ bridge }).inspect()).toMatchObject({ queue: null, preferences: null })
   })
+
+  it('reports disconnected and skips reading preferences when the DS-RX1 queue is offline', async () => {
+    const { bridge, requests } = fakeBridge({ status: PRINTER_STATUS.offline })
+    expect(await createDnpPrinter({ bridge }).inspect()).toEqual({
+      queue: null,
+      preferences: null,
+      detail: 'Impressora DS-RX1 está desconectada ou offline.',
+    })
+    expect(requests.map((request) => request.action)).toEqual(['list'])
+  })
 })
 

@@ -169,8 +169,11 @@ export function createDnpPrinter({
 
   const inspect: Printer['inspect'] = async () => {
     try {
-      const { queue } = await readStatus('inspect', true)
+      const { queue, status } = await readStatus('inspect', true)
       if (!queue) return { queue: null, preferences: null, detail: 'Nenhuma impressora com DS-RX1 no nome.' }
+      if (status.kind === 'offline') {
+        return { queue: null, preferences: null, detail: 'Impressora DS-RX1 está desconectada ou offline.' }
+      }
       const capabilities = await readCapabilities(queue)
       if ('error' in capabilities) return { queue, preferences: null, detail: capabilities.error.ok ? null : capabilities.error.detail }
       const response = preferencesResponseSchema.parse(await bridge.request({ action: 'preferences', printer: queue }))

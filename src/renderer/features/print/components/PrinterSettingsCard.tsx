@@ -42,6 +42,10 @@ export function PrinterSettingsCard() {
       .catch(() => setRead({ status: 'error' }))
   }, [])
 
+  const disconnected =
+    status?.kind === 'offline' ||
+    status?.kind === 'not-found' ||
+    (read.status === 'done' && !read.report.queue)
   const line = (
     <p role="status" data-testid="printer-settings-status" className="min-w-0 text-sm text-ink-soft">
       {status ? PRINT_COPY.status[status.kind] : PRINT_COPY.status.checking}
@@ -83,12 +87,20 @@ export function PrinterSettingsCard() {
                       {read.status === 'reading' ? C.reading : C.read}
                     </Button>
                   </div>
-                  {(read.status === 'done' && !read.report.queue) || status?.kind === 'not-found' ? (
+                  {disconnected ? (
+                    <div className="mt-3" data-testid="printer-disconnected">
+                      <p role="status" className="text-sm font-medium text-danger">
+                        {C.disconnected}
+                      </p>
+                      <p className="mt-1 text-sm text-ink-soft">{C.disconnectedHint}</p>
+                    </div>
+                  ) : null}
+                  {status?.kind === 'not-found' || (read.status === 'done' && !read.report.queue && status?.kind !== 'offline') ? (
                     <p role="alert" data-testid="printer-not-found-help" className="mt-2 text-sm text-danger">
                       {C.notFoundHelp}
                     </p>
                   ) : null}
-                  {read.status === 'done' ? (
+                  {read.status === 'done' && !disconnected ? (
                     <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
                       <dt className="text-ink-soft">{C.queue}</dt>
                       <dd data-testid="printer-report-queue">{read.report.queue ?? C.noQueue}</dd>
