@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { SessionError } from '@renderer/shared/components/SessionError'
+import { useCallback, useEffect, useState } from 'react'
 import logoUrl from '@brand/logo.png'
 import { CameraAlert } from '@renderer/features/camera'
 import { PrinterAlert } from '@renderer/features/print'
@@ -66,6 +67,12 @@ function DiskStorageLabel({ storage }: { storage: DiskStorage }) {
 function DownloadLogsButton() {
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
+  useEffect(() => {
+    if (state !== 'saved') return
+    const timer = window.setTimeout(() => setState((current) => current === 'saved' ? 'idle' : current), 4000)
+    return () => window.clearTimeout(timer)
+  }, [state])
+
   const onClick = useCallback(() => {
     setState('saving')
     window.fotomagica.app
@@ -79,7 +86,7 @@ function DownloadLogsButton() {
   }, [])
 
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <button
         type="button"
         data-testid="download-logs-button"
@@ -121,7 +128,7 @@ export function OperatorApp() {
   const update = useUpdateStatus()
   // Mounts the Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel zoom handlers (DESIGN §3); there are no header buttons.
   useZoom()
-  const [sessionView] = useSessionState()
+  const [sessionView, retry] = useSessionState()
   const session = sessionView.status === 'ready' && sessionView.value.kind === 'event' ? sessionView.value : null
   const diskStorage = useDiskStorage(`${session?.name ?? ''}:${session?.phase.kind ?? ''}`)
 
@@ -133,11 +140,11 @@ export function OperatorApp() {
         name and the controls the operator needs (alerts, `Encerrar evento`), still without a logo.
       */}
       {session ? (
-        <div className="flex h-14 shrink-0 items-center gap-4 px-8">
-          <p data-testid="event-title" className="flex min-w-0 items-baseline gap-3 truncate">
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1">
+          <p data-testid="event-title" className="flex min-w-0 flex-1 basis-32 items-baseline truncate">
             <span className="font-display truncate text-2xl text-ink" title={session.name}>{session.name}</span>
           </p>
-          <div className="ml-auto flex shrink-0 items-center gap-4 text-[13px] text-ink-soft">
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[13px] text-ink-soft">
             <UpdateLabel status={update} />
             <DiskStorageLabel storage={diskStorage} />
             <DownloadLogsButton />
@@ -150,7 +157,7 @@ export function OperatorApp() {
           </div>
         </div>
       ) : (
-        <div className="flex h-9 shrink-0 items-center justify-end gap-4 px-6 text-[13px] text-ink-soft">
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center justify-end gap-4 px-6 text-[13px] text-ink-soft">
           <UpdateLabel status={update} />
           <DiskStorageLabel storage={diskStorage} />
           <DownloadLogsButton />
@@ -160,7 +167,7 @@ export function OperatorApp() {
         </div>
       )}
       <main className="flex min-h-0 flex-1 justify-center overflow-auto">
-        {sessionView.status === 'loading' ? <Splash /> : session ? <RoundScreen session={session} /> : <HomePage />}
+        {sessionView.status === 'loading' ? <Splash /> : sessionView.status === 'error' ? <SessionError retry={retry} /> : session ? <RoundScreen session={session} /> : <HomePage />}
       </main>
       {/* DESIGN §17: the event gallery QR, under the page so it never adds a vertical scroll. */}
     </div>

@@ -1,11 +1,41 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { eventState, stubBridge } from '@renderer/test/bridge'
 import { OperatorApp } from './OperatorApp'
 
 describe('OperatorApp', () => {
+  it('requires a session before opening home and retries a failed load', async () => {
+    const { api } = stubBridge()
+    api.session.getState.mockRejectedValueOnce(new Error('IPC'))
+    render(<OperatorApp />)
+    const retry = await screen.findByRole('button', { name: 'Tentar novamente' })
+    expect(screen.queryByText('Novo evento')).toBeNull()
+    await userEvent.click(retry)
+    expect(await screen.findByText('Novo evento')).toBeInTheDocument()
+  })
+
+  it('expires the log success notice and leaves a later failure visible', async () => {
+    const { api } = stubBridge()
+    render(<OperatorApp />)
+    const button = await screen.findByTestId('download-logs-button')
+    vi.useFakeTimers()
+    try {
+      await act(async () => button.click())
+      expect(screen.getByText('Logs salvos')).toBeVisible()
+      act(() => vi.advanceTimersByTime(4000))
+      expect(screen.queryByText('Logs salvos')).toBeNull()
+      await act(async () => button.click())
+      api.app.downloadLogs.mockRejectedValueOnce(new Error('disk'))
+      await act(async () => button.click())
+      act(() => vi.advanceTimersByTime(4000))
+      expect(screen.getByText('Erro ao salvar logs')).toBeVisible()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the create-event home with Iniciar evento disabled', async () => {
     stubBridge()
     render(<OperatorApp />)

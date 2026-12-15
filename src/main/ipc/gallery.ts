@@ -42,7 +42,7 @@ export function createGalleryShareResolver(
     const open = deps.session.openEvent()
     if (!open) return { url: null, wifiQr: null, ssid: '', reason: 'no-photos' }
     const photos = await findMontagePhotos(open.folder, fileName)
-    if (photos.length === 0) return { url: null, wifiQr: null, ssid: '', reason: 'no-photos' }
+    if (deps.session.openEvent() !== open || photos.length === 0) return { url: null, wifiQr: null, ssid: '', reason: 'no-photos' }
     const url = deps.share.urlFor({ fileName, photos })
     if (!url) return { url: null, wifiQr: null, ssid: '', reason: 'server-error' }
     return { url, wifiQr: shareState.wifiQr, ssid: shareState.ssid, reason: 'ok' }

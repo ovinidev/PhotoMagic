@@ -1,9 +1,10 @@
+import { useSessionAction } from '@renderer/shared/hooks/useSessionAction'
 import { useId } from 'react'
 import { useCameraStatus } from '@renderer/features/camera'
 import { COPIES } from '@shared/constants'
-import type { EventSession, SessionState, Timer } from '@shared/ipc'
+import type { EventSession, Timer } from '@shared/ipc'
 import { PHOTOS_PER_ROUND } from '@shared/layout'
-import { TIMER_OPTIONS, stepCopies } from '@shared/round'
+import { TIMER_OPTIONS } from '@shared/round'
 import { PRINT_COPY, copiesLabel } from '@renderer/features/print'
 import { useShareState } from '@renderer/features/share'
 import { Button } from '@renderer/shared/components/ui/button'
@@ -32,18 +33,19 @@ function phaseLine(session: EventSession): { text: string; danger: boolean } {
 export function RoundControls({ session }: { session: EventSession }) {
   const timerId = useId()
   const api = window.fotomagica.session
-  const run = (action: () => Promise<SessionState>) => void action().catch(() => {})
+  const { run, pending, error } = useSessionAction()
   const camera = useCameraStatus()
   const [share] = useShareState()
   const cameraLive = camera.status === 'ready' && camera.value.kind === 'live'
   const shutterBusy = camera.status === 'ready' && camera.value.kind === 'live' && camera.value.busy === true
   const line = phaseLine(session)
   const capturing = session.phase.kind === 'capturing'
-  const busy = session.phase.kind === 'printing'
+  const busy = pending || session.phase.kind === 'printing'
 
   return (
     <div className="flex flex-col gap-6">
       <div role="status" aria-live="polite">
+        {error ? <p role="alert" className="text-danger">Falha no comando. Tente novamente.</p> : null}
         <p data-testid="round-status" className={line.danger ? 'font-medium text-danger' : 'font-medium text-ink tabular-nums'}>
           {line.text}
         </p>
@@ -60,7 +62,7 @@ export function RoundControls({ session }: { session: EventSession }) {
       </div>
       <div className="flex flex-wrap items-end gap-4">
         {capturing ? (
-          <Button disabled={!cameraLive || shutterBusy} onClick={() => api.requestShutter()}>
+          <Button disabled={pending || !cameraLive || shutterBusy} onClick={() => run(api.requestShutter, true)}>
             {SESSION_COPY.shutter}
           </Button>
         ) : null}
@@ -86,13 +88,13 @@ export function RoundControls({ session }: { session: EventSession }) {
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-ink-soft">{SESSION_COPY.copies}</span>
         <div className="flex items-center gap-3">
-          <Button variant="ghost" disabled={busy || session.copies <= COPIES.min} onClick={() => run(() => api.setCopies(stepCopies(session.copies, -1)))}>
+          <Button variant="ghost" disabled={busy || session.copies <= COPIES.min} onClick={() => run(() => api.adjustCopies(-1))}>
             {PRINT_COPY.less}
           </Button>
           <span data-testid="laptop-copies" className="min-w-24 text-center font-medium text-ink tabular-nums">
             {copiesLabel(session.copies)}
           </span>
-          <Button variant="ghost" disabled={busy || session.copies >= COPIES.max} onClick={() => run(() => api.setCopies(stepCopies(session.copies, 1)))}>
+          <Button variant="ghost" disabled={busy || session.copies >= COPIES.max} onClick={() => run(() => api.adjustCopies(1))}>
             {PRINT_COPY.more}
           </Button>
         </div>

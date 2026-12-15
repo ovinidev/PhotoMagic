@@ -1,3 +1,4 @@
+import { SessionError } from '@renderer/shared/components/SessionError'
 import { useState } from 'react'
 import { AttractScreen } from '@renderer/features/attract'
 import { CameraView, CloseHoldLayer } from '@renderer/features/camera'
@@ -22,9 +23,11 @@ function TvPrintScreen({ session }: { session: EventSession }) {
  * 2 s hide this window; the laptop reopens it (DESIGN §3).
  */
 export function GuestApp() {
-  const [view] = useSessionState()
+  const [view, retry] = useSessionState()
   const [overlayOpen, setOverlayOpen] = useState(false)
   const session = view.status === 'ready' && view.value.kind === 'event' ? view.value : null
+  if (view.status === 'error') return <SessionError retry={retry} tv />
+  if (view.status === 'loading') return <main className="flex h-full items-center justify-center bg-black text-4xl text-white" role="status">Carregando…</main>
   const screen = guestScreen(session)
 
   return (

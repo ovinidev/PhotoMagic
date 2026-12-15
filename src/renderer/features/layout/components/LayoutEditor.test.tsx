@@ -145,6 +145,29 @@ describe('LayoutEditor (RF03)', () => {
     expect(await screen.findByTestId('cut-warning')).toHaveTextContent('Baixo 1 cruza a linha de corte (y = 620).')
   })
 
+  it('waits for the latest save on close and keeps failed edits available for retry', async () => {
+    const { api } = stubBridge()
+    let finish!: () => void
+    api.layout.save.mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ ok: false, reason: 'failed' })
+    }))
+    const close = vi.fn()
+    render(<LayoutEditor onClose={close} />)
+    const left = await screen.findByLabelText('Esquerda de Baixo 1')
+    await userEvent.clear(left)
+    await userEvent.type(left, '90')
+    await userEvent.click(screen.getByRole('button', { name: 'Concluir' }))
+    expect(close).not.toHaveBeenCalled()
+    finish()
+    await userEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }))
+    expect(api.layout.save).toHaveBeenCalledTimes(2)
+    expect(api.layout.saveBoxes).not.toHaveBeenCalled()
+    expect(api.layout.save.mock.calls[1]?.[0].slots).toEqual(api.layout.save.mock.calls[0]?.[0].slots)
+    expect(close).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1))
+  })
+
   it('reports a save refused because an event is open', async () => {
     stubBridge({ layout: { save: () => Promise.resolve({ ok: false, reason: 'event-open' }) } })
     render(<LayoutEditor onClose={() => {}} />)

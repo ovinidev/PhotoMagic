@@ -106,9 +106,10 @@ describe('createGalleryShareResolver', () => {
   it('returns the download link when the share server is running and photos exist on disk', async () => {
     mkdirSync(join(folder, 'Originais'), { recursive: true })
     writeFileSync(join(folder, 'Originais', '21-45-08_1.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    let open = makeOpenEvent(folder)
     const urlFor = vi.fn(() => 'http://192.168.137.1:4820/p/tok123')
     const resolve = createGalleryShareResolver({
-      session: { openEvent: () => makeOpenEvent(folder) },
+      session: { openEvent: () => open },
       share: {
         state: () => ({ status: 'running', error: null, host: '192.168.137.1', port: 4820, ssid: 'Festa', wifiQr: 'WIFI:S:Festa;;', url: null, hotspotFailed: false, revision: 1 }),
         urlFor,
@@ -121,6 +122,9 @@ describe('createGalleryShareResolver', () => {
       ssid: 'Festa',
       reason: 'ok',
     })
+    const pending = resolve(FILE_NAME)
+    open = makeOpenEvent(folder)
+    await expect(pending).resolves.toMatchObject({ url: null })
     expect(urlFor).toHaveBeenCalledTimes(1)
   })
 

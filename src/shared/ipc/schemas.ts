@@ -405,7 +405,7 @@ export const eventImportResultSchema = z.discriminatedUnion('ok', [
 ])
 
 export const setTimerInputSchema = z.strictObject({ timer: timerSchema })
-export const setCopiesInputSchema = z.strictObject({ copies: copiesSchema })
+export const adjustCopiesInputSchema = z.strictObject({ delta: z.union([z.literal(-1), z.literal(1)]) })
 /** `session:set-framing`: pan, zoom and rotation of one slot of the round (RF09). */
 export const setFramingInputSchema = z.strictObject({ slotId: z.string().min(1).max(32), framing: framingSchema })
 

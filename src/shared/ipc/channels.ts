@@ -22,7 +22,7 @@ export const IPC_CHANNELS = {
   sessionGetPreview: 'session:get-preview',
   sessionGetPhoto: 'session:get-photo',
   sessionSetTimer: 'session:set-timer',
-  sessionSetCopies: 'session:set-copies',
+  sessionAdjustCopies: 'session:adjust-copies',
   sessionSetFraming: 'session:set-framing',
   sessionCancel: 'session:cancel',
   sessionDiscardLastPhoto: 'session:discard-last-photo',

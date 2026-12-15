@@ -8,6 +8,14 @@ import { CONFIG_FILE, defaultConfig, parseConfig, readConfig, saveBoxes, saveCam
 const ref = { file: 'two-strips.png', fileName: 'Tema Festa.png' }
 
 describe('config.json', () => {
+  it('reads the latest queued layout when the editor reopens immediately', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fotomagica-config-'))
+    const slots = TWO_STRIPS_SEED.map((slot) => ({ ...slot, left: slot.left + 1 }))
+    const pending = saveLayout(dir, slots)
+    expect((await readConfig(dir)).layout).toEqual(slots)
+    await pending
+  })
+
   it('falls back to the seeds and no templates when the file is missing or broken', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fotomagica-config-'))
     expect(await readConfig(dir)).toEqual(defaultConfig())

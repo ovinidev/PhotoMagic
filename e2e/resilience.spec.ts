@@ -2,9 +2,25 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from './fixtures'
 import { TV_TITLE, listWindows, setDisplays, tvPlacement } from './tv'
-import { PHOTO_TIMEOUT, fillEvent, startEvent, takePhotos } from './event'
+import { PHOTO_TIMEOUT, fillEvent, setSimulatedPrinter, startEvent, takePhotos } from './event'
 
 test.describe('resilience', () => {
+  test('keeps the offline warning between the TV bar and the countdown', async ({ app, operatorWindow }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
+    await setSimulatedPrinter(app, { status: 'offline' })
+    const warning = tv.getByTestId('tv-capture-printer-status')
+    await expect(warning).toBeVisible()
+    await tv.getByRole('radio', { name: '5 s' }).click()
+    await tv.getByRole('button', { name: 'Tirar foto' }).click()
+    await expect(tv.getByTestId('countdown')).toBeVisible()
+    const bar = await tv.getByTestId('tv-top-bar').boundingBox()
+    const notice = await warning.boundingBox()
+    const digit = await tv.getByTestId('countdown').boundingBox()
+    if (!bar || !notice || !digit) throw new Error('Missing capture controls')
+    expect(notice.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+    expect(digit.y).toBeGreaterThanOrEqual(notice.y + notice.height)
+  })
+
   test('RNF10 keeps the photos and accepts touch when the webcam disappears mid-round', async ({ app, operatorWindow }) => {
     const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
     await takePhotos(tv, 2)
@@ -104,6 +120,26 @@ test.describe('resilience: TV monitor and camera', () => {
       await expect.poll(() => JSON.parse(readFileSync(join(dirs.userData, 'config.json'), 'utf8')).webcam.values.controls.brightness).toBe(150)
       ;({ app, operatorWindow } = await relaunch())
       expect(await operatorWindow.evaluate(() => window.fotomagica.webcam.getState())).toMatchObject({ values: { controls: { brightness: 150 } }, live: false })
+    })
+
+    test('keeps both alerts and the log notice within the zoomed header', async ({ app, operatorWindow }) => {
+      await fillEvent(operatorWindow, { name: 'Festa com nome muito comprido para teste' })
+      await operatorWindow.getByRole('button', { name: 'Iniciar evento' }).click()
+      await setSimulatedPrinter(app, { status: 'offline' })
+      await expect(operatorWindow.getByTestId('header-camera-alert')).toBeVisible()
+      await expect(operatorWindow.getByTestId('header-printer-alert')).toBeVisible()
+      const laptop = await app.browserWindow(operatorWindow)
+      await laptop.evaluate((win) => {
+        win.unmaximize()
+        win.setContentSize(1024, 768)
+      })
+      await operatorWindow.keyboard.press('Control+=')
+      await operatorWindow.keyboard.press('Control+=')
+      await operatorWindow.getByTestId('download-logs-button').click()
+      await expect(operatorWindow.getByTestId('download-logs-notice')).toBeVisible()
+      const header = operatorWindow.getByTestId('event-title').locator('..')
+      expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await expect(operatorWindow.getByRole('button', { name: 'Encerrar evento' })).toBeInViewport()
     })
 
     test('the TV explains the missing camera, keeps responding, and the laptop shows it', async ({ app, operatorWindow }) => {

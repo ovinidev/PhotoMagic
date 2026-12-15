@@ -1,7 +1,8 @@
 import type { EventSession, PrintFailureReason, RoundPhase, SessionPreview, SessionState, Timer } from '@shared/ipc'
 import { clampFraming, isDefaultFraming, type Framing, type GuideBox, type PhotoIndex, type Slot } from '@shared/layout'
-import { clampCopies } from '@shared/round'
+import { stepCopies } from '@shared/round'
 import type { SheetInput, SheetOutput } from '../compose/renderSheet'
+import type { SavedMontage } from './saveMontage'
 import { ticketFor, type Printer } from '../print'
 
 /**
@@ -22,13 +23,10 @@ export type OpenEvent = {
 
 export type SessionDeps = {
   render: (input: SheetInput, output: SheetOutput) => Promise<Uint8Array>
-  /**
-   * Writes the montage into the folder under a free `HH-mm-ss.jpg` name, with the round's original
-   * captures (`[index, jpeg]`); returns the file name and path. `input` is the composition just
-   * printed, so the guests' framed photos can be cut from it (DESIGN §17).
-   */
-  saveMontage: (folder: string, jpeg: Uint8Array, originals: readonly (readonly [PhotoIndex, Uint8Array])[], input: SheetInput) => Promise<{ fileName: string; path: string }>
+  saveMontage: (folder: string, jpeg: Uint8Array, originals: readonly (readonly [PhotoIndex, Uint8Array])[], signal: AbortSignal) => Promise<SavedMontage>
+  onSaved: (folder: string, saved: SavedMontage, input: SheetInput, signal: AbortSignal) => void
   printer: Printer
+  onEventClosed: () => void
   onChange: (state: SessionState) => void
   /** Reports a preview that could not be composed; the round keeps going. */
   onError?: (error: unknown) => void
@@ -47,7 +45,7 @@ export type Session = {
   addPhoto: (index: PhotoIndex, jpeg: Uint8Array) => SessionState
   discardLastPhoto: () => SessionState
   setTimer: (timer: Timer) => SessionState
-  setCopies: (copies: number) => SessionState
+  adjustCopies: (delta: 1 | -1) => SessionState
   /** RF09: frames one filled slot; refused once the montage is saved or while printing. */
   setFraming: (slotId: string, framing: Framing) => SessionState
   cancel: () => SessionState
@@ -70,6 +68,7 @@ type Round = {
 const freshRound = (): Round => ({ photos: new Map(), framings: new Map(), phase: { kind: 'capturing' }, saved: null })
 
 export function createSession(deps: SessionDeps): Session {
+  let lifetime = new AbortController()
   let event: OpenEvent | null = null
   let round = freshRound()
   let timer: Timer = 0
@@ -143,12 +142,12 @@ export function createSession(deps: SessionDeps): Session {
   }
 
   /** Sends the saved montage; leaves the captured round at `printed` or `print-failed`. */
-  const send = async (open: OpenEvent, current: Round, saved: { fileName: string; path: string }) => {
+  const send = async (quantity: number, current: Round, saved: { fileName: string; path: string }) => {
     // The montage is on disk; from here the job is in the printer's hands (DESIGN §10, §14).
     current.phase = { kind: 'printing', step: 'sending' }
     notify()
     try {
-      const result = await deps.printer.print(ticketFor(saved.path, copies))
+      const result = await deps.printer.print(ticketFor(saved.path, quantity))
       if (round !== current) return
       if (result.ok) current.phase = { kind: 'printed', fileName: saved.fileName }
       else fail(current, result.reason, result.detail)
@@ -166,7 +165,10 @@ export function createSession(deps: SessionDeps): Session {
     openEvent: () => event,
 
     start: (next) => {
-      event = next
+      if (event) deps.onEventClosed()
+      lifetime.abort()
+      lifetime = new AbortController()
+      event = { ...next }
       copies = 1
       preview = { revision: preview.revision, jpeg: null }
       resetRound()
@@ -174,6 +176,8 @@ export function createSession(deps: SessionDeps): Session {
     },
 
     end: () => {
+      lifetime.abort()
+      deps.onEventClosed()
       event = null
       generation++
       round = freshRound()
@@ -207,9 +211,9 @@ export function createSession(deps: SessionDeps): Session {
       return notify()
     },
 
-    setCopies: (next) => {
-      if (!event) return state()
-      copies = clampCopies(next)
+    adjustCopies: (delta) => {
+      if (!event || round.phase.kind === 'printing') return state()
+      copies = stepCopies(copies, delta)
       return notify()
     },
 
@@ -236,23 +240,27 @@ export function createSession(deps: SessionDeps): Session {
       const open = event
       if (!open || (round.phase.kind !== 'review' && round.phase.kind !== 'print-failed')) return state()
       const current = round
+      const quantity = copies
       if (!current.saved) {
         current.phase = { kind: 'printing', step: 'saving' }
         notify()
         try {
           const input = sheetInput(open, current)
           const jpeg = await deps.render(input, { kind: 'montage' })
+          if (round !== current) return state()
           const originals = [...current.photos.entries()].sort(([a], [b]) => a - b)
-          current.saved = await deps.saveMontage(open.folder, jpeg, originals, input)
+          const saved = await deps.saveMontage(open.folder, jpeg, originals, lifetime.signal)
+          if (round !== current) return state()
+          current.saved = saved
+          deps.onSaved(open.folder, saved, input, lifetime.signal)
         } catch (error) {
-          // Nothing was written, so nothing is announced as printed (DESIGN §10).
           if (round !== current) return state()
           fail(current, 'save-failed', error instanceof Error ? error.message : String(error))
           return notify()
         }
       }
       if (round !== current) return state()
-      await send(open, current, current.saved)
+      await send(quantity, current, current.saved)
       return round === current ? notify() : state()
     },
 
@@ -260,7 +268,7 @@ export function createSession(deps: SessionDeps): Session {
       const open = event
       const current = round
       if (!open || current.phase.kind !== 'printed' || !current.saved) return state()
-      await send(open, current, current.saved)
+      await send(copies, current, current.saved)
       return round === current ? notify() : state()
     },
 

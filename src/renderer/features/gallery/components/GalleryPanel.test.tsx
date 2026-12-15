@@ -7,6 +7,21 @@ import { GalleryPanel } from './GalleryPanel'
 import { GalleryViewer } from './GalleryViewer'
 
 describe('GalleryPanel (RF14)', () => {
+  it('closes the menu first and returns focus to the montage after Escape', async () => {
+    stubBridge({ gallery: { list: () => Promise.resolve({ fileNames: ['21-45-08.jpg'] }) } })
+    render(<GalleryPanel />)
+    const opener = await screen.findByRole('button', { name: 'Abrir a montagem 21-45-08.jpg' })
+    await userEvent.click(opener)
+    const menu = screen.getByRole('button', { name: 'Mais opções' })
+    await userEvent.click(menu)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(menu).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(opener).toHaveFocus()
+  })
+
   it('shows the empty state', async () => {
     stubBridge()
     render(<GalleryPanel />)

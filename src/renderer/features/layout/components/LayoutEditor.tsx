@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { TWO_STRIPS_SEED, crossesCutLine, type Slot } from '@shared/layout'
 import { Button } from '@renderer/shared/components/ui/button'
 import { cn } from '@renderer/shared/utils/cn'
@@ -18,21 +18,26 @@ type Target = 'cards' | 'boxes'
 const TARGETS: readonly Target[] = ['cards', 'boxes']
 
 /** Writes what a change touched: the cards to `layout:save`, the fixed boxes to `boxes:save`. */
-async function saveChange(before: readonly Slot[], after: readonly Slot[]): Promise<SaveState> {
+async function saveChange(after: readonly Slot[], dirty: { cards: boolean; boxes: boolean }): Promise<SaveState> {
   const saves: Promise<{ ok: true } | { ok: false; reason: 'event-open' | 'failed' }>[] = []
-  if (!sameSlots(cardsOf(before), cardsOf(after))) saves.push(window.fotomagica.layout.save({ slots: cardsOf(after) }))
-  if (!sameSlots(boxItemsOf(before), boxItemsOf(after))) saves.push(window.fotomagica.layout.saveBoxes({ boxes: boxesOf(after) }))
-  const results = await Promise.all(saves)
+  if (dirty.cards) saves.push(window.fotomagica.layout.save({ slots: cardsOf(after) }))
+  if (dirty.boxes) saves.push(window.fotomagica.layout.saveBoxes({ boxes: boxesOf(after) }))
+  const results = await Promise.all(saves.map((save) => save.catch(() => ({ ok: false, reason: 'failed' } as const))))
   const failed = results.find((result) => !result.ok)
+  if (!failed) {
+    dirty.cards = false
+    dirty.boxes = false
+  }
   return !failed || failed.ok ? 'saved' : failed.reason === 'event-open' ? 'event-open' : 'error'
 }
 
-function EditorBody({ data, titleId }: { data: EditorData; titleId: string }) {
+type Save = (before: readonly Slot[] | null, after: readonly Slot[]) => void
+
+function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titleId: string; save: Save; saveState: SaveState }) {
   const { layout, boxes } = data
   // Cards then fixed boxes (`box:<id>`) in one list, so one Undo covers both.
   const [history, setHistory] = useState<History>(() => startHistory(joinItems(layout, boxes.boxes)))
   const [selectedId, select] = useState<string | null>(() => layout[0]?.id ?? null)
-  const [saveState, setSaveState] = useState<SaveState>('idle')
   // The canvas and the panel register into it.
   const registry = useMemo(() => createRegistry(), [])
   const templateUrl = useTemplatePreview()
@@ -47,12 +52,9 @@ function EditorBody({ data, titleId }: { data: EditorData; titleId: string }) {
       const after = change(history)
       if (after === history) return
       setHistory(after)
-      setSaveState('saving')
-      saveChange(history.present, after.present)
-        .then(setSaveState)
-        .catch(() => setSaveState('error'))
+      save(history.present, after.present)
     },
-    [history],
+    [history, save],
   )
 
   const commitSlot = useCallback((slot: Slot) => apply((h) => commit(h, replaceSlot(h.present, slot))), [apply])
@@ -172,19 +174,51 @@ function EditorBody({ data, titleId }: { data: EditorData; titleId: string }) {
 export function LayoutEditor({ onClose }: { onClose: () => void }) {
   const titleId = useId()
   const layouts = useLayouts()
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  const pending = useRef<Promise<SaveState> | null>(null)
+  const latest = useRef<readonly Slot[]>([])
+  const closing = useRef(false)
+  const dirty = useRef({ cards: false, boxes: false })
+
+  const save = useCallback<Save>((before, after) => {
+    latest.current = after
+    setSaveState('saving')
+    const job = (pending.current ?? Promise.resolve())
+      .then(() => {
+        if (before) {
+          dirty.current.cards ||= !sameSlots(cardsOf(before), cardsOf(after))
+          dirty.current.boxes ||= !sameSlots(boxItemsOf(before), boxItemsOf(after))
+        }
+        return saveChange(after, dirty.current)
+      })
+      .catch((): SaveState => 'error')
+    pending.current = job
+    void job.then((result) => {
+      if (pending.current === job) setSaveState(result)
+    })
+  }, [])
+
+  const close = useCallback(async () => {
+    if (closing.current) return
+    closing.current = true
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+    const job = pending.current
+    if (!job || ((await job) === 'saved' && job === pending.current)) onClose()
+    closing.current = false
+  }, [onClose])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') void close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [close])
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 flex flex-col bg-bg text-ink">
       {layouts.status === 'ready' ? (
-        <EditorBody data={layouts.value} titleId={titleId} />
+        <EditorBody save={save} saveState={saveState} data={layouts.value} titleId={titleId} />
       ) : (
         <div className="flex flex-1 items-center justify-center">
           <h1 id={titleId} className="sr-only">
@@ -195,8 +229,14 @@ export function LayoutEditor({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       )}
-      <footer className="flex justify-end border-t border-line px-4 py-2">
-        <Button size="sm" onClick={onClose}>
+      <footer className="flex justify-end gap-3 border-t border-line px-4 py-2">
+        {saveState === 'error' || saveState === 'event-open' ? (
+          <>
+            <Button size="sm" variant="ghost" onClick={onClose}>Fechar sem salvar</Button>
+            <Button size="sm" onClick={() => save(null, latest.current)}>Tentar novamente</Button>
+          </>
+        ) : null}
+        <Button size="sm" onClick={() => void close()}>
           {LAYOUT_COPY.done}
         </Button>
       </footer>

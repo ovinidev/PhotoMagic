@@ -5,9 +5,10 @@ export type SessionStateView = { status: 'loading' } | { status: 'ready'; value:
 
 /**
  * The event and its round as main sees it (main is the source of truth, DESIGN §2), kept current by
- * `session:state`. Both windows use it. `set` applies the state an invoke just returned.
+ * `session:state`. Both windows use it. A push supersedes the initial read and any retry.
  */
-export function useSessionState(): [SessionStateView, (value: SessionState) => void] {
+export function useSessionState(): [SessionStateView, () => void] {
+  const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<SessionStateView>({ status: 'loading' })
 
   useEffect(() => {
@@ -26,7 +27,10 @@ export function useSessionState(): [SessionStateView, (value: SessionState) => v
       active = false
       unsubscribe()
     }
-  }, [])
+  }, [attempt])
 
-  return [state, (value) => setState({ status: 'ready', value })]
+  return [state, () => {
+    setState({ status: 'loading' })
+    setAttempt((previous) => previous + 1)
+  }]
 }

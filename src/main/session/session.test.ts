@@ -10,10 +10,12 @@ const jpeg = (value: number) => new Uint8Array([value])
 function setup(results: PrintResult[] = [{ ok: true }]) {
   const states: SessionState[] = []
   const print = vi.fn<Printer['print']>(async () => results.shift() ?? { ok: true })
-  const saveMontage = vi.fn(async () => ({ fileName: '21-45-08.jpg', path: '/Desktop/Aniversário AJ/21-45-08.jpg' }))
+  const saveMontage = vi.fn(async () => ({ photos: [], fileName: '21-45-08.jpg', path: '/Desktop/Aniversário AJ/21-45-08.jpg' }))
   const render = vi.fn(async (_input: unknown, output: { kind: string }) => new Uint8Array([output.kind === 'montage' ? 9 : 7]))
-  const session = createSession({ render, saveMontage, printer: { status: async () => ({ kind: 'ready' }), print, inspect: async () => ({ queue: null, preferences: null, detail: null }) }, onChange: (state) => states.push(state) })
-  return { session, states, print, saveMontage, render }
+  const onSaved = vi.fn()
+  const onEventClosed = vi.fn()
+  const session = createSession({ render, saveMontage, onSaved, onEventClosed, printer: { status: async () => ({ kind: 'ready' }), print, inspect: async () => ({ queue: null, preferences: null, detail: null }) }, onChange: (state) => states.push(state) })
+  return { session, states, print, saveMontage, render, onSaved, onEventClosed }
 }
 
 const phase = (state: SessionState) => (state.kind === 'event' ? state.phase : null)
@@ -26,6 +28,43 @@ function capture3(session: ReturnType<typeof setup>['session']) {
 }
 
 describe('session', () => {
+  it('drops an old render even when the same event reopens', async () => {
+    const { session, saveMontage, print } = setup()
+    session.start(EVENT)
+    capture3(session)
+    const pending = session.print()
+    session.end()
+    session.start(EVENT)
+    await pending
+    expect(saveMontage).not.toHaveBeenCalled()
+    expect(print).not.toHaveBeenCalled()
+  })
+
+  it('revokes links and skips publication if a new event starts during the write', async () => {
+    const { session, saveMontage, onSaved, onEventClosed, print } = setup()
+    session.start(EVENT)
+    capture3(session)
+    saveMontage.mockImplementationOnce(async () => {
+      session.start(EVENT)
+      return { photos: [], fileName: 'old.jpg', path: 'old.jpg' }
+    })
+    await session.print()
+    expect(onEventClosed).toHaveBeenCalledOnce()
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(print).not.toHaveBeenCalled()
+  })
+
+  it('accepts one job and freezes its quantity during rendering', async () => {
+    const { session, print } = setup()
+    session.start(EVENT)
+    capture3(session)
+    const job = session.print()
+    expect(session.adjustCopies(1)).toMatchObject({ copies: 1 })
+    await Promise.all([job, session.print()])
+    expect(print).toHaveBeenCalledTimes(1)
+    expect(print).toHaveBeenCalledWith(expect.objectContaining({ copies: 1 }))
+  })
+
   it('is idle until an event starts, then captures at 0/3 with one copy', () => {
     const { session } = setup()
     expect(session.state()).toEqual({ kind: 'idle' })
@@ -75,8 +114,10 @@ describe('session', () => {
   it('clamps copies to 1..10 and keeps the timer', () => {
     const { session } = setup()
     session.start(EVENT)
-    expect(session.setCopies(12)).toMatchObject({ copies: 10 })
-    expect(session.setCopies(0)).toMatchObject({ copies: 1 })
+    for (let tap = 0; tap < 12; tap++) session.adjustCopies(1)
+    expect(session.state()).toMatchObject({ copies: 10 })
+    for (let tap = 0; tap < 12; tap++) session.adjustCopies(-1)
+    expect(session.state()).toMatchObject({ copies: 1 })
     expect(session.setTimer(5)).toMatchObject({ timer: 5 })
   })
 
@@ -84,23 +125,25 @@ describe('session', () => {
     const { session, saveMontage } = setup()
     session.start(EVENT)
     capture3(session)
-    session.setCopies(3)
+    session.adjustCopies(1)
+    session.adjustCopies(1)
     const state = session.cancel()
     expect(state).toMatchObject({ taken: 0, copies: 1, phase: { kind: 'capturing' } })
     expect(saveMontage).not.toHaveBeenCalled()
   })
 
   it('Imprimir composes the montage, saves it once and sends the ticket (RF11, RF12)', async () => {
-    const { session, saveMontage, print, render } = setup()
+    const { session, saveMontage, print, render, onSaved } = setup()
     session.start(EVENT)
     capture3(session)
-    session.setCopies(2)
+    session.adjustCopies(1)
     const state = await session.print()
     expect(phase(state)).toEqual({ kind: 'printed', fileName: '21-45-08.jpg' })
     expect(render).toHaveBeenCalledWith(expect.objectContaining({ photos: { 1: jpeg(1), 2: jpeg(2), 3: jpeg(3) } }), { kind: 'montage' })
     // The round's originals go along, in photo order, with the composition the guests' framed photos are cut from (DESIGN §17).
     const input = render.mock.calls.find(([, output]) => output.kind === 'montage')![0]
-    expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, new Uint8Array([9]), [[1, jpeg(1)], [2, jpeg(2)], [3, jpeg(3)]], input)
+    expect(onSaved).toHaveBeenCalledWith(EVENT.folder, expect.objectContaining({ fileName: '21-45-08.jpg' }), input, expect.any(AbortSignal))
+    expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, new Uint8Array([9]), [[1, jpeg(1)], [2, jpeg(2)], [3, jpeg(3)]], expect.any(AbortSignal))
     expect(print).toHaveBeenCalledWith({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 2 })
   })
 
@@ -138,7 +181,9 @@ describe('session', () => {
     session.start(EVENT)
     capture3(session)
     await session.print()
-    session.setCopies(4)
+    session.adjustCopies(1)
+    session.adjustCopies(1)
+    session.adjustCopies(1)
     expect(phase(await session.reprint())).toEqual({ kind: 'printed', fileName: '21-45-08.jpg' })
     expect(saveMontage).toHaveBeenCalledTimes(1)
     expect(print).toHaveBeenLastCalledWith(expect.objectContaining({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 4 }))
@@ -250,7 +295,7 @@ describe('session', () => {
     await pendingPrint
 
     expect(session.state()).toMatchObject({ kind: 'event', name: 'Event B', taken: 0, phase: { kind: 'capturing' } })
-    expect(session.setCopies(2)).toMatchObject({ name: 'Event B', copies: 2, phase: { kind: 'capturing' } })
+    expect(session.adjustCopies(1)).toMatchObject({ name: 'Event B', copies: 2, phase: { kind: 'capturing' } })
     expect(session.addPhoto(1, jpeg(1))).toMatchObject({ name: 'Event B', taken: 1, phase: { kind: 'capturing' } })
   })
 

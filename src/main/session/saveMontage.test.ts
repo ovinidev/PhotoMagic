@@ -7,6 +7,15 @@ import { saveFramedPhotos, saveMontage } from './saveMontage'
 const at = () => new Date(2026, 10, 15, 21, 45, 8)
 
 describe('saveMontage (RF12)', () => {
+  it('does not start a file when the event ends during folder preparation', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'fotomagica-event-'))
+    const event = new AbortController()
+    const pending = saveMontage(folder, new Uint8Array([1]), [], at, undefined, event.signal)
+    event.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(await readdir(folder)).toEqual([])
+  })
+
   it('writes HH-mm-ss.jpg, then -2 in the same second, and keeps existing files', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'fotomagica-event-'))
     await writeFile(join(folder, 'notes.txt'), 'x')
