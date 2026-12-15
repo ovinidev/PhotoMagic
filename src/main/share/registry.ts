@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 
 import type { OriginalIndex } from '@shared/files'
 
-/** One round as the guest sees it: its original photos on disk (never the montage), by number; the server prefers their framed copies. */
+/** One round as the guest sees it: its original full-resolution photos on disk (never the montage), by number. */
 export type SharedFile = { fileName: string; photos: readonly { index: OriginalIndex; path: string }[] }
 
 /**
