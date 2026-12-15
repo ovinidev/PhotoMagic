@@ -90,6 +90,11 @@ export function parseConfig(raw: unknown): Config {
 }
 
 export async function readConfig(userData: string): Promise<Config> {
+  await queue
+  return readFromDisk(userData)
+}
+
+async function readFromDisk(userData: string): Promise<Config> {
   try {
     return parseConfig(JSON.parse(await readFile(join(userData, CONFIG_FILE), 'utf8')))
   } catch {
@@ -116,7 +121,7 @@ let queue: Promise<unknown> = Promise.resolve()
  */
 export function updateConfig(userData: string, change: (config: Config) => Config): Promise<Config> {
   const next = queue.then(async () => {
-    const updated = change(await readConfig(userData))
+    const updated = change(await readFromDisk(userData))
     await writeConfig(userData, updated)
     return updated
   })
