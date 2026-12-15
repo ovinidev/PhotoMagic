@@ -75,7 +75,11 @@ describe('OperatorApp', () => {
     expect(screen.getByTestId('round-status')).toHaveTextContent('Foto 2/3')
     expect(await screen.findByRole('button', { name: 'Tirar foto' })).toBeEnabled()
 
-    screen.getByRole('button', { name: 'Encerrar evento' }).click()
+    await userEvent.click(screen.getByRole('button', { name: 'Encerrar evento' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Encerrar evento?' })
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+    expect(api.event.end).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Encerrar evento' }))
     expect(api.event.end).toHaveBeenCalled()
     act(() => pushSession({ kind: 'idle' }))
     expect(await screen.findByRole('heading', { name: 'Novo evento' })).toBeInTheDocument()

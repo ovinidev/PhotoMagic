@@ -28,7 +28,7 @@ describe('PrinterStatusLine (PRD §6.3, RNF10)', () => {
   it('points to the logs folder when DS-RX1 is not found', async () => {
     stubBridge({ printer: { getStatus: () => Promise.resolve<PrinterStatus>({ kind: 'not-found' }) } })
     render(<PrinterStatusLine />)
-    expect(await screen.findByTestId('printer-not-found-hint')).toHaveTextContent('Abrir pasta de logs')
+    expect(await screen.findByTestId('printer-not-found-hint')).toHaveTextContent('Pasta de diagnóstico')
     expect(screen.getByTestId('printer-not-found-hint')).toHaveTextContent('print.log')
   })
 

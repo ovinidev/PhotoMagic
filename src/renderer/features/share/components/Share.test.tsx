@@ -103,7 +103,7 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
   })
 
   it('keeps the keyboard focus on the switch and on Tentar de novo while they work', async () => {
-    stubBridge({ share: { setEnabled: () => new Promise<ShareState>(() => {}), syncHotspot: () => new Promise<ShareState>(() => {}) } })
+    stubBridge({ share: { getState: () => Promise.resolve(RUNNING), setEnabled: () => new Promise<ShareState>(() => {}), syncHotspot: () => new Promise<ShareState>(() => {}) } })
     render(<ShareSettingsCard />)
     await screen.findByTestId('share-status')
     openDialog()
@@ -151,8 +151,16 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     expect(api.share.syncHotspot).toHaveBeenCalledTimes(1)
   })
 
+  it('hides Tentar de novo when sharing is off', async () => {
+    stubBridge({ share: { getState: () => Promise.resolve(SHARE_OFF) } })
+    render(<ShareSettingsCard />)
+    await screen.findByTestId('share-status')
+    openDialog()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+  })
+
   it('Tentar de novo shows the failure again when the hotspot still does not turn on', async () => {
-    stubBridge({ share: { syncHotspot: () => Promise.reject(new Error('powershell')) } })
+    stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, hotspotFailed: true }), syncHotspot: () => Promise.reject(new Error('powershell')) } })
     render(<ShareSettingsCard />)
     await screen.findByTestId('share-status')
     openDialog()

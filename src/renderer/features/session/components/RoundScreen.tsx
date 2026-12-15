@@ -14,9 +14,12 @@ export function RoundScreen({ session }: { session: EventSession }) {
   const [display] = useDisplayState()
   const framing = useFramingEditor(session)
   return (
-    <div className="grid w-full max-w-[1400px] items-start gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <MontagePreview revision={session.previewRevision} overlay={framing.overlay} footer={framing.controls} />
-      <div className="flex min-w-0 flex-col gap-8">
+    <div className="grid w-full max-w-[1400px] items-start gap-6 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="flex min-w-0 flex-col gap-6">
+        <MontagePreview revision={session.previewRevision} overlay={framing.overlay} footer={framing.controls} />
+        <GalleryPanel />
+      </div>
+      <div className="flex min-w-0 flex-col gap-6">
         <section className="rounded-[var(--radius-card)] border border-line bg-bg-raised p-6">
           <RoundControls session={session} />
         </section>
@@ -26,7 +29,6 @@ export function RoundScreen({ session }: { session: EventSession }) {
           <PrinterStatusLine />
         </section>
         <WebcamSection />
-        <GalleryPanel />
       </div>
     </div>
   )

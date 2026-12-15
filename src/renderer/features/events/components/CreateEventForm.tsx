@@ -43,7 +43,18 @@ export function CreateEventForm({
   const canImport = templates.status === 'ready' && importState.status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
   const canStart = nameCheck.ok && canImport
   // Why `Iniciar evento` is disabled, so the operator never faces a grey button without a reason.
-  const blocked = pending || templates.status !== 'ready' || importState.status === 'loading' ? null : !nameCheck.ok ? 'name' : rejectedWithoutTemplate ? 'template' : !tvReady ? 'tv' : null
+  const blocked =
+    pending || templates.status !== 'ready' || importState.status === 'loading'
+      ? null
+      : !nameCheck.ok
+        ? nameCheck.reason === 'empty'
+          ? 'name'
+          : 'invalidName'
+        : rejectedWithoutTemplate
+          ? 'template'
+          : !tvReady
+            ? 'tv'
+            : null
 
   const start = async () => {
     if (!canStart) return

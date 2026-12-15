@@ -34,8 +34,8 @@ test.describe('layout editor (RF03)', () => {
     const editor = await importTemplate(operatorWindow)
     const cards = editor.getByRole('button', { name: /^(Cima|Baixo) \d, foto \d$/ })
     await expect(cards).toHaveText(['1', '2', '3', '1', '2'])
-    await expect(editor.getByLabel('Angle de Cima 3')).toHaveValue('270')
-    await expect(editor.getByLabel('Left de Baixo 2')).toHaveValue('708')
+    await expect(editor.getByLabel('Ângulo de Cima 3')).toHaveValue('270')
+    await expect(editor.getByLabel('Esquerda de Baixo 2')).toHaveValue('708')
     await expect(editor.getByTestId('cut-line')).toBeVisible()
     // The cut line is a solid white stroke with a dark outline, crisp on dark and light templates.
     const strokeStyle = () =>
@@ -63,14 +63,14 @@ test.describe('layout editor (RF03)', () => {
     expect(top1.height).toBeGreaterThan(top1.width)
     expect(bottom1.height).toBeGreaterThan(bottom1.width)
     expect(bottomBox.width).toBeGreaterThan(bottomBox.height)
-    await expect(editor.getByLabel('Angle de Baixo 1')).toHaveValue('270')
+    await expect(editor.getByLabel('Ângulo de Baixo 1')).toHaveValue('270')
   })
 
   test('RF03 updates Left and Top live during a drag and writes once on release', async ({ operatorWindow, dirs }) => {
     const editor = await importTemplate(operatorWindow)
     const { scale } = await sheetScale(editor)
-    const left = editor.getByLabel('Left de Baixo 1')
-    const top = editor.getByLabel('Top de Baixo 1')
+    const left = editor.getByLabel('Esquerda de Baixo 1')
+    const top = editor.getByLabel('Topo de Baixo 1')
     const start = await center(editor.getByTestId('slot-card-bottom-1'))
     const before = readConfig(dirs.userData)
 
@@ -93,7 +93,7 @@ test.describe('layout editor (RF03)', () => {
   test('RF03 snaps to the sheet edge at 6 px, and not with Alt held', async ({ operatorWindow }) => {
     const editor = await importTemplate(operatorWindow)
     const { scale } = await sheetScale(editor)
-    const left = editor.getByLabel('Left de Baixo 1')
+    const left = editor.getByLabel('Esquerda de Baixo 1')
     const start = await center(editor.getByTestId('slot-card-bottom-1'))
     await operatorWindow.mouse.move(start.x, start.y)
     await operatorWindow.mouse.down()
@@ -131,17 +131,17 @@ test.describe('layout editor (RF03)', () => {
     await operatorWindow.mouse.down()
     // Pointer straight left of the center: the handle points at 90°.
     await operatorWindow.mouse.move(middle.x - 200 * scale, middle.y + 2, { steps: 6 })
-    await expect(editor.getByLabel('Angle de Baixo 1')).toHaveValue('90')
+    await expect(editor.getByLabel('Ângulo de Baixo 1')).toHaveValue('90')
     await operatorWindow.mouse.move(middle.x, middle.y + 200 * scale, { steps: 6 })
-    await expect(editor.getByLabel('Angle de Baixo 1')).toHaveValue('0')
+    await expect(editor.getByLabel('Ângulo de Baixo 1')).toHaveValue('0')
     await operatorWindow.mouse.up()
 
     const corner = await center(editor.getByTestId('handle-se'))
     await operatorWindow.mouse.move(corner.x, corner.y)
     await operatorWindow.mouse.down()
     await operatorWindow.mouse.move(corner.x - 30 * scale, corner.y - 30 * scale, { steps: 6 })
-    await expect.poll(() => numberOf(editor.getByLabel('Width de Baixo 1'))).toBeLessThan(590)
-    expect(await numberOf(editor.getByLabel('Height de Baixo 1'))).toBeLessThan(392)
+    await expect.poll(() => numberOf(editor.getByLabel('Largura de Baixo 1'))).toBeLessThan(590)
+    expect(await numberOf(editor.getByLabel('Altura de Baixo 1'))).toBeLessThan(392)
     await operatorWindow.mouse.up()
   })
 
@@ -149,8 +149,8 @@ test.describe('layout editor (RF03)', () => {
     const editor = await importTemplate(operatorWindow)
     const { x, scale } = await sheetScale(editor)
     const card = editor.getByTestId('slot-card-bottom-1')
-    await editor.getByLabel('Left de Baixo 1').fill('1000')
-    await editor.getByLabel('Left de Baixo 1').press('Enter')
+    await editor.getByLabel('Esquerda de Baixo 1').fill('1000')
+    await editor.getByLabel('Esquerda de Baixo 1').press('Enter')
     // The card stands (Angle 270): its visible left edge is 100 px right of its unturned Left.
     await expect.poll(async () => Math.round(((await card.boundingBox())!.x - x) / scale)).toBeGreaterThan(1095)
     expect(Math.abs(((await card.boundingBox())!.x - x) / scale - 1100)).toBeLessThan(5)
@@ -159,8 +159,8 @@ test.describe('layout editor (RF03)', () => {
 
   test('RF03 keeps an edited layout across a restart, and the event uses it', async ({ operatorWindow, dirs, relaunch }) => {
     let editor = await importTemplate(operatorWindow)
-    await editor.getByLabel('Left de Baixo 1').fill('90')
-    await editor.getByLabel('Left de Baixo 1').press('Enter')
+    await editor.getByLabel('Esquerda de Baixo 1').fill('90')
+    await editor.getByLabel('Esquerda de Baixo 1').press('Enter')
     await editor.getByLabel('Imagem de Cima 3').selectOption('Nenhuma')
     await expect(editor.getByTestId('layout-save-state')).toHaveText('Salvo')
     const saved = JSON.parse(readConfig(dirs.userData)).layouts
@@ -169,7 +169,7 @@ test.describe('layout editor (RF03)', () => {
     const next = await relaunch()
     await next.operatorWindow.getByRole('button', { name: 'Editar posições das fotos' }).click()
     editor = layoutEditor(next.operatorWindow)
-    await expect(editor.getByLabel('Left de Baixo 1')).toHaveValue('90')
+    await expect(editor.getByLabel('Esquerda de Baixo 1')).toHaveValue('90')
     await expect(editor.getByRole('button', { name: 'Cima 3, sem foto' })).toBeVisible()
     await closeLayoutEditor(next.operatorWindow)
 

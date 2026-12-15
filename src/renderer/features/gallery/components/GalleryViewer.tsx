@@ -68,7 +68,7 @@ export function GalleryViewer({ fileName, surface, onClose }: { fileName: string
       aria-modal="true"
       aria-label={fileName}
       data-testid="gallery-viewer"
-      className={cn('fixed inset-0 z-50 flex flex-col', tv ? 'bg-black gap-10 p-12' : 'bg-bg/95 gap-4 p-8')}
+      className={cn('fixed inset-0 z-50 flex flex-col', tv ? 'bg-black gap-10 p-12' : 'bg-bg gap-4 p-8')}
     >
       <div className="relative flex items-center justify-between gap-4">
         <button type="button" onClick={onClose} className={cn(button, tv && GLASS)}>

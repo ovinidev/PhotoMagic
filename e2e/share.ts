@@ -16,10 +16,11 @@ export function shareE2E(hotspot: { ssid: string; password: string } | null = { 
   }
 }
 
-/** Turns the photo download on from the laptop card with `Tentar de novo`, as the operator would after a failed start. */
+/** Turns the photo download on from the laptop card, then syncs the hotspot with `Tentar de novo`. */
 export async function enableShare(operatorWindow: Page): Promise<void> {
   await operatorWindow.getByTestId('share-settings').getByRole('button', { name: 'Configurar' }).click()
   const panel = operatorWindow.getByTestId('share-settings-panel')
+  await panel.getByLabel('Mostrar QR code para baixar a foto').check()
   await panel.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect(panel.getByTestId('share-status')).toContainText('Funcionando em')
   await expect(panel.getByLabel('Mostrar QR code para baixar a foto')).toBeChecked()

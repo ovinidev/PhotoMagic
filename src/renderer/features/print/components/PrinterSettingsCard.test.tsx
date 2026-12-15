@@ -19,7 +19,7 @@ describe('PrinterSettingsCard (printer screen)', () => {
     expect(await within(panel).findByTestId('printer-report-queue')).toHaveTextContent('DS-RX1')
     expect(within(panel).getByTestId('printer-report-paper')).toHaveTextContent('(6x4)')
     expect(within(panel).getByTestId('printer-report-orientation')).toHaveTextContent('Retrato')
-    expect(within(panel).getByTestId('printer-report-cut')).toHaveTextContent('Disable')
+    expect(within(panel).getByTestId('printer-report-cut')).toHaveTextContent('Desativado')
     expect(api.printer.inspect).toHaveBeenCalledTimes(1)
     await userEvent.click(within(panel).getByRole('button', { name: 'Ler impressora' }))
     await waitFor(() => expect(api.printer.inspect).toHaveBeenCalledTimes(2))
@@ -34,7 +34,7 @@ describe('PrinterSettingsCard (printer screen)', () => {
     render(<PrinterSettingsCard />)
     await userEvent.click(await screen.findByRole('button', { name: 'Configurar' }))
     expect(await screen.findByTestId('printer-report-queue')).toHaveTextContent('Nenhuma DS-RX1 encontrada')
-    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('Abrir pasta de logs')
+    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('Pasta de diagnóstico')
     expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('print.log')
     expect(screen.getByText(/Detalhe técnico: Nenhuma impressora/)).toBeInTheDocument()
 
