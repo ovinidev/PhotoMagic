@@ -26,7 +26,7 @@ function AdjustIcon() {
 export function TvTopBar({ adjusting, setAdjusting }: { adjusting: boolean; setAdjusting: (open: boolean | ((open: boolean) => boolean)) => void }) {
   return (
     <>
-      <div data-testid="tv-top-bar" className={cn('absolute inset-x-0 top-0 flex h-40 items-center justify-center', BAR)}>
+      <div data-testid="tv-top-bar" className={cn('absolute inset-x-0 top-0 flex h-40 items-center justify-start pl-8', BAR)}>
         <button
           type="button"
           aria-label={WEBCAM_COPY.open}
