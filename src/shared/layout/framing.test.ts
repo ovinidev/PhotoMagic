@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FRAMING } from './geometry'
-import { FRAMING_PAN_STEP, moveFramingVertical, panFraming, pinchFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'
+import { DEFAULT_FRAMING, photoPlacement, planSlot } from './geometry'
+import { ASSUMED_PHOTO, moveFramingVertical, panFraming, pinchFraming, rotateFraming, turnFraming, wheelZoomFactor, zoomFraming } from './framing'
+import { rotateVector } from './gesture'
+import { photoInBox } from './guides'
 import { TWO_STRIPS_SEED } from './seed'
 
 /** A lying slot at Angle 0 (Baixo 1 as it was before its card stood up). */
@@ -82,10 +84,38 @@ describe('pinchFraming (RF09, touch)', () => {
 })
 
 describe('moveFramingVertical', () => {
-  it('shifts panY up/down by step and clamps to -1..1', () => {
-    expect(moveFramingVertical(DEFAULT_FRAMING, FRAMING_PAN_STEP)).toEqual({ ...DEFAULT_FRAMING, panY: 0.2 })
-    expect(moveFramingVertical(DEFAULT_FRAMING, -FRAMING_PAN_STEP)).toEqual({ ...DEFAULT_FRAMING, panY: -0.2 })
-    expect(moveFramingVertical({ ...DEFAULT_FRAMING, panY: 0.9 }, FRAMING_PAN_STEP).panY).toBe(1)
-    expect(moveFramingVertical({ ...DEFAULT_FRAMING, panY: -0.9 }, -FRAMING_PAN_STEP).panY).toBe(-1)
+  const { slot } = photoInBox(TWO_STRIPS_SEED[4]!, 4, DEFAULT_FRAMING)!
+  const center = (framing: typeof DEFAULT_FRAMING) =>
+    rotateVector(photoPlacement(planSlot(slot, ASSUMED_PHOTO, framing)), slot.angle)
+
+  it.each([
+    { zoom: 1, rotation: 0, expectedZoom: 1.1 },
+    { zoom: 1.25, rotation: 0, expectedZoom: 1.25 },
+    { zoom: 1.25, rotation: 30, expectedZoom: 1.25 },
+  ])('moves vertically in rendered sheet coordinates at zoom $zoom and rotation $rotation', ({ zoom, rotation, expectedZoom }) => {
+    const start = { ...DEFAULT_FRAMING, zoom, rotation }
+    const up = moveFramingVertical(start, slot, -1)
+    const down = moveFramingVertical(start, slot, 1)
+
+    expect(up.zoom).toBe(expectedZoom)
+    expect(down.zoom).toBe(expectedZoom)
+    expect(up.rotation).toBe(rotation)
+    expect(center(up).y).toBeLessThan(center(start).y - 5)
+    expect(center(down).y).toBeGreaterThan(center(start).y + 5)
+    // Crop placement rounds to whole pixels.
+    expect(Math.abs(center(up).x - center(start).x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(center(down).x - center(start).x)).toBeLessThanOrEqual(1)
+  })
+
+  it('stops at the crop edge without drifting sideways or zooming again', () => {
+    const edge = { ...DEFAULT_FRAMING, zoom: 1.25, rotation: 30, panX: -1 }
+    expect(moveFramingVertical(edge, slot, -1)).toEqual(edge)
+  })
+
+  it('holds zoom when the decoded photo already has room to move at 1×', () => {
+    const landscape = { width: 1920, height: 1080 }
+    const moved = moveFramingVertical(DEFAULT_FRAMING, slot, 1, landscape)
+    expect(moved.zoom).toBe(1)
+    expect(moved.panX).toBeGreaterThan(0)
   })
 })

@@ -1,5 +1,5 @@
 import type { Size } from '../capture'
-import { clampFraming, planSlot, slotCenter, type Framing, type PhotoSlot } from './geometry'
+import { clampFraming, planSlot, slotBounds, slotCenter, type Framing, type PhotoSlot } from './geometry'
 import { rotateVector } from './gesture'
 import type { Slot } from './types'
 
@@ -19,9 +19,6 @@ export const ASSUMED_PHOTO: Size = { width: 1080, height: 1920 }
 /** Rotation snaps to 0° within this many degrees, so a straight photo is easy to get back. */
 export const FRAMING_ROTATION_SNAP = 3
 
-/** Vertical pan step per button press, in -1..1 (5 presses from center to edge). */
-export const FRAMING_PAN_STEP = 0.2
-
 /**
  * The framing after dragging the photo by `delta` on the sheet. The photo follows the pointer: the
  * delta is read in the photo's own axes (slot angle plus framing rotation) and turned into pan, so a
@@ -40,10 +37,28 @@ export function panFraming(origin: Framing, slot: PhotoSlot, delta: Point, photo
   })
 }
 
-/** The framing shifted vertically by `deltaPanY` in -1..1 (negative moves up toward the top edge, positive down toward the bottom edge). */
-export function moveFramingVertical(origin: Framing, deltaPanY: number): Framing {
-  const panY = Math.round((origin.panY + deltaPanY) * 100) / 100
-  return clampFraming({ ...origin, panY })
+/** Nudge along the sheet Y axis, zooming in slightly if cover leaves no room in that direction. */
+export function moveFramingVertical(origin: Framing, slot: PhotoSlot, direction: -1 | 1, photo: Size = ASSUMED_PHOTO): Framing {
+  const local = rotateVector({ x: 0, y: direction }, -(slot.angle + origin.rotation))
+  const halfSpare = (framing: Framing) => {
+    const { resize, extract } = planSlot(slot, photo, framing)
+    return { x: (resize.width - extract.width) / 2, y: (resize.height - extract.height) / 2 }
+  }
+  const spare = halfSpare(origin)
+  const needsX = Math.abs(local.x) > 1e-6
+  const needsY = Math.abs(local.y) > 1e-6
+  const blockedX = needsX && spare.x === 0
+  const blockedY = needsY && spare.y === 0
+  const start = blockedX || blockedY
+    ? zoomFraming({ ...origin, panX: spare.x === 0 ? 0 : origin.panX, panY: spare.y === 0 ? 0 : origin.panY }, 1.1)
+    : origin
+  const room = start === origin ? spare : halfSpare(start)
+
+  // Cap the whole move at the first crop edge, so it stays vertical even on a rotated photo.
+  const limitX = needsX ? (room.x * (1 + Math.sign(local.x) * start.panX)) / Math.abs(local.x) : Infinity
+  const limitY = needsY ? (room.y * (1 + Math.sign(local.y) * start.panY)) / Math.abs(local.y) : Infinity
+  const distance = Math.min(slotBounds(slot).height * 0.04, limitX, limitY)
+  return panFraming(start, slot, { x: 0, y: direction * distance }, photo)
 }
 
 /** The framing zoomed by `factor` (wheel or buttons), kept in 1..3. */

@@ -26,6 +26,31 @@ function Harness({ session, surface }: { session: EventSession; surface?: Framin
 }
 
 describe('useFramingEditor (RF09)', () => {
+  it.each(['tv', 'laptop'] as const)('moves Baixo 2 vertically from 1× on the %s', async (surface) => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1080, height: 1920, close: () => {} })))
+    const { api } = stubBridge({ session: { getPhoto: () => Promise.resolve(new Uint8Array([1, 2, 3])) } })
+    render(<Harness surface={surface} session={eventState({ taken: 2, slots: [...TWO_STRIPS_SEED], phase: { kind: 'review' } })} />)
+    await screen.findAllByTestId('framing-photo')
+    const photo = document.querySelector<HTMLElement>('[data-mask-for="bottom-2"] [data-testid="framing-photo"]')!
+    const up = () => userEvent.click(screen.getByRole('button', { name: 'Mover para cima' }))
+    const down = () => userEvent.click(screen.getByRole('button', { name: 'Mover para baixo' }))
+    const center = () => photo.style.transform.match(/translate\((-?[\d.]+)%, (-?[\d.]+)%\) rotate/)!.slice(1).map(Number)
+
+    for (const move of [up, down]) {
+      await userEvent.click(screen.getByRole('button', { name: 'Enquadrar Baixo 2' }))
+      expect(screen.getByTestId('framing-readout')).toHaveTextContent('Baixo 2: zoom 1× · giro 0°')
+      const [x, y] = center()
+      await move()
+      // The box is turned 270°, so local X moves on sheet Y and local Y moves on sheet X.
+      expect(center()[1]).toBeCloseTo(y!, 0)
+      if (move === up) expect(center()[0]).toBeGreaterThan(x! + 1)
+      else expect(center()[0]).toBeLessThan(x! - 1)
+      expect(api.session.setFraming).toHaveBeenLastCalledWith(expect.objectContaining({ slotId: 'bottom-2' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Restaurar enquadramento' }))
+    }
+    vi.unstubAllGlobals()
+  })
+
   it('offers only the slots whose photo is taken, and frames the selected one only', async () => {
     const { api } = stubBridge()
     render(<Harness session={eventState({ taken: 1 })} />)
@@ -39,7 +64,8 @@ describe('useFramingEditor (RF09)', () => {
     expect(screen.getByTestId('framing-readout')).toHaveTextContent('Baixo 1: zoom 1,25× · giro 0°')
 
     await userEvent.click(screen.getByRole('button', { name: 'Mover para cima' }))
-    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: -0.2, rotation: 0 } })
+    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: expect.any(Number), rotation: 0 } })
+    expect(api.session.setFraming.mock.lastCall?.[0].framing.panY).toBeGreaterThan(0)
     expect(api.session.setFraming.mock.calls.every(([input]) => input.slotId === 'bottom-1')).toBe(true)
   })
 
@@ -53,7 +79,8 @@ describe('useFramingEditor (RF09)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Aproximar' }))
     expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0, rotation: 0 } })
     await userEvent.click(screen.getByRole('button', { name: 'Mover para baixo' }))
-    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: 0.2, rotation: 0 } })
+    expect(api.session.setFraming).toHaveBeenLastCalledWith({ slotId: 'bottom-1', framing: { zoom: 1.25, panX: 0, panY: expect.any(Number), rotation: 0 } })
+    expect(api.session.setFraming.mock.lastCall?.[0].framing.panY).toBeLessThan(0)
     expect(screen.getByTestId('framing-rotate-handle')).toBeInTheDocument()
   })
 

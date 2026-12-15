@@ -3,7 +3,6 @@ import { SHEET } from '@shared/constants'
 import type { EventSession } from '@shared/ipc'
 import {
   DEFAULT_FRAMING,
-  FRAMING_PAN_STEP,
   moveFramingVertical,
   panFraming,
   pinchFraming,
@@ -271,6 +270,13 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
   const step = (change: (framing: Framing) => Framing) => {
     if (selectedSlot && current) apply(selectedSlot.id, change(current), true)
   }
+  const moveVertical = (direction: -1 | 1) => {
+    if (!selectedSlot || !current || selectedSlot.photo === null) return
+    const placed = photoInBox(selectedSlot, session.slots.indexOf(selectedSlot), current, session.boxes)
+    if (!placed) return
+    const { zoom, panX, panY } = moveFramingVertical(placed.framing, placed.slot, direction, photos[selectedSlot.photo])
+    apply(selectedSlot.id, { ...current, zoom, panX, panY }, true)
+  }
 
   // Each tap area is the fixed box its photo is drawn in (DESIGN §6), not the card: the card can be
   // turned (2 tiras bottom cards stand at 270° over lying boxes) or moved, the photo never leaves the box.
@@ -367,12 +373,12 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
           ? SESSION_COPY.framing.tvHint
           : SESSION_COPY.framing.hint
         : SESSION_COPY.framing.empty
-  const actions: Array<{ label: string; icon: string; change: (framing: Framing) => Framing }> = [
-    { label: SESSION_COPY.framing.zoomIn, icon: '+', change: (framing) => zoomFraming(framing, 1.25) },
-    { label: SESSION_COPY.framing.zoomOut, icon: '−', change: (framing) => zoomFraming(framing, 0.8) },
-    { label: SESSION_COPY.framing.moveUp, icon: '↑', change: (framing) => moveFramingVertical(framing, -FRAMING_PAN_STEP) },
-    { label: SESSION_COPY.framing.moveDown, icon: '↓', change: (framing) => moveFramingVertical(framing, FRAMING_PAN_STEP) },
-    { label: SESSION_COPY.framing.reset, icon: '⟲', change: () => DEFAULT_FRAMING },
+  const actions = [
+    { label: SESSION_COPY.framing.zoomIn, icon: '+', run: () => step((framing) => zoomFraming(framing, 1.25)) },
+    { label: SESSION_COPY.framing.zoomOut, icon: '−', run: () => step((framing) => zoomFraming(framing, 0.8)) },
+    { label: SESSION_COPY.framing.moveUp, icon: '↑', run: () => moveVertical(-1) },
+    { label: SESSION_COPY.framing.moveDown, icon: '↓', run: () => moveVertical(1) },
+    { label: SESSION_COPY.framing.reset, icon: '⟲', run: () => step(() => DEFAULT_FRAMING) },
   ]
 
   if (tv) {
@@ -388,7 +394,7 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
                 key={action.label}
                 type="button"
                 aria-label={action.label}
-                onClick={() => step(action.change)}
+                onClick={action.run}
                 className={cn(
                   'flex size-24 cursor-pointer items-center justify-center rounded-full text-5xl leading-none text-white focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white active:bg-white/25',
                   GLASS,
@@ -416,10 +422,10 @@ export function useFramingEditor(session: EventSession, surface: FramingSurface 
         <Button variant="ghost" disabled={!current} onClick={() => step((framing) => zoomFraming(framing, 0.8))}>
           {SESSION_COPY.framing.zoomOut}
         </Button>
-        <Button variant="ghost" disabled={!current} onClick={() => step((framing) => moveFramingVertical(framing, -FRAMING_PAN_STEP))}>
+        <Button variant="ghost" disabled={!current} onClick={() => moveVertical(-1)}>
           {SESSION_COPY.framing.moveUp}
         </Button>
-        <Button variant="ghost" disabled={!current} onClick={() => step((framing) => moveFramingVertical(framing, FRAMING_PAN_STEP))}>
+        <Button variant="ghost" disabled={!current} onClick={() => moveVertical(1)}>
           {SESSION_COPY.framing.moveDown}
         </Button>
         <Button variant="ghost" disabled={!current} onClick={() => step(() => DEFAULT_FRAMING)}>
