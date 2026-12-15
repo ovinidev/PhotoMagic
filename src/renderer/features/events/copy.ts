@@ -59,4 +59,9 @@ export const EVENTS_COPY = {
     template: 'Importe um template de 1844 × 1240 px para começar.',
     tv: 'Conecte a TV na vertical para começar.',
   },
+  /** Under a disabled `Importar evento` when another reason is already shown for `Iniciar evento`. */
+  importBlocked: {
+    template: 'Importe um template de 1844 × 1240 px para importar.',
+    tv: 'Conecte a TV na vertical para importar.',
+  },
 } as const

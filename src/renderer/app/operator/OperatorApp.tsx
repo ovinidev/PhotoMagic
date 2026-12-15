@@ -135,7 +135,7 @@ export function OperatorApp() {
       {session ? (
         <div className="flex h-14 shrink-0 items-center gap-4 px-8">
           <p data-testid="event-title" className="flex min-w-0 items-baseline gap-3 truncate">
-            <span className="font-display truncate text-2xl text-ink">{session.name}</span>
+            <span className="font-display truncate text-2xl text-ink" title={session.name}>{session.name}</span>
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-4 text-[13px] text-ink-soft">
             <UpdateLabel status={update} />

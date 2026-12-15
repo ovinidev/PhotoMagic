@@ -42,6 +42,15 @@ export function CreateEventForm({
   const rejectedWithoutTemplate = importState.status === 'rejected' && template === null
   const canImport = templates.status === 'ready' && importState.status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
   const canStart = nameCheck.ok && canImport
+  // Why `Importar evento` is disabled, so the operator always sees why it cannot be clicked.
+  const importBlocked =
+    pending || templates.status !== 'ready' || importState.status === 'loading'
+      ? null
+      : rejectedWithoutTemplate
+        ? 'template'
+        : !tvReady
+          ? 'tv'
+          : null
   // Why `Iniciar evento` is disabled, so the operator never faces a grey button without a reason.
   const blocked =
     pending || templates.status !== 'ready' || importState.status === 'loading'
@@ -50,11 +59,7 @@ export function CreateEventForm({
         ? nameCheck.reason === 'empty'
           ? 'name'
           : 'invalidName'
-        : rejectedWithoutTemplate
-          ? 'template'
-          : !tvReady
-            ? 'tv'
-            : null
+        : importBlocked
 
   const start = async () => {
     if (!canStart) return
@@ -89,7 +94,7 @@ export function CreateEventForm({
   }
 
   return (
-    <section aria-labelledby="create-event-title" data-testid="create-event-card" className="w-full min-w-0 rounded-[var(--radius-card)] border border-line bg-bg-raised px-8 py-5 text-base">
+    <section aria-labelledby="create-event-title" data-testid="create-event-card" className="w-full min-w-0 rounded-[var(--radius-card)] border border-line bg-bg-raised px-5 py-4 text-base lg:px-8 lg:py-5">
       <div className="flex items-center gap-6">
         {logo}
         <div>
@@ -100,14 +105,14 @@ export function CreateEventForm({
         </div>
       </div>
       <form
-        className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10"
+        className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6 lg:mt-5 lg:gap-10"
         onSubmit={(event) => {
           event.preventDefault()
           void start()
         }}
       >
         {/* Wide windows: the details on the left, the sheet preview large on the right (DESIGN §14). */}
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
         <div className="flex flex-col gap-2">
           <label htmlFor={nameId} className="eyebrow">
             {EVENTS_COPY.name}
@@ -146,7 +151,14 @@ export function CreateEventForm({
 
         <div className="flex flex-col items-end gap-2">
           <div className="flex flex-wrap items-center justify-end gap-3">
-            <Button type="button" variant="ghost" disabled={!canImport} onClick={() => void importEvent()} className="min-h-12 px-6 text-base">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!canImport}
+              aria-describedby={importBlocked ? (importBlocked === blocked ? `${nameHintId}-blocked` : `${nameHintId}-import-blocked`) : undefined}
+              onClick={() => void importEvent()}
+              className="min-h-12 px-6 text-base"
+            >
               {pending === 'import' ? EVENTS_COPY.importing : EVENTS_COPY.import}
             </Button>
             <Button type="submit" disabled={!canStart} aria-describedby={blocked ? `${nameHintId}-blocked` : undefined} className="min-h-12 px-8 text-base">
@@ -156,6 +168,11 @@ export function CreateEventForm({
           {blocked ? (
             <p id={`${nameHintId}-blocked`} data-testid="start-blocked" className="text-sm text-ink-soft">
               {EVENTS_COPY.blocked[blocked]}
+            </p>
+          ) : null}
+          {importBlocked && importBlocked !== blocked ? (
+            <p id={`${nameHintId}-import-blocked`} data-testid="import-blocked" className="text-sm text-ink-soft">
+              {EVENTS_COPY.importBlocked[importBlocked]}
             </p>
           ) : null}
         </div>

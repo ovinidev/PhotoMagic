@@ -214,4 +214,14 @@ describe('CreateEventForm (RF01, RF04)', () => {
       'Esta pasta não é um evento do Foto Mágica. Escolha uma pasta que já tenha fotos do evento.',
     )
   })
+
+  it('explains why Importar evento is disabled when the TV is missing or landscape', async () => {
+    stubBridge({ display: { getState: () => Promise.resolve(LANDSCAPE) }, template: { getAll: () => Promise.resolve(WITH_TEMPLATE) } })
+    render(<CreateEventForm />)
+    await screen.findByAltText('Template')
+    const importBtn = screen.getByRole('button', { name: 'Importar evento' })
+    expect(importBtn).toBeDisabled()
+    expect(screen.getByTestId('import-blocked')).toHaveTextContent('Conecte a TV na vertical para importar.')
+    expect(importBtn).toHaveAccessibleDescription('Conecte a TV na vertical para importar.')
+  })
 })

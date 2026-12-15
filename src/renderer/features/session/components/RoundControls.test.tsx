@@ -55,4 +55,25 @@ describe('RoundControls', () => {
     expect(screen.getByTestId('round-status')).toHaveTextContent('Não foi possível imprimir. O driver não informou papel nem ribbon')
     expect(screen.getByTestId('round-status-detail')).toHaveTextContent('Detalhe técnico: Win32Exception 0x6BA')
   })
+
+  it('shows QR no ar na TV after printing when share is running', async () => {
+    stubBridge({
+      share: {
+        getState: () =>
+          Promise.resolve({
+            status: 'running',
+            error: null,
+            host: '192.168.1.10',
+            port: 3000,
+            ssid: 'FotoMagica',
+            wifiQr: 'WIFI:T:WPA;S:FotoMagica;;',
+            url: 'http://192.168.1.10:3000/p/abc',
+            hotspotFailed: false,
+            revision: 1,
+          }),
+      },
+    })
+    render(<RoundControls session={eventState({ taken: 3, phase: { kind: 'printed', fileName: '21-45-08.jpg' } })} />)
+    expect(await screen.findByTestId('round-share-status')).toHaveTextContent('QR no ar na TV.')
+  })
 })

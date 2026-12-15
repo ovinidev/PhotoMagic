@@ -5,6 +5,7 @@ import type { EventSession, SessionState, Timer } from '@shared/ipc'
 import { PHOTOS_PER_ROUND } from '@shared/layout'
 import { TIMER_OPTIONS, stepCopies } from '@shared/round'
 import { PRINT_COPY, copiesLabel } from '@renderer/features/print'
+import { useShareState } from '@renderer/features/share'
 import { Button } from '@renderer/shared/components/ui/button'
 import { SESSION_COPY } from '../copy'
 
@@ -33,6 +34,7 @@ export function RoundControls({ session }: { session: EventSession }) {
   const api = window.fotomagica.session
   const run = (action: () => Promise<SessionState>) => void action().catch(() => {})
   const camera = useCameraStatus()
+  const [share] = useShareState()
   const cameraLive = camera.status === 'ready' && camera.value.kind === 'live'
   const shutterBusy = camera.status === 'ready' && camera.value.kind === 'live' && camera.value.busy === true
   const line = phaseLine(session)
@@ -45,6 +47,11 @@ export function RoundControls({ session }: { session: EventSession }) {
         <p data-testid="round-status" className={line.danger ? 'font-medium text-danger' : 'font-medium text-ink tabular-nums'}>
           {line.text}
         </p>
+        {session.phase.kind === 'printed' && share?.status === 'running' ? (
+          <p data-testid="round-share-status" className="mt-1 text-sm text-ink-soft">
+            {SESSION_COPY.qrLive}
+          </p>
+        ) : null}
         {session.phase.kind === 'print-failed' && session.phase.detail ? (
           <p data-testid="round-status-detail" className="mt-1 text-sm text-ink-soft">
             {PRINT_COPY.technicalDetail(session.phase.detail)}
