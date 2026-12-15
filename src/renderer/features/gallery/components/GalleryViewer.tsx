@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { GalleryReprintResult, GalleryShare } from '@shared/ipc'
 import { PRINT_COPY } from '@renderer/features/print'
 import { QrCode, SHARE_COPY, useShareState } from '@renderer/features/share'
@@ -30,6 +30,31 @@ export function GalleryViewer({ fileName, surface, onClose }: { fileName: string
   const [share, setShare] = useState<GalleryShare | null>(null)
   const tv = surface === 'tv'
   const isSending = sending.status === 'sending'
+
+  const back = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const opener = document.activeElement
+    back.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus()
+    }
+  }, [])
+
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.repeat) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (menuOpen) {
+        setMenuOpen(false)
+        menu.current?.focus()
+      } else onClose()
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => window.removeEventListener('keydown', escape, true)
+  }, [menuOpen, onClose])
 
   const shareStatus = shareState?.status
   const shareRevision = shareState?.revision
@@ -71,13 +96,14 @@ export function GalleryViewer({ fileName, surface, onClose }: { fileName: string
       className={cn('fixed inset-0 z-50 flex flex-col', tv ? 'bg-black gap-10 p-12' : 'bg-bg gap-4 p-8')}
     >
       <div className="relative flex items-center justify-between gap-4">
-        <button type="button" onClick={onClose} className={cn(button, tv && GLASS)}>
+        <button ref={back} type="button" onClick={onClose} className={cn(button, tv && GLASS)}>
           {GALLERY_COPY.back}
         </button>
         <p className={cn('font-semibold tabular-nums', tv ? 'text-4xl text-white' : 'text-ink')}>{montageTime(fileName)}</p>
         <div className="relative">
           <button
             type="button"
+            ref={menu}
             aria-label={GALLERY_COPY.menu}
             aria-haspopup="menu"
             aria-expanded={menuOpen && !isSending}

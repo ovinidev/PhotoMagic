@@ -19,12 +19,14 @@ export function CaptureControls({
   session,
   shutter,
   disabled,
+  warning,
   cornerDisabled = false,
   onGalleryOpenChange,
 }: {
   session: EventSession
   shutter: ShutterState
   disabled: boolean
+  warning?: string | null
   cornerDisabled?: boolean
   onGalleryOpenChange?: ((open: boolean) => void) | undefined
 }) {
@@ -34,14 +36,23 @@ export function CaptureControls({
 
   return (
     <>
-      {shutter.countdown !== null ? (
-        <div className="pointer-events-none absolute inset-x-0 top-40 flex flex-col items-center gap-4">
-          <span data-testid="countdown" aria-live="assertive" className="text-[300px] leading-none font-semibold text-white tabular-nums drop-shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
-            {shutter.countdown}
-          </span>
-          <span className="rounded-full bg-black/40 px-8 py-3 text-4xl font-semibold text-white">{CAPTURE_COPY.lookUp}</span>
-        </div>
-      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 top-40 flex flex-col items-center gap-4">
+        {warning ? (
+          <div role="status" aria-live="polite" className="mx-12 mt-4">
+            <p data-testid="tv-capture-printer-status" className="rounded-[28px] bg-warning/95 px-8 py-4 text-center text-3xl font-semibold text-ink shadow-lg">
+              {warning}
+            </p>
+          </div>
+        ) : null}
+        {shutter.countdown !== null ? (
+          <>
+            <span data-testid="countdown" aria-live="assertive" className="text-[300px] leading-none font-semibold text-white tabular-nums drop-shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+              {shutter.countdown}
+            </span>
+            <span className="rounded-full bg-black/40 px-8 py-3 text-4xl font-semibold text-white">{CAPTURE_COPY.lookUp}</span>
+          </>
+        ) : null}
+      </div>
       {shutter.flashing ? <div aria-hidden className="pointer-events-none absolute inset-0 bg-white motion-reduce:hidden" /> : null}
       {shutter.failed ? (
         <p role="alert" className={cn('absolute inset-x-16 top-48 rounded-[32px] px-10 py-6 text-center text-3xl text-white', GLASS)}>

@@ -80,14 +80,7 @@ export function CameraView({ session = null, onOverlayChange }: { session?: Even
         </CameraMessage>
       ) : null}
       {session ? <TvTopBar adjusting={adjusting} setAdjusting={handleAdjusting} /> : null}
-      {capturePrinterWarning ? (
-        <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-12 top-36 z-10 flex justify-center">
-          <p data-testid="tv-capture-printer-status" className="rounded-[28px] bg-warning/95 px-8 py-4 text-center text-3xl font-semibold text-ink shadow-lg">
-            {capturePrinterWarning}
-          </p>
-        </div>
-      ) : null}
-      {capturing ? <CaptureControls session={session} shutter={shutter} disabled={state.kind !== 'live'} cornerDisabled={adjusting} onGalleryOpenChange={handleGalleryOpen} /> : null}
+      {capturing ? <CaptureControls warning={capturePrinterWarning} session={session} shutter={shutter} disabled={state.kind !== 'live'} cornerDisabled={adjusting} onGalleryOpenChange={handleGalleryOpen} /> : null}
     </div>
   )
 }
