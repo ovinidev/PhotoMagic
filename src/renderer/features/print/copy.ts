@@ -69,6 +69,8 @@ export const PRINTER_SETTINGS_COPY = {
   logsOpened: 'Pasta de diagnóstico aberta. Envie o arquivo print.log para o suporte.',
   logsError: 'Não foi possível abrir a pasta de diagnóstico.',
   notFoundHelp: 'Impressora DS-RX1 não encontrada. Clique em "Pasta de diagnóstico" e envie o arquivo print.log para o suporte.',
+  disconnected: 'Impressora não conectada',
+  disconnectedHint: 'Conecte a impressora DS-RX1 e clique em "Ler impressora" para tentar novamente.',
   readHint: 'Só lê. Não imprime nem muda nada.',
   readError: 'Não foi possível ler a impressora.',
   queue: 'Impressora',
