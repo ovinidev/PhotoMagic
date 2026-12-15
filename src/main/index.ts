@@ -7,7 +7,7 @@ import { renderFramedPhotos, renderSheet } from './compose/renderSheet'
 import { broadcastGalleryChanged, broadcastPrinterStatus, broadcastSession, broadcastShareState, broadcastUpdateStatus, broadcastZoomState, registerIpcHandlers } from './ipc'
 import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, type Printer } from './print'
-import { readConfig, saveShare } from './persist'
+import { createFileLog, QR_LOG, readConfig, saveShare } from './persist'
 import { createSession, saveFramedPhotos, saveMontage } from './session'
 import { createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
 import { createUpdater } from './updater'
@@ -60,6 +60,7 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.fotomagica.desktop')
 
     const userData = app.getPath('userData')
+    const qrLog = createFileLog(userData, QR_LOG)
     // Offline photo download over the event Wi-Fi (DESIGN §17); the Windows hotspot sync below turns it on.
     const share = createShareService({
       settings: (await readConfig(userData)).share,
@@ -68,7 +69,11 @@ if (!app.requestSingleInstanceLock()) {
       hotspotIp: flags.e2e && flags.fixtures.hotspot ? '127.0.0.1' : WINDOWS_HOTSPOT_IP,
       onChange: broadcastShareState,
       persist: (next) => saveShare(userData, next),
-      log: (message, error) => console.warn(`[share] ${message}`, error),
+      log: (message, error) => {
+        console.warn(`[share] ${message}`, error)
+        const detail = error instanceof Error ? (error.stack ?? error.message) : error !== undefined ? String(error) : ''
+        qrLog('error', detail ? `${message}: ${detail}` : message)
+      },
     })
     void share.start()
     // On every start, and on `Tentar de novo`, the Windows Mobile Hotspot is turned on, and once it has
@@ -99,8 +104,14 @@ if (!app.requestSingleInstanceLock()) {
         syncWifi: share.syncWifi,
         hotspotUp: () => flags.e2e || hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP),
       })
-        .then((result) => share.setHotspotFailed(result === 'failed', since))
-        .catch(() => share.setHotspotFailed(true, since))
+        .then((result) => {
+          if (result === 'failed') qrLog('error', 'hotspot sync failed')
+          share.setHotspotFailed(result === 'failed', since)
+        })
+        .catch((err) => {
+          qrLog('error', err instanceof Error ? (err.stack ?? err.message) : String(err))
+          share.setHotspotFailed(true, since)
+        })
         .finally(() => {
           syncing = null
         }))

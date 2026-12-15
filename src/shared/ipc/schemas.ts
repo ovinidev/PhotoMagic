@@ -296,10 +296,11 @@ export const copiesSchema = z.number().int().min(COPIES.min).max(COPIES.max)
  * door, generic). `not-found` means no queue whose name contains `DS-RX1`. `unknown` means the
  * state could not be read: the UI says the driver did not report it instead of guessing.
  */
-export const openLogsResultSchema = z.strictObject({
-  ok: z.boolean(),
-  path: z.string(),
-})
+export const downloadLogsResultSchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('saved'), path: z.string() }),
+  z.strictObject({ status: z.literal('cancelled') }),
+  z.strictObject({ status: z.literal('error') }),
+])
 
 export const printerStatusSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ready') }),
@@ -505,7 +506,7 @@ export type GalleryShare = z.infer<typeof galleryShareSchema>
 
 export type Timer = z.infer<typeof timerSchema>
 export type PrintFailureReason = z.infer<typeof printFailureReasonSchema>
-export type OpenLogsResult = z.infer<typeof openLogsResultSchema>
+export type DownloadLogsResult = z.infer<typeof downloadLogsResultSchema>
 export type PrinterStatus = z.infer<typeof printerStatusSchema>
 export type RoundPhase = z.infer<typeof roundPhaseSchema>
 export type SessionState = z.infer<typeof sessionStateSchema>

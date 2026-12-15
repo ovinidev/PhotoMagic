@@ -1,7 +1,8 @@
-import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 export const LOGS_DIR = 'logs'
+export const QR_LOG = 'qr.log'
 export const DEFAULT_MAX_LOG_BYTES = 512 * 1024
 
 export type LogLevel = 'info' | 'warn' | 'error'
@@ -56,4 +57,45 @@ export function createFileLog(
       .catch(() => {})
   }
   return Object.assign(write, { flushed: () => queue })
+}
+
+async function readLogWithBackup(folder: string, fileName: string): Promise<string> {
+  const parts: string[] = []
+  for (const name of [`${fileName}.1`, fileName]) {
+    try {
+      const content = (await readFile(join(folder, name), 'utf8')).trim()
+      if (content) parts.push(content)
+    } catch {
+      // Missing log file: skip quietly.
+    }
+  }
+  return parts.length > 0 ? parts.join('\n') : '(sem registros)'
+}
+
+/**
+ * Bundles printer (`print.log`) and QR code (`qr.log`) diagnostic logs (including rotated `.1`
+ * backups) into a single UTF-8 text document for remote support.
+ */
+export async function buildDiagnosticLogBundle(
+  userData: string,
+  options: { version: string; now?: Date },
+): Promise<string> {
+  const folder = logsDir(userData)
+  const [printerLogs, qrLogs] = await Promise.all([
+    readLogWithBackup(folder, 'print.log'),
+    readLogWithBackup(folder, QR_LOG),
+  ])
+  const generatedAt = (options.now ?? new Date()).toISOString()
+  return [
+    '=== Foto Mágica — Logs de diagnóstico ===',
+    `Gerado em: ${generatedAt}`,
+    `Versão: ${options.version}`,
+    '',
+    '--- Impressora (print.log) ---',
+    printerLogs,
+    '',
+    '--- QR code (qr.log) ---',
+    qrLogs,
+    '',
+  ].join('\n')
 }

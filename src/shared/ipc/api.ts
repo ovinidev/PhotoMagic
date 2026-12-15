@@ -21,7 +21,7 @@ import type {
   GalleryShare,
   LayoutSaveInput,
   LayoutSaveResult,
-  OpenLogsResult,
+  DownloadLogsResult,
   PrinterStatus,
   SessionPhoto,
   SessionPreview,
@@ -47,6 +47,8 @@ export type FotomagicaApi = {
     getVersion: () => Promise<AppVersion>
     /** Free and total bytes on the drive where photos are saved, or `null` if unreadable. */
     getDiskStorage: () => Promise<DiskStorage>
+    /** Laptop only: bundles printer and QR error logs into a single file and saves it. */
+    downloadLogs: () => Promise<DownloadLogsResult>
   }
   display: {
     /** Monitor choice for the TV and the TV window state. */
@@ -154,8 +156,6 @@ export type FotomagicaApi = {
     /** Laptop only: saves them; the next print uses them. */
     /** Reads the queue and its saved Windows printing preferences; changes nothing. */
     inspect: () => Promise<PrinterReport>
-    /** Laptop only: opens `<userData>/logs` in the OS file manager so the operator can send `print.log`. */
-    openLogs: () => Promise<OpenLogsResult>
   }
   update: {
     /** Background auto-update (DESIGN §11): a download in progress or one that installs on quit. */

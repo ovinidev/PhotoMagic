@@ -25,8 +25,8 @@ describe('PrinterSettingsCard (printer screen)', () => {
     await waitFor(() => expect(api.printer.inspect).toHaveBeenCalledTimes(2))
   })
 
-  it('reports a printer that could not be read, hides stale preferences, points to the logs button, and opens the logs folder', async () => {
-    const { api } = stubBridge({
+  it('reports a printer that could not be read, hides stale preferences, and points to the unified logs button without a modal logs button', async () => {
+    stubBridge({
       printer: {
         inspect: () => Promise.resolve({ queue: null, preferences: null, detail: 'Nenhuma impressora com DS-RX1 no nome.' }),
       },
@@ -36,13 +36,9 @@ describe('PrinterSettingsCard (printer screen)', () => {
     expect(await screen.findByTestId('printer-disconnected')).toHaveTextContent('Impressora não conectada')
     expect(screen.queryByTestId('printer-report-queue')).not.toBeInTheDocument()
     expect(screen.queryByTestId('printer-report-paper')).not.toBeInTheDocument()
-    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('Pasta de diagnóstico')
-    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('print.log')
+    expect(screen.getByTestId('printer-not-found-help')).toHaveTextContent('Baixar logs')
     expect(screen.getByText(/Detalhe técnico: Nenhuma impressora/)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByTestId('printer-open-logs'))
-    expect(api.printer.openLogs).toHaveBeenCalledTimes(1)
-    expect(await screen.findByTestId('printer-logs-notice')).toHaveTextContent('print.log')
+    expect(screen.queryByTestId('printer-open-logs')).not.toBeInTheDocument()
   })
 
   it('shows Impressora não conectada and hides stale preferences when printer status is offline', async () => {
