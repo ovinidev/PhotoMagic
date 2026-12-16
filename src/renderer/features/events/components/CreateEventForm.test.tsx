@@ -227,4 +227,20 @@ describe('CreateEventForm (RF01, RF04)', () => {
     expect(screen.getByTestId('import-blocked')).toHaveTextContent('Conecte a TV na vertical para importar.')
     expect(importBtn).toHaveAccessibleDescription('Conecte a TV na vertical para importar.')
   })
+
+  it('locks everything that would replace the open event or its layout, with the reason', async () => {
+    const { api } = stubBridge({
+      display: { getState: () => Promise.resolve(PORTRAIT) },
+      template: { getAll: () => Promise.resolve(WITH_TEMPLATE) },
+    })
+    render(<CreateEventForm eventOpen onEditLayout={vi.fn()} />)
+    expect(await screen.findByRole('button', { name: 'Editar posições das fotos' })).toBeDisabled()
+    expect(screen.getByLabelText('Nome do evento')).toBeDisabled()
+    expect(start()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Importar evento' })).toBeDisabled()
+    expect(document.querySelector('input[type="file"]')).toBeDisabled()
+    expect(screen.getByTestId('start-blocked')).toHaveTextContent('Há um evento em andamento')
+    expect(screen.queryByTestId('import-blocked')).not.toBeInTheDocument()
+    expect(api.event.start).not.toHaveBeenCalled()
+  })
 })

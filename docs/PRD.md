@@ -53,7 +53,7 @@ These decisions came from the product owner. The implementation follows them, wi
 2. **Camera.** The Logitech is mounted horizontally, on top of the TV, with no physical rotation. The 90° rotation to portrait is done in software, as in Webcam Photobooth. The direction lives in the constant `CAMERA_ROTATION_DEG`, initial value 90. The working image is portrait. The bottom strip is fitted with the portrait turned sideways on the sheet. The operator adjusts the framing (move, rotate, zoom) on the laptop.
 3. **Printing.** The sheet is always two strips, with the five-slot layout. The 2" cut is set in the Windows driver.
 4. **Driver.** The 2" cut and the out-of-paper, out-of-ribbon and powered-off states use whatever the Windows driver exposes. Testing on the device is up to the owner. The print code is isolated, with a simulated mode that tests use in place of the hardware.
-5. **Home screen.** It only creates a new event. It does not list old events.
+5. **Home screen.** It only creates a new event. It does not list old events. While an event is open it also offers `Continuar evento`, which returns to it (RF16).
 6. **Signing.** The client has a code-signing certificate for Windows. CI signs when the secrets exist (for example `CSC_LINK` and `CSC_KEY_PASSWORD`) and produces the installer even when they do not.
 7. **Webcam adjustments.** Brightness, contrast, saturation, sharpness, white balance and gain go through device constraints. Backlight compensation only appears if the device exposes that capability.
 8. **Event folder.** `Desktop\<Event name>`, using `app.getPath('desktop')`. The saved file is only the JPG montage, named `HH-mm-ss.jpg`.
@@ -184,8 +184,9 @@ While the party runs, the laptop shows:
 - The printer status
 - A red alert next to `Encerrar evento`, in the header, while the printer or the camera has a problem, so the operator sees it without scrolling
 - `Encerrar evento`, which closes the TV and returns to the home screen
+- `Voltar ao início`, beside the event name and away from `Encerrar evento`, which shows the home screen without ending the event (RF16)
 
-The slot editor does not open while an event is in progress. To change Left/Top/Angle the operator ends the party.
+The slot editor does not open while an event is in progress, not even from the home screen. To change Left/Top/Angle the operator ends the party.
 
 ### 6.4 Camera (TV)
 
@@ -357,6 +358,8 @@ Given the fixture mode, with no device, the panel opens with the persisted contr
 ### RF16 — End event
 
 `Encerrar evento` closes the TV window, forgets the round that has not been printed and returns to the home screen. The folder and the JPGs already written remain. The global layout remains.
+
+`Voltar ao início` shows the home screen while the event goes on: the TV, the countdown, the round, the copies and the print are not touched. It exists only on the laptop, so guests cannot reach it. The home screen then shows `Continuar evento` in the top-right corner, with the camera and printer alerts, and the button goes away when the event ends. Meanwhile the event name, `Iniciar evento`, `Importar evento`, the template file and the slot editor are disabled, with the reason, and the photo QR code cannot be turned off, because guests would lose their links. To create another event the operator returns and ends the open one.
 
 ## 8. Non-functional requirements
 

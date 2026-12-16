@@ -117,7 +117,7 @@ Tests of pure rules sit next to the file (`snap.test.ts`).
 - Every IPC channel has a stable name, a Zod schema and a type in the preload. The renderer does not build channel strings by hand
 - Pure business rules (snap, crop, file name, monitor choice, space geometry) do not import Electron or React. This way Vitest covers them without opening a window
 - Laptop UI uses a shadcn component from `shared/components/ui/` before creating another. The TV is not a shadcn dialog with another theme: it is the camera surface, drawn in `features/camera`
-- Visible text in pt-BR, with the PRD labels (`Iniciar evento`, `Encerrar evento`, `Imprimir`, `Cancelar`, `Mais`, `Menos`, `Nova rodada`, `Imprimir novamente`)
+- Visible text in pt-BR, with the PRD labels (`Iniciar evento`, `Voltar ao início`, `Continuar evento`, `Encerrar evento`, `Imprimir`, `Cancelar`, `Mais`, `Menos`, `Nova rodada`, `Imprimir novamente`)
 - Laptop button, checkbox and select carry `cursor-pointer` and a touch target of at least 44 px. On the TV the minimum is 64 px. Exceptions, dense desktop tools: the slot editor's controls and the header zoom buttons are 32 px (`Button size="sm"`)
 
 ## Easy-to-break rules
@@ -130,7 +130,7 @@ Tests of pure rules sit next to the file (`snap.test.ts`).
 - The 2-inch cut is a setting of the Windows printer driver (Printing Preferences), outside the app: the app never chooses it and has no cut option. Only `src/main/print/` talks to the driver. The simulated mode exists since the first PR that prints.
 - Silent printing, on the DS-RX1, with no Windows dialog
 - If the webcam or the printer drops mid-round, the round stays in memory. The TV window keeps responding
-- The home screen only creates an event. It does not list old events
+- The home screen only creates an event. It does not list old events. With an event open it adds `Continuar evento` and disables what would replace that event or its layout
 - No network at the event. Auto-update does not run with an event open and does not hold up startup when offline
 - The Windows build signs if `CSC_LINK` and `CSC_KEY_PASSWORD` exist. Without those secrets the installer comes out unsigned and the job stays green
 - The accepted template is exactly 1844×1240 px. The montage too. DPI 300

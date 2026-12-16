@@ -18,6 +18,7 @@ export const SHARE_COPY = {
     title: 'Foto no celular',
     description: 'Os convidados escaneiam o QR code na TV e baixam a foto pelo Wi-Fi da festa, sem internet.',
     enabled: 'Mostrar QR code para baixar a foto',
+    keptOn: 'Não dá para desligar durante o evento: os convidados perderiam o link das fotos.',
     open: 'Configurar',
     close: 'Fechar',
     retry: 'Tentar de novo',

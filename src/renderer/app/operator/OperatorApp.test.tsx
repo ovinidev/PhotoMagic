@@ -126,4 +126,35 @@ describe('OperatorApp', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Nome do evento')).toHaveValue('Festa')
   })
+
+  it('goes home without ending the event, and Continuar evento returns to it as it is now', async () => {
+    const { pushSession, api } = stubBridge()
+    render(<OperatorApp />)
+    expect(await screen.findByRole('heading', { name: 'Novo evento' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continuar evento' })).not.toBeInTheDocument()
+
+    act(() => pushSession(eventState({ taken: 1 })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar ao início' }))
+    expect(await screen.findByRole('heading', { name: 'Novo evento' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Encerrar evento' })).not.toBeInTheDocument()
+    expect(api.event.end).not.toHaveBeenCalled()
+
+    // A guest takes a photo on the TV meanwhile: the laptop stays at home.
+    act(() => pushSession(eventState({ taken: 2 })))
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar evento' }))
+    expect(await screen.findByTestId('event-title')).toHaveTextContent('Aniversário AJ')
+    expect(screen.getByTestId('round-status')).toHaveTextContent('Foto 3/3')
+  })
+
+  it('drops Continuar evento when the event ends, and opens the next event on its own screen', async () => {
+    const { pushSession } = stubBridge()
+    render(<OperatorApp />)
+    await screen.findByRole('heading', { name: 'Novo evento' })
+    act(() => pushSession(eventState({ taken: 1 })))
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar ao início' }))
+    act(() => pushSession({ kind: 'idle' }))
+    expect(screen.queryByRole('button', { name: 'Continuar evento' })).not.toBeInTheDocument()
+    act(() => pushSession(eventState({ taken: 0 })))
+    expect(await screen.findByTestId('event-title')).toBeInTheDocument()
+  })
 })

@@ -54,6 +54,7 @@ export const EVENTS_COPY = {
   importFailed: 'Não foi possível importar o evento. Tente de novo.',
   /** Under a disabled `Iniciar evento`: the first thing still missing. */
   blocked: {
+    eventOpen: 'Há um evento em andamento. Para criar ou importar outro, continue o evento e encerre-o.',
     name: 'Digite o nome do evento para começar.',
     invalidName: 'Corrija o nome do evento.',
     template: 'Importe um template de 1844 × 1240 px para começar.',
@@ -61,6 +62,7 @@ export const EVENTS_COPY = {
   },
   /** Under a disabled `Importar evento` when another reason is already shown for `Iniciar evento`. */
   importBlocked: {
+    eventOpen: 'Há um evento em andamento.',
     template: 'Importe um template de 1844 × 1240 px para importar.',
     tv: 'Conecte a TV na vertical para importar.',
   },
