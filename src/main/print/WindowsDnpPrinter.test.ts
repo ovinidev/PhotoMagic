@@ -72,12 +72,111 @@ describe('WindowsDnpPrinter print (RF11)', () => {
     expect(requests.filter((req) => req.action === 'capabilities')).toHaveLength(0)
   })
 
-  it('logs spoolWait status when the helper waits for the spooler queue', async () => {
+  it('logs spoolWait status and per-stage timings when printing', async () => {
     const logs: string[] = []
-    const { bridge } = fakeBridge({ print: { ok: true, page: { width: 400, height: 600 }, spoolWait: 'completed' } })
-    const printer = createDnpPrinter({ bridge, log: (line) => logs.push(line) })
+    let clock = 1_000
+    const { bridge } = fakeBridge({
+      print: {
+        ok: true,
+        page: { width: 615, height: 413 },
+        spoolWait: 'completed',
+        timings: { queueMs: 5, spoolSubmitMs: 140, spoolWaitMs: 11_200 },
+        durationMs: 11_345,
+      },
+    })
+    const printer = createDnpPrinter({
+      bridge: {
+        request: async (req) => {
+          clock += req.action === 'list' ? 12 : 11_350
+          return bridge.request(req)
+        },
+        isRunning: () => true,
+      },
+      log: (line) => logs.push(line),
+      now: () => clock,
+    })
+    expect(await printer.print(ticketFor(JPEG, 1, { renderMs: 185, saveMs: 22 }))).toEqual({ ok: true })
+    const printedLine = logs.find((line) => line.startsWith('printed '))
+    expect(printedLine).toBeDefined()
+    expect(printedLine).toContain('spoolWait=completed')
+    expect(printedLine).toContain('render=185ms')
+    expect(printedLine).toContain('save=22ms')
+    expect(printedLine).toContain('status=12ms(live)')
+    expect(printedLine).toContain('helperStart=0ms')
+    expect(printedLine).toContain('queue=5ms')
+    expect(printedLine).toContain('spoolSubmit=140ms')
+    expect(printedLine).toContain('spoolWaitMs=11200ms')
+    expect(printedLine).toMatch(/total=\d+ms/)
+  })
+
+  it('reuses a fresh ready status from poll to skip the redundant pre-print list, and refreshes when stale', async () => {
+    let clock = 10_000
+    const logs: string[] = []
+    const { bridge, requests } = fakeBridge({
+      print: { ok: true, page: { width: 615, height: 413 }, spoolWait: 'completed', timings: { queueMs: 3, spoolSubmitMs: 90, spoolWaitMs: 9_000 } },
+    })
+    const printer = createDnpPrinter({ bridge, log: (line) => logs.push(line), now: () => clock })
+
+    expect(await printer.status()).toEqual({ kind: 'ready' })
+    expect(requests.filter((r) => r.action === 'list')).toHaveLength(1)
+    expect(requests[0]).toEqual({ action: 'list' })
+
+    // 4 seconds later: cache is fresh, so print skips `list`.
+    clock += 4_000
     expect(await printer.print(ticketFor(JPEG, 1))).toEqual({ ok: true })
-    expect(logs.some((line) => line.includes('spoolWait=completed'))).toBe(true)
+    expect(requests.filter((r) => r.action === 'list')).toHaveLength(1)
+    expect(logs.some((line) => line.includes('status=0ms(cache)'))).toBe(true)
+
+    // 20 seconds later: cache is stale, so print refreshes `list`.
+    clock += 20_000
+    expect(await printer.print(ticketFor(JPEG, 1))).toEqual({ ok: true })
+    expect(requests.filter((r) => r.action === 'list')).toHaveLength(2)
+  })
+
+  it('falls back to diagnostic list and alternate online queue when cached queue reports blocked', async () => {
+    let clock = 10_000
+    const requests: HelperRequest[] = []
+    let listCall = 0
+    const request = vi.fn(async (req: HelperRequest): Promise<unknown> => {
+      requests.push(req)
+      if (req.action === 'list') {
+        listCall++
+        if (listCall === 1) {
+          return { ok: true, printers: [{ name: 'DS-RX1', status: 0, workOffline: false, isDefault: true }] }
+        }
+        return {
+          ok: true,
+          printers: [
+            { name: 'DS-RX1', status: 0, workOffline: true, isDefault: true },
+            { name: 'DS-RX1 (Copiar 1)', status: 0, workOffline: false, isDefault: false },
+          ],
+        }
+      }
+      if (req.action === 'print' && req.printer === 'DS-RX1') {
+        return { ok: false, stage: 'blocked', status: 0, workOffline: true, message: 'spooler queue blocked' }
+      }
+      return { ok: true, page: { width: 615, height: 413 }, spoolWait: 'completed' }
+    })
+
+    const printer = createDnpPrinter({ bridge: { request }, now: () => clock })
+    expect(await printer.status()).toEqual({ kind: 'ready' })
+    clock += 2_000
+    expect(await printer.print(ticketFor(JPEG, 1))).toEqual({ ok: true })
+    expect(requests).toEqual([
+      { action: 'list' },
+      { action: 'print', printer: 'DS-RX1', jpegPath: JPEG, copies: 1, documentName: 'Foto Mágica 21-45-08.jpg' },
+      { action: 'list', diagnostics: true },
+      { action: 'print', printer: 'DS-RX1 (Copiar 1)', jpegPath: JPEG, copies: 1, documentName: 'Foto Mágica 21-45-08.jpg' },
+    ])
+  })
+
+  it('requests full diagnostics on inspect, and lightweight list on status poll', async () => {
+    const { bridge, requests } = fakeBridge()
+    const printer = createDnpPrinter({ bridge })
+    await printer.status()
+    await printer.inspect()
+    expect(requests[0]).toEqual({ action: 'list' })
+    expect(requests[1]).toEqual({ action: 'list', diagnostics: true })
   })
 })
 

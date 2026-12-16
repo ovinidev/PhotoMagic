@@ -8,7 +8,7 @@ import { createWindowsDnpPrinter } from './WindowsDnpPrinter'
 import type { Printer } from './types'
 
 export { createPrinterMonitor, type PrinterMonitor } from './monitor'
-export { ticketFor, type Printer, type PrinterStatus, type PrintResult, type PrintTicket } from './types'
+export { ticketFor, type Printer, type PrinterStatus, type PrintResult, type PrintTicket, type PrintTicketTimings } from './types'
 
 export type PrinterHandle = {
   printer: Printer

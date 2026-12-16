@@ -11,7 +11,7 @@ import type { SettingRole } from './capabilities'
 export const RESPONSE_PREFIX = 'FMJ '
 
 export type HelperRequest =
-  | { action: 'list' }
+  | { action: 'list'; diagnostics?: boolean }
   | { action: 'capabilities'; printer: string }
   | { action: 'print'; printer: string; jpegPath: string; copies: number; documentName: string }
   | { action: 'preferences'; printer: string }
@@ -42,10 +42,13 @@ const roleSchema = z.enum(['cut', 'media', 'orientation', 'resolution']) satisfi
 /** Any request can fail; `stage` says where. `rejected` names the setting the driver changed. */
 export const helperErrorSchema = z.object({
   ok: z.literal(false),
-  stage: z.enum(['exception', 'not-found', 'rejected', 'page', 'spool']),
+  stage: z.enum(['exception', 'not-found', 'rejected', 'page', 'spool', 'blocked']),
   message: z.string(),
   role: roleSchema.optional(),
   got: qnameSchema.nullable().optional(),
+  status: z.number().int().nonnegative().optional(),
+  workOffline: z.boolean().nullable().optional(),
+  durationMs: z.number().nonnegative().optional(),
 })
 
 const spoolerServiceSchema = z.object({
@@ -97,6 +100,7 @@ export const listResponseSchema = z.discriminatedUnion('ok', [
     spoolerService: spoolerServiceSchema.nullable().optional(),
     usbDevices: z.array(usbDeviceSchema).optional(),
     dnpDrivers: z.array(installedDriverSchema).optional(),
+    durationMs: z.number().nonnegative().optional(),
   }),
   helperErrorSchema,
 ])
@@ -117,6 +121,14 @@ export const printResponseSchema = z.discriminatedUnion('ok', [
     ok: z.literal(true),
     page: z.object({ width: z.number(), height: z.number() }),
     spoolWait: z.enum(['completed', 'not-seen', 'timeout', 'error']).optional(),
+    timings: z
+      .object({
+        queueMs: z.number().nonnegative(),
+        spoolSubmitMs: z.number().nonnegative(),
+        spoolWaitMs: z.number().nonnegative(),
+      })
+      .optional(),
+    durationMs: z.number().nonnegative().optional(),
   }),
   helperErrorSchema,
 ])

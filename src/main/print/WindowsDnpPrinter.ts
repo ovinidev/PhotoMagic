@@ -6,7 +6,7 @@ import helperScript from './dnp/dnp-helper.ps1?raw'
 import { createHelperBridge, type HelperBridge } from './dnp/bridge'
 import { describePreferences, type Capabilities } from './dnp/capabilities'
 import { capabilitiesResponseSchema, helperCommand, listResponseSchema, preferencesResponseSchema, printResponseSchema, type HelperRequest } from './dnp/protocol'
-import { dnpStatus } from './dnp/spooler'
+import { dnpStatus, statusFromSpooler } from './dnp/spooler'
 import {
   detectionFingerprint,
   formatDetectionDiagnostic,
@@ -55,19 +55,25 @@ const defaultEnv = (): DiagnosticEnv => ({
   os: `${platform()} ${release()} (${arch()})`,
 })
 
+/** How long a `ready` status from a recent poll can be reused to skip a redundant pre-print `list`. */
+const FRESH_READY_MS = 15_000
+
 /** The printer over any helper bridge; the tests hand in a fake one. */
 export function createDnpPrinter({
   bridge,
   log = () => {},
   env = defaultEnv(),
+  now = () => Date.now(),
 }: {
-  bridge: Pick<HelperBridge, 'request'>
+  bridge: Pick<HelperBridge, 'request'> & Partial<Pick<HelperBridge, 'isRunning'>>
   log?: (line: string) => void
   env?: DiagnosticEnv | undefined
+  now?: () => number
 }): Printer {
   /** PrintCapabilities do not change while the app runs; a failed print drops the cache anyway. */
   const capabilitiesCache = new Map<string, Capabilities>()
   let lastFingerprint: string | null = null
+  let lastReady: { queue: string; at: number } | null = null
 
   const logDetection = (snapshot: DetectionSnapshot, force: boolean) => {
     const fp = detectionFingerprint(snapshot)
@@ -76,11 +82,17 @@ export function createDnpPrinter({
     log(formatDetectionDiagnostic(env, snapshot))
   }
 
-  const readStatus = async (source: DetectionSource, forceLog = false) => {
+  const readStatus = async (source: DetectionSource, forceLog = false, diagnostics = false) => {
     try {
-      const response = listResponseSchema.parse(await bridge.request({ action: 'list' }))
+      const request: HelperRequest = diagnostics ? { action: 'list', diagnostics: true } : { action: 'list' }
+      const response = listResponseSchema.parse(await bridge.request(request))
       if (!response.ok) throw new Error(`${response.stage}: ${response.message}`)
       const result = dnpStatus(response.printers)
+      if (result.queue && result.status.kind === 'ready') {
+        lastReady = { queue: result.queue, at: now() }
+      } else {
+        lastReady = null
+      }
       logDetection(
         {
           ok: true,
@@ -94,8 +106,9 @@ export function createDnpPrinter({
         },
         forceLog,
       )
-      return result
+      return { ...result, durationMs: response.durationMs }
     } catch (error) {
+      lastReady = null
       logDetection({ ok: false, source, helperState: 'error', error: message(error) }, forceLog)
       throw error
     }
@@ -116,7 +129,7 @@ export function createDnpPrinter({
   /** After a send that failed, the spooler may now say why; if it does not, say the driver did not report it. */
   const explain = async (detail: string): Promise<PrintResult> => {
     try {
-      const { status } = await readStatus('print')
+      const { status } = await readStatus('print', true, true)
       const known = blocked(status)
       if (known) return { ...known, detail } as PrintResult
     } catch {
@@ -126,35 +139,109 @@ export function createDnpPrinter({
   }
 
   const print = async (ticket: Parameters<Printer['print']>[0]): Promise<PrintResult> => {
-    let current: Awaited<ReturnType<typeof readStatus>>
-    try {
-      // Always log on print attempts so a failed or blocked print has a fresh spooler/USB snapshot.
-      current = await readStatus('print', true)
-    } catch (error) {
-      return { ok: false, reason: 'failed', detail: `could not read the printers: ${message(error)}` }
-    }
-    const { queue, status } = current
-    if (!queue) return { ok: false, reason: 'not-found', detail: 'no queue matching DS-RX1 (name, driverName, or DNP USB)' }
-    const stop = blocked(status)
-    if (stop) return stop
-    // `unknown` goes ahead: the spooler not knowing is not a reason to keep the guests waiting.
+    const printStart = now()
+    let helperStartMs = 0
+    let statusMs = 0
+    let statusSource: 'cache' | 'live' = 'live'
+    let queue: string | null = null
 
-    const response = printResponseSchema.parse(
-      await bridge.request({
-        action: 'print',
-        printer: queue,
-        jpegPath: ticket.jpegPath,
-        copies: ticket.copies,
-        documentName: `Foto Mágica ${win32.basename(ticket.jpegPath)}`,
-      }),
-    )
+    const cached = lastReady && now() - lastReady.at <= FRESH_READY_MS ? lastReady : null
+    if (cached) {
+      queue = cached.queue
+      statusSource = 'cache'
+    } else {
+      const wasCold = bridge.isRunning ? !bridge.isRunning() : false
+      const statusStart = now()
+      let current: Awaited<ReturnType<typeof readStatus>>
+      try {
+        current = await readStatus('print', true, false)
+      } catch (error) {
+        return { ok: false, reason: 'failed', detail: `could not read the printers: ${message(error)}` }
+      }
+      statusMs = Math.max(0, Math.round(now() - statusStart))
+      if (wasCold && current.durationMs !== undefined) {
+        helperStartMs += Math.max(0, Math.round(statusMs - current.durationMs))
+      }
+      if (!current.queue) return { ok: false, reason: 'not-found', detail: 'no queue matching DS-RX1 (name, driverName, or DNP USB)' }
+      const stop = blocked(current.status)
+      if (stop) return stop
+      // `unknown` goes ahead: the spooler not knowing is not a reason to keep the guests waiting.
+      queue = current.queue
+    }
+
+    const sendPrint = async (targetQueue: string) => {
+      const wasCold = bridge.isRunning ? !bridge.isRunning() : false
+      const ipcStart = now()
+      const response = printResponseSchema.parse(
+        await bridge.request({
+          action: 'print',
+          printer: targetQueue,
+          jpegPath: ticket.jpegPath,
+          copies: ticket.copies,
+          documentName: `Foto Mágica ${win32.basename(ticket.jpegPath)}`,
+        }),
+      )
+      const ipcMs = Math.max(0, Math.round(now() - ipcStart))
+      if (wasCold && response.durationMs !== undefined) {
+        helperStartMs += Math.max(0, Math.round(ipcMs - response.durationMs))
+      }
+      return { response, ipcMs }
+    }
+
+    let { response, ipcMs } = await sendPrint(queue)
+
+    if (!response.ok && statusSource === 'cache' && (response.stage === 'blocked' || response.stage === 'not-found')) {
+      lastReady = null
+      const refreshStart = now()
+      try {
+        const refreshed = await readStatus('print', true, true)
+        statusMs += Math.max(0, Math.round(now() - refreshStart))
+        statusSource = 'live'
+        if (!refreshed.queue) return { ok: false, reason: 'not-found', detail: 'no queue matching DS-RX1 (name, driverName, or DNP USB)' }
+        const stop = blocked(refreshed.status)
+        if (stop) return stop
+        if (refreshed.queue !== queue) {
+          queue = refreshed.queue
+          ;({ response, ipcMs } = await sendPrint(queue))
+        }
+      } catch (error) {
+        return { ok: false, reason: 'failed', detail: `could not read the printers: ${message(error)}` }
+      }
+    }
+
     if (response.ok) {
+      lastReady = { queue, at: now() }
+      const renderMs = ticket.timings?.renderMs
+      const saveMs = ticket.timings?.saveMs
+      const totalMs = Math.max(0, Math.round(now() - printStart)) + (renderMs ?? 0) + (saveMs ?? 0)
+      const stages: string[] = []
+      if (renderMs !== undefined) stages.push(`render=${Math.round(renderMs)}ms`)
+      if (saveMs !== undefined) stages.push(`save=${Math.round(saveMs)}ms`)
+      stages.push(`status=${statusMs}ms(${statusSource})`)
+      stages.push(`helperStart=${helperStartMs}ms`)
+      if (response.timings) {
+        stages.push(`queue=${Math.round(response.timings.queueMs)}ms`)
+        stages.push(`spoolSubmit=${Math.round(response.timings.spoolSubmitMs)}ms`)
+        stages.push(`spoolWaitMs=${Math.round(response.timings.spoolWaitMs)}ms`)
+      } else {
+        stages.push(`printIpc=${ipcMs}ms`)
+      }
+      stages.push(`total=${totalMs}ms`)
       const waitNote = response.spoolWait ? `, spoolWait=${response.spoolWait}` : ''
-      log(`printed ×${ticket.copies} on ${queue}, page ${response.page.width}x${response.page.height}${waitNote}`)
+      log(`printed ×${ticket.copies} on ${queue}, page ${response.page.width}x${response.page.height}${waitNote}, ${stages.join(', ')}`)
       return { ok: true }
     }
+
+    lastReady = null
     capabilitiesCache.delete(queue)
     switch (response.stage) {
+      case 'blocked': {
+        if (response.status !== undefined) {
+          const stop = blocked(statusFromSpooler({ status: response.status, workOffline: response.workOffline ?? null }))
+          if (stop) return stop
+        }
+        return explain(response.message)
+      }
       case 'rejected':
         return { ok: false, reason: response.role === 'cut' ? 'cut-unavailable' : 'failed', detail: response.message }
       case 'not-found':
@@ -169,7 +256,7 @@ export function createDnpPrinter({
 
   const inspect: Printer['inspect'] = async () => {
     try {
-      const { queue, status } = await readStatus('inspect', true)
+      const { queue, status } = await readStatus('inspect', true, true)
       if (!queue) return { queue: null, preferences: null, detail: 'Nenhuma impressora com DS-RX1 no nome.' }
       if (status.kind === 'offline') {
         return { queue: null, preferences: null, detail: 'Impressora DS-RX1 está desconectada ou offline.' }

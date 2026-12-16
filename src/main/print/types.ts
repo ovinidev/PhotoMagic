@@ -5,9 +5,15 @@ import type { PrinterReport } from '@shared/printerSettings'
 
 export type { PrinterStatus }
 
+export type PrintTicketTimings = {
+  renderMs?: number
+  saveMs?: number
+}
+
 export type PrintTicket = {
   jpegPath: string
   copies: number
+  timings?: PrintTicketTimings
 }
 
 export type PrintResult =
@@ -25,6 +31,6 @@ export type Printer = {
 }
 
 /** The ticket for a montage; paper size and 2" cut come from the Windows printer driver preferences. */
-export function ticketFor(jpegPath: string, copies: number): PrintTicket {
-  return { jpegPath, copies }
+export function ticketFor(jpegPath: string, copies: number, timings?: PrintTicketTimings): PrintTicket {
+  return timings ? { jpegPath, copies, timings } : { jpegPath, copies }
 }

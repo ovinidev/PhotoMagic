@@ -3,7 +3,7 @@ import { clampFraming, isDefaultFraming, roundSize, roundSlots, type Framing, ty
 import { stepCopies } from '@shared/round'
 import type { SheetInput, SheetOutput } from '../compose/renderSheet'
 import type { SavedMontage } from './saveMontage'
-import { ticketFor, type Printer } from '../print'
+import { ticketFor, type Printer, type PrintTicketTimings } from '../print'
 
 /**
  * The event and its round, in main's memory (DESIGN §2, §9). Captures stay in memory until `Imprimir`. If the process dies before that, the
@@ -141,12 +141,12 @@ export function createSession(deps: SessionDeps): Session {
   }
 
   /** Sends the saved montage; leaves the captured round at `printed` or `print-failed`. */
-  const send = async (quantity: number, current: Round, saved: { fileName: string; path: string }) => {
+  const send = async (quantity: number, current: Round, saved: { fileName: string; path: string }, timings?: PrintTicketTimings) => {
     // The montage is on disk; from here the job is in the printer's hands (DESIGN §10, §14).
     current.phase = { kind: 'printing', step: 'sending' }
     notify()
     try {
-      const result = await deps.printer.print(ticketFor(saved.path, quantity))
+      const result = await deps.printer.print(ticketFor(saved.path, quantity, timings))
       if (round !== current) return
       if (result.ok) current.phase = { kind: 'printed', fileName: saved.fileName }
       else fail(current, result.reason, result.detail)
@@ -240,17 +240,23 @@ export function createSession(deps: SessionDeps): Session {
       if (!open || (round.phase.kind !== 'review' && round.phase.kind !== 'print-failed')) return state()
       const current = round
       const quantity = copies
+      let timings: PrintTicketTimings | undefined
       if (!current.saved) {
         current.phase = { kind: 'printing', step: 'saving' }
         notify()
         try {
           const input = sheetInput(open, current)
+          const renderStart = Date.now()
           const jpeg = await deps.render(input, { kind: 'montage' })
+          const renderMs = Date.now() - renderStart
           if (round !== current) return state()
           const originals = [...current.photos.entries()].sort(([a], [b]) => a - b)
+          const saveStart = Date.now()
           const saved = await deps.saveMontage(open.folder, jpeg, originals, lifetime.signal)
+          const saveMs = Date.now() - saveStart
           if (round !== current) return state()
           current.saved = saved
+          timings = { renderMs, saveMs }
           deps.onSaved(open.folder, saved, input, lifetime.signal)
         } catch (error) {
           if (round !== current) return state()
@@ -259,7 +265,7 @@ export function createSession(deps: SessionDeps): Session {
         }
       }
       if (round !== current) return state()
-      await send(quantity, current, current.saved)
+      await send(quantity, current, current.saved, timings)
       return round === current ? notify() : state()
     },
 
