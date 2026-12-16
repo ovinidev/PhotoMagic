@@ -62,14 +62,14 @@ export function selectCamera<D extends CameraDevice>(devices: readonly D[], pref
   return cameras[0] ?? null
 }
 
-/** `getUserMedia` constraints: ideal 1920×1080 at 30 fps, no audio. Ideals only: the camera delivers its closest mode. */
+/** `getUserMedia` constraints: ideal 3840×2160 (4K) at 30 fps, no audio. Ideals only: lower-res cameras fall back to their closest mode. */
 export function cameraConstraints(deviceId: string | null): MediaStreamConstraintsLike {
   return {
     audio: false,
     video: {
       ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
+      width: { ideal: 3840 },
+      height: { ideal: 2160 },
       frameRate: { ideal: 30 },
     },
   }
