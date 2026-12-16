@@ -110,7 +110,8 @@ export function ZoomableSheet({ children }: { children: ReactNode }) {
         onPointerCancel={endPan}
       >
         <div
-          className="mx-auto box-content"
+          // Unmeasured, the padding must stay inside the 100%: a sideways scrollbar would shrink the first fit.
+          className={`mx-auto ${fit > 0 ? 'box-content' : 'box-border'}`}
           style={{ width: fit > 0 ? `${fit * zoom}px` : '100%', padding: `${PAD.top}px ${PAD.x}px ${PAD.bottom}px` }}
         >
           {children}
