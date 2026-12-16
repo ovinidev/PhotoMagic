@@ -34,13 +34,12 @@ export function isMontageFileName(name: string): boolean {
 
 /**
  * The round's three original captures, as the camera took them, without the template (DESIGN §17):
- * `Originais/21-45-08_1.jpg` … `_3.jpg` next to the montage `21-45-08.jpg`. They stay on disk; guests
- * download the framed copies in `Fotos/` (same names) once they exist.
+ * `Originais/21-45-08_1.jpg` … `_3.jpg` next to the montage `21-45-08.jpg`. What the guests download.
  */
 export const ORIGINALS_DIR = 'Originais'
 /**
  * Each capture cut as its first slot shows it on the montage (framing, slot crop), without the
- * template: `Fotos/21-45-08_1.jpg` … `_3.jpg` (DESIGN §17). What the guests download.
+ * template: `Fotos/21-45-08_1.jpg` … `_3.jpg` (DESIGN §17).
  */
 export const FRAMED_DIR = 'Fotos'
 export const ORIGINAL_INDEXES = [1, 2, 3] as const

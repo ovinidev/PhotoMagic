@@ -1,24 +1,12 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { basename, dirname, join } from 'node:path'
-import { FRAMED_DIR } from '@shared/files'
 import { parseShareRoute } from '@shared/share'
 import { notFoundPage, sharePage } from './page'
 import type { ShareRegistry } from './registry'
 
 /** What the server can answer: each round's originals by token. */
 export type ShareSources = { registry: ShareRegistry }
-
-/**
- * What a guest gets for an original's path: its framed copy in the event's `Fotos/` (cut as on the
- * montage, DESIGN §17) once written, otherwise the original (a round from before, or the second it
- * takes to write them).
- */
-async function guestPhotoPath(original: string): Promise<string> {
-  const framed = join(dirname(dirname(original)), FRAMED_DIR, basename(original))
-  return (await stat(framed).catch(() => null))?.isFile() ? framed : original
-}
 
 const BASE_HEADERS = {
   'Cache-Control': 'no-store',
@@ -73,14 +61,14 @@ async function handle(sources: ShareSources, req: IncomingMessage, res: ServerRe
   if (route.kind === 'page') return sendHtml(req, res, sharePage(route.token, file.fileName, file.photos.map((photo) => photo.index)))
   const photo = file.photos.find((candidate) => candidate.index === route.index)
   if (!photo) return notFound(req, res)
-  return sendJpeg(req, res, await guestPhotoPath(photo.path), file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
+  return sendJpeg(req, res, photo.path, file.fileName.replace(/\.jpg$/, `-${route.index}.jpg`))
 }
 
 /**
  * The read-only photo server on the event Wi-Fi (DESIGN §17): plain `node:http`, bound to one
  * address, answering only the registry's round tokens. No directory listing, no upload, and only
  * files registered for a round are ever served.
- * Guests only ever get each capture alone (its framed copy, else the original), never the montage with the template.
+ * Guests only ever get each raw original capture alone, never the framed copy or the montage with the template.
  */
 export function startShareServer(sources: ShareSources, host: string, port: number): Promise<Server> {
   const server = createServer((req, res) => {

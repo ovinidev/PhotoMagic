@@ -79,8 +79,8 @@ describe('local photo server over localhost (DESIGN §17)', () => {
     expect((await fetch(`${base}/p/${token}`, { method: 'POST', body: 'x' })).status).toBe(405)
   })
 
-  it('serves the framed copy from Fotos/ once written, and the original otherwise', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'fotomagica-framed-'))
+  it('serves the raw original from Originais/ even when a framed copy exists in Fotos/', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'fotomagica-original-'))
     const framed = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9, 0xff, 0xd9])
     await mkdir(join(folder, 'Originais'))
     await mkdir(join(folder, 'Fotos'))
@@ -92,7 +92,7 @@ describe('local photo server over localhost (DESIGN §17)', () => {
     const round = registry.add({ fileName: '21-45-08.jpg', photos: [1, 2].map((index) => ({ index: index as 1 | 2, path: join(folder, 'Originais', `21-45-08_${index}.jpg`) })) })
     const own = await startShareServer({ registry }, '127.0.0.1', 0)
     const ownBase = `http://127.0.0.1:${(own.address() as AddressInfo).port}`
-    expect(Buffer.from(await (await fetch(`${ownBase}/p/${round}/foto-2.jpg`)).arrayBuffer())).toEqual(framed)
+    expect(Buffer.from(await (await fetch(`${ownBase}/p/${round}/foto-2.jpg`)).arrayBuffer())).toEqual(jpeg)
     expect(Buffer.from(await (await fetch(`${ownBase}/p/${round}/foto-1.jpg`)).arrayBuffer())).toEqual(jpeg)
     await stopServer(own)
   })

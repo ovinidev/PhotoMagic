@@ -68,9 +68,8 @@ const photoCount = (count: number) => (count === 1 ? '1 foto' : `${count} fotos`
 const saveHint = (open = false) => `<p class="help"><strong>No iPhone:</strong> ${open ? 'Abra a foto. ' : ''}${saveToPhotos}</p>`
 
 /**
- * The guest's phone page: the round's three photos, each cut as its slot shows it on the montage
- * (its framed copy in `Fotos/`, else the original; never the template), each
- * with its own big download button. pt-BR, no script, no external asset.
+ * The guest's phone page: the round's three raw full-resolution captures (from `Originais/`,
+ * never the template), each with its own big download button. pt-BR, no script, no external asset.
  */
 export function sharePage(token: string, fileName: string, indexes: readonly OriginalIndex[]): string {
   const base = escapeHtml(fileName.replace(/\.jpg$/, ''))

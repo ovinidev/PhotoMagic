@@ -9,7 +9,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
   test.describe('Wi-Fi with characters the QR escapes', () => {
     test.use(shareE2E({ ssid: 'Festa;1', password: 'a:b-festa' }))
 
-    test('each TV QR serves only the framed photos from its own round', async ({ app, operatorWindow, dirs }) => {
+    test('each TV QR serves only the raw original photos from its own round', async ({ app, operatorWindow, dirs }) => {
       await enableShare(operatorWindow)
       const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
       await takePhotos(tv, 3)
@@ -35,19 +35,23 @@ test.describe('offline photo download (DESIGN §17)', () => {
       expect(html).toContain('<h1>Fotos da rodada</h1>')
       expect(html).toContain('escolha a opção de salvar no app Fotos')
       expect(html).toContain('<footer class="credit">Feito por @ovinidev</footer>')
-      for (const n of [1, 2, 3]) {
-        expect(html).toContain(`Baixar JPG da foto ${n}`)
-        const photo = await fetch(`${url}/foto-${n}.jpg`)
-        expect(photo.headers.get('content-type')).toBe('image/jpeg')
-        // The capture cut as its top slot shows it (the 358×532 box), not the sheet with the template.
-        const meta = await sharp(Buffer.from(await photo.arrayBuffer())).metadata()
-        expect(`${meta.width}x${meta.height}`).toBe('358x532')
-      }
-      expect((await fetch(`${url}/foto.jpg`)).status).toBe(404)
       // The originals are kept next to the montage, in Originais/.
       const originals = join(dirs.desktop, 'Foto mágica', 'Festa', 'Originais')
       const firstFiles = readdirSync(originals)
       expect(firstFiles).toHaveLength(3)
+      for (const n of [1, 2, 3]) {
+        expect(html).toContain(`Baixar JPG da foto ${n}`)
+        const file = firstFiles.find((name) => name.endsWith(`_${n}.jpg`))!
+        const photo = await fetch(`${url}/foto-${n}.jpg`)
+        expect(photo.headers.get('content-type')).toBe('image/jpeg')
+        const downloaded = Buffer.from(await photo.arrayBuffer())
+        const rawOriginal = readFileSync(join(originals, file))
+        // The raw full-resolution capture from Originais/, never the 358×532 framed crop or the montage.
+        expect(downloaded.equals(rawOriginal)).toBe(true)
+        const meta = await sharp(downloaded).metadata()
+        expect(`${meta.width}x${meta.height}`).not.toBe('358x532')
+      }
+      expect((await fetch(`${url}/foto.jpg`)).status).toBe(404)
       expect((await fetch(`http://127.0.0.1:${E2E_SHARE_PORT}/`)).status).toBe(404)
 
       // A new round takes the link off the TV; the phone that has it can still download.
@@ -63,7 +67,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
       expect(nextFiles).toHaveLength(3)
       await expect.poll(framedCount).toBe(6)
 
-      // Reopen both links after the second print and match every resource with its framed copy.
+      // Reopen both links after the second print and match every resource with its raw original.
       for (const [link, files] of [[url!, firstFiles], [nextUrl!, nextFiles]] as const) {
         const response = await fetch(link)
         expect(response.status).toBe(200)
@@ -76,7 +80,7 @@ test.describe('offline photo download (DESIGN §17)', () => {
           const photo = await fetch(`${link}/foto-${n}.jpg`)
           expect(photo.status).toBe(200)
           expect(photo.headers.get('content-disposition')).toBe(`inline; filename="foto-magica-${file.replace(/_(\d\.jpg)$/, '-$1')}"`)
-          expect(Buffer.from(await photo.arrayBuffer()).equals(readFileSync(join(framed, file)))).toBe(true)
+          expect(Buffer.from(await photo.arrayBuffer()).equals(readFileSync(join(originals, file)))).toBe(true)
         }
       }
     })
