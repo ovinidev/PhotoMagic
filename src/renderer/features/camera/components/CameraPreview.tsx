@@ -22,7 +22,8 @@ export function CameraPreview({
   useEffect(() => {
     const video = videoRef.current
     const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
+    // Opaque backing store skips per-frame alpha compositing on 4K streams.
+    const context = canvas?.getContext('2d', { alpha: false })
     if (!video || !canvas || !context) return
 
     video.srcObject = stream
@@ -33,9 +34,10 @@ export function CameraPreview({
     const draw = () => {
       frame = video.requestVideoFrameCallback(draw)
       if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth === 0) return
-      const ratio = window.devicePixelRatio || 1
-      const width = Math.round(canvas.clientWidth * ratio)
-      const height = Math.round(canvas.clientHeight * ratio)
+      // Cap backing store at 1x logical TV pixels (1080x1920) so 4K/HiDPI displays do not
+      // multiply 2D canvas fill rate per frame; captureStill still reads the full video frame.
+      const width = Math.round(canvas.clientWidth)
+      const height = Math.round(canvas.clientHeight)
       if (width === 0 || height === 0) return
       if (canvas.width !== width) canvas.width = width
       if (canvas.height !== height) canvas.height = height

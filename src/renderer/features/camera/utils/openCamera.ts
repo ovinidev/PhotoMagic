@@ -46,7 +46,7 @@ async function requestStream(media: MediaDevicesLike, deviceId: string | null): 
 
 /**
  * Opens the camera as DESIGN §5 says: saved preference first, then `MX Brio`, then external webcams
- * over built-in/virtual cameras, else the first camera, asking for 1920×1080 at 30 fps as ideals.
+ * over built-in/virtual cameras, else the first camera, asking for 3840×2160 at 30 fps as ideals.
  * Before camera permission exists, labels are empty; then the list is read again after opening
  * and a better match replaces the camera opened blind.
  * Rejects with the `getUserMedia` error, or a `NotFoundError` when there is no camera at all.
