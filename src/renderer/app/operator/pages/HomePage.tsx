@@ -19,10 +19,10 @@ export function HomePage() {
       {/* RNF12: the full logo on the create-event screen, beside the title so the form fits the window. */}
       {/* The photo-download row sits in the form's left column so 1280×800 keeps no vertical scroll. */}
       <CreateEventForm onEditLayout={() => setEditing(true)} layoutRevision={layoutRevision} logo={<img src={logoUrl} alt="Foto Mágica" className="h-14 w-auto" draggable={false} />} footer={
-          <>
+          <div className="divide-y divide-line rounded-[var(--radius-field)] border border-line bg-bg/50">
             <PrinterSettingsCard />
             <ShareSettingsCard />
-          </>
+          </div>
         } />
       {editing ? <LayoutEditor
           onClose={() => {

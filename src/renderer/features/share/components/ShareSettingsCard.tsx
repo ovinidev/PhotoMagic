@@ -106,7 +106,7 @@ export function ShareSettingsCard() {
     </p>
   )
   return (
-    <section aria-labelledby="share-settings-title" data-testid="share-settings" className="flex min-w-0 items-center justify-between gap-3 border-t border-line pt-4">
+    <section aria-labelledby="share-settings-title" data-testid="share-settings" className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
         <h2 id="share-settings-title" className="eyebrow">
           {C.title}
@@ -118,8 +118,8 @@ export function ShareSettingsCard() {
       </Button>
       {open
         ? createPortal(
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onClick={(event) => event.target === event.currentTarget && setOpen(false)}>
-              <div role="dialog" aria-modal="true" aria-labelledby={panelTitleId} data-testid="share-settings-panel" className="max-h-full w-full max-w-xl overflow-y-auto rounded-[var(--radius-card)] border border-line bg-bg-raised px-8 py-6 text-ink">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-6" onClick={(event) => event.target === event.currentTarget && setOpen(false)}>
+              <div role="dialog" aria-modal="true" aria-labelledby={panelTitleId} data-testid="share-settings-panel" className="max-h-full w-full max-w-xl overflow-y-auto panel px-8 py-7 text-ink">
                 <h2 id={panelTitleId} className="font-display text-3xl">
                   {C.title}
                 </h2>

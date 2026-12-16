@@ -94,11 +94,11 @@ export function CreateEventForm({
   }
 
   return (
-    <section aria-labelledby="create-event-title" data-testid="create-event-card" className="w-full min-w-0 rounded-[var(--radius-card)] border border-line bg-bg-raised px-5 py-4 text-base lg:px-8 lg:py-5">
+    <section aria-labelledby="create-event-title" data-testid="create-event-card" className="w-full min-w-0 panel px-5 py-4 text-base lg:px-8 lg:py-6">
       <div className="flex items-center gap-6">
         {logo}
         <div>
-          <p className="eyebrow">{EVENTS_COPY.studio}</p>
+          <p className="text-sm text-ink-soft">{EVENTS_COPY.studio}</p>
           <h1 id="create-event-title" className="font-display mt-1 text-[36px] leading-none text-ink">
             {EVENTS_COPY.title}
           </h1>
@@ -130,7 +130,7 @@ export function CreateEventForm({
               // Editorial field: a single hairline under serif text, like a printed invitation.
               'font-display min-h-12 border-0 border-b bg-transparent px-0 text-2xl text-ink placeholder:text-ink-soft/50',
               'focus-visible:border-ink focus-visible:outline-none',
-              showNameError ? 'border-danger' : 'border-ink/30',
+              showNameError ? 'border-danger' : 'border-ink/25',
             )}
           />
           <p id={nameHintId} className={cn('text-sm', showNameError ? 'text-danger' : 'text-ink-soft')}>
@@ -138,7 +138,7 @@ export function CreateEventForm({
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-line pt-4">
+        <div className="flex flex-col gap-2">
           <h2 className="eyebrow">{EVENTS_COPY.tv}</h2>
           <TvStatus view={display} />
         </div>
@@ -149,19 +149,19 @@ export function CreateEventForm({
           </p>
         ) : null}
 
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
               variant="ghost"
               disabled={!canImport}
               aria-describedby={importBlocked ? (importBlocked === blocked ? `${nameHintId}-blocked` : `${nameHintId}-import-blocked`) : undefined}
               onClick={() => void importEvent()}
-              className="min-h-12 px-6 text-base"
+              className="min-h-12 flex-1 px-4 text-base"
             >
               {pending === 'import' ? EVENTS_COPY.importing : EVENTS_COPY.import}
             </Button>
-            <Button type="submit" disabled={!canStart} aria-describedby={blocked ? `${nameHintId}-blocked` : undefined} className="min-h-12 px-8 text-base">
+            <Button type="submit" disabled={!canStart} aria-describedby={blocked ? `${nameHintId}-blocked` : undefined} className="min-h-12 flex-1 px-4 text-base">
               {pending === 'start' ? EVENTS_COPY.starting : EVENTS_COPY.start}
             </Button>
           </div>

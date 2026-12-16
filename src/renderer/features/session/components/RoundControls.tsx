@@ -43,10 +43,10 @@ export function RoundControls({ session }: { session: EventSession }) {
   const busy = pending || session.phase.kind === 'printing'
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div role="status" aria-live="polite">
         {error ? <p role="alert" className="text-danger">Falha no comando. Tente novamente.</p> : null}
-        <p data-testid="round-status" className={line.danger ? 'font-medium text-danger' : 'font-medium text-ink tabular-nums'}>
+        <p data-testid="round-status" className={line.danger ? 'font-semibold text-danger' : 'font-semibold text-ink tabular-nums'}>
           {line.text}
         </p>
         {session.phase.kind === 'printed' && share?.status === 'running' ? (
@@ -62,12 +62,12 @@ export function RoundControls({ session }: { session: EventSession }) {
       </div>
       <div className="flex flex-wrap items-end gap-4">
         {capturing ? (
-          <Button disabled={pending || !cameraLive || shutterBusy} onClick={() => run(api.requestShutter, true)}>
+          <Button className="min-h-12 flex-1 text-base" disabled={pending || !cameraLive || shutterBusy} onClick={() => run(api.requestShutter, true)}>
             {SESSION_COPY.shutter}
           </Button>
         ) : null}
-        <div className="flex flex-col gap-1">
-          <label htmlFor={timerId} className="text-xs font-medium text-ink-soft">
+        <div className="flex flex-col gap-2">
+          <label htmlFor={timerId} className="eyebrow">
             {SESSION_COPY.timer}
           </label>
           <select
@@ -75,7 +75,7 @@ export function RoundControls({ session }: { session: EventSession }) {
             value={session.timer}
             disabled={shutterBusy}
             onChange={(event) => run(() => api.setTimer(Number(event.target.value) as Timer))}
-            className="min-h-11 cursor-pointer rounded-[var(--radius-field)] border border-line bg-bg-raised px-3 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="min-h-11 cursor-pointer rounded-[var(--radius-field)] border border-ink/20 bg-bg-raised px-3 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {TIMER_OPTIONS.map((option) => (
               <option key={option} value={option}>
@@ -85,13 +85,13 @@ export function RoundControls({ session }: { session: EventSession }) {
           </select>
         </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-ink-soft">{SESSION_COPY.copies}</span>
+      <div className="flex flex-col gap-2">
+        <span className="eyebrow">{SESSION_COPY.copies}</span>
         <div className="flex items-center gap-3">
           <Button variant="ghost" disabled={busy || session.copies <= COPIES.min} onClick={() => run(() => api.adjustCopies(-1))}>
             {PRINT_COPY.less}
           </Button>
-          <span data-testid="laptop-copies" className="min-w-24 text-center font-medium text-ink tabular-nums">
+          <span data-testid="laptop-copies" className="min-w-24 flex-1 text-center text-lg font-semibold text-ink tabular-nums">
             {copiesLabel(session.copies)}
           </span>
           <Button variant="ghost" disabled={busy || session.copies >= COPIES.max} onClick={() => run(() => api.adjustCopies(1))}>

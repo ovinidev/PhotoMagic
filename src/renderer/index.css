@@ -18,6 +18,7 @@
   --timer: #ffd60a;
   /* TV printer warnings: dark ink on amber, readable from a distance over the darkened camera. */
   --warning: #ffd60a;
+  --panel-shadow: none;
 }
 
 @theme inline {
@@ -44,21 +45,23 @@
 }
 
 /*
- * Laptop "editorial ivory" (DESIGN §14): ivory paper, black ink, hairlines, thin serif titles and spaced
- * small-caps labels, no color. Scoped to the operator window's <body>, so the TV (its own window, the
+ * Laptop "editorial ivory" (DESIGN §14): ivory paper, white cards, black ink, hairlines, thin serif titles
+ * and plain sans labels. Color only carries state (green ready, red problem). Scoped to the operator window's <body>, so the TV (its own window, the
  * iPhone camera look) never changes.
  */
 [data-surface='laptop'] {
-  --bg: #f7f4ef;
-  --bg-raised: #fffdf9;
+  --bg: #f5f2ec;
+  --bg-raised: #fffefc;
   --ink: #141414;
-  --ink-soft: #6e6961;
-  --line: #e4ded4;
+  --ink-soft: #635e57;
+  --line: #e3ddd3;
   --primary: #141414;
   --primary-ink: #fbf8f3;
-  --ok: #141414;
-  --radius-card: 14px;
+  --ok: #2f7d4f;
+  --radius-card: 18px;
   --radius-field: 10px;
+  /* One small blur: cheap to paint on the event laptop. */
+  --panel-shadow: 0 1px 2px rgb(20 20 20 / 0.04), 0 6px 16px rgb(20 20 20 / 0.04);
 }
 
 /* Windows ships Georgia, so the serif works offline with no font download. */
@@ -68,13 +71,20 @@
   letter-spacing: -0.01em;
 }
 
-/* Spaced small label above a field or a section: `NOME DO EVENTO`. */
+/* Laptop card: one surface for every group of controls. */
+@utility panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--bg-raised);
+  box-shadow: var(--panel-shadow);
+}
+
+/* Small label above a field or a section: `Nome do evento`. */
 @utility eyebrow {
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
 @layer base {

@@ -1,8 +1,7 @@
+import { StatusDot } from '@renderer/shared/components/ui/status-dot'
 import { cn } from '@renderer/shared/utils/cn'
 import { PRINT_COPY } from '../copy'
 import { usePrinterStatus } from '../hooks/usePrinterStatus'
-
-const DOT = { ok: 'bg-ok', danger: 'bg-danger', neutral: 'bg-ink-soft/40' } as const
 
 /**
  * Laptop: one line with the printer state (PRD §6.3, DESIGN §10). Green only when the spooler
@@ -15,7 +14,7 @@ export function PrinterStatusLine() {
   const detail = status && 'detail' in status ? status.detail : null
   return (
     <div role="status" aria-live="polite" data-testid="printer-status" data-kind={status?.kind ?? 'checking'} className="flex items-start gap-3">
-      <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', DOT[tone])} />
+      <StatusDot tone={tone} />
       <div>
         <p className={cn('font-medium', tone === 'danger' ? 'text-danger' : 'text-ink')}>{title}</p>
         {status?.kind === 'not-found' ? (

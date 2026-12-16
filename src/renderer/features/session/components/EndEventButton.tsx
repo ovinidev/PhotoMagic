@@ -48,7 +48,7 @@ export function EndEventButton() {
       {confirmOpen
         ? createPortal(
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-6"
               onClick={(event) => {
                 if (event.target === event.currentTarget && !pending) setConfirmOpen(false)
               }}
@@ -58,7 +58,7 @@ export function EndEventButton() {
                 aria-modal="true"
                 aria-labelledby={titleId}
                 data-testid="end-event-confirm"
-                className="w-full max-w-md rounded-[var(--radius-card)] border border-line bg-bg-raised px-8 py-6 text-ink"
+                className="w-full max-w-md panel px-8 py-7 text-ink"
               >
                 <h2 id={titleId} className="font-display text-2xl">
                   {SESSION_COPY.endConfirmTitle}

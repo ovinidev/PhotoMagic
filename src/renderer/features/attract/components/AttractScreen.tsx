@@ -13,7 +13,7 @@ function AttractSlide({ fileName }: { fileName: string }) {
     <div className="absolute inset-0" data-testid="attract-slide" data-file-name={fileName}>
       <img src={image.url} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-50 blur-3xl" draggable={false} />
       <div className="absolute inset-x-0 top-0 bottom-[22%] flex items-center justify-center px-12">
-        <img src={image.url} alt={ATTRACT_COPY.photoAlt} className="max-h-full w-full rounded-[32px] object-contain shadow-[0_24px_80px_rgba(0,0,0,0.55)]" draggable={false} />
+        <img src={image.url} alt={ATTRACT_COPY.photoAlt} className="max-h-full w-full rounded-[32px] object-contain shadow-[0_12px_32px_rgba(0,0,0,0.4)]" draggable={false} />
       </div>
     </div>
   )
@@ -75,7 +75,7 @@ function AttractLayer({ onStart }: { onStart: () => void }) {
         <span className="absolute inset-x-0 bottom-[9%] flex justify-center">
           <span
             data-testid="attract-cta"
-            className="flex min-h-32 items-center gap-6 rounded-full bg-ink px-16 text-[64px] leading-none font-semibold text-primary-ink shadow-[0_12px_48px_rgba(0,0,0,0.45)] ring-4 ring-white/70"
+            className="flex min-h-32 items-center gap-6 rounded-full bg-ink px-16 text-[64px] leading-none font-semibold text-primary-ink shadow-[0_8px_24px_rgba(0,0,0,0.3)] ring-2 ring-white/40"
           >
             <span aria-hidden className="size-10 rounded-full border-[6px] border-white" />
             {ATTRACT_COPY.cta}
