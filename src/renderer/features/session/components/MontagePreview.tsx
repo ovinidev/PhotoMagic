@@ -9,9 +9,9 @@ import { SESSION_COPY } from '../copy'
 export function MontagePreview({ revision, overlay, footer }: { revision: number; overlay?: ReactNode; footer?: ReactNode }) {
   const preview = useMontagePreview(revision)
   return (
-    <figure className="flex flex-col gap-3">
+    <figure className="panel flex flex-col gap-4 p-5">
       <figcaption className="eyebrow">{SESSION_COPY.montage}</figcaption>
-      <div className="relative flex aspect-[1844/1240] w-full max-w-[calc(40vh*1844/1240)] items-center justify-center overflow-hidden rounded-[var(--radius-card)] border border-line bg-bg">
+      <div className="relative mx-auto flex aspect-[1844/1240] w-full max-w-[calc(42vh*1844/1240)] items-center justify-center overflow-hidden rounded-[var(--radius-field)] border border-line bg-bg">
         {preview.status === 'ready' && preview.url ? (
           <img src={preview.url} alt={SESSION_COPY.montageAlt} data-testid="montage-preview" className="h-full w-full object-contain" draggable={false} />
         ) : (

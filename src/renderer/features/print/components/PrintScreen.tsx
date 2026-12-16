@@ -1,27 +1,28 @@
 import { useSessionAction } from '@renderer/shared/hooks/useSessionAction'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import markUrl from '@brand/mark.png'
 import { COPIES } from '@shared/constants'
 import type { EventSession } from '@shared/ipc'
 import { ShareQrPanel, useShareState } from '@renderer/features/share'
 import { useMontagePreview } from '@renderer/shared/hooks/useMontagePreview'
 import { cn } from '@renderer/shared/utils/cn'
-import { BAR, GLASS } from '@renderer/shared/utils/glass'
+import { BAR } from '@renderer/shared/utils/glass'
 import { PRINT_COPY, copiesLabel } from '../copy'
 import { usePrinterStatus } from '../hooks/usePrinterStatus'
 import { printProgress } from '../utils/printProgress'
 import { PrintJob } from './PrintJob'
+import { TvIcon } from './TvIcon'
 
-function TvAction({ label, icon, onClick, disabled, primary }: { label: string; icon: ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean }) {
+function TvAction({ label, icon, onClick, disabled, primary }: { label: string; icon: ComponentProps<typeof TvIcon>['name']; onClick: () => void; disabled?: boolean; primary?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex min-h-16 min-w-16 cursor-pointer flex-col items-center gap-3 text-2xl font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
+      className="flex min-h-16 min-w-16 cursor-pointer flex-col items-center gap-3 text-2xl font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
-      <span aria-hidden className={cn('flex size-28 items-center justify-center rounded-full text-6xl leading-none', primary ? 'bg-white text-ink' : GLASS)}>
-        {icon}
+      <span aria-hidden className={cn('flex size-28 items-center justify-center rounded-full', primary ? 'bg-white text-ink' : 'bg-white/20 text-white ring-2 ring-white/30 ring-inset')}>
+        <TvIcon name={icon} />
       </span>
       {label}
     </button>
@@ -83,7 +84,7 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
         {progress.kind === 'job' ? (
           <PrintJob progress={progress} />
         ) : (
-          <div className="relative flex aspect-[1844/1240] w-full items-center justify-center overflow-hidden rounded-[24px] bg-white/10 shadow-2xl">
+          <div className="relative flex aspect-[1844/1240] w-full items-center justify-center overflow-hidden rounded-[24px] bg-white/10 ring-2 ring-white/15">
             {preview.status === 'ready' && preview.url ? (
               <img src={preview.url} alt={PRINT_COPY.previewAlt} data-testid="print-preview" className="h-full w-full object-contain" draggable={false} />
             ) : (
@@ -102,22 +103,22 @@ export function PrintScreen({ session, framing }: { session: EventSession; frami
 
       <div data-testid="print-actions" className={cn('flex flex-col items-center gap-6 px-12 pt-8 pb-12', BAR)}>
         <div className="flex items-center gap-12">
-          <TvAction label={PRINT_COPY.less} icon="−" disabled={busy || copies <= COPIES.min} onClick={() => adjustCopies(-1)} />
+          <TvAction label={PRINT_COPY.less} icon="less" disabled={busy || copies <= COPIES.min} onClick={() => adjustCopies(-1)} />
           <p data-testid="copies" className="min-w-72 text-center text-5xl font-semibold whitespace-nowrap text-white tabular-nums">
             {copiesLabel(copies)}
           </p>
-          <TvAction label={PRINT_COPY.more} icon="+" disabled={busy || copies >= COPIES.max} onClick={() => adjustCopies(1)} />
+          <TvAction label={PRINT_COPY.more} icon="more" disabled={busy || copies >= COPIES.max} onClick={() => adjustCopies(1)} />
         </div>
         <div className="flex items-start justify-center gap-24">
           {phase.kind === 'printed' ? (
             <>
-              <TvAction label={PRINT_COPY.newRound} disabled={busy} icon="↺" primary onClick={() => run(api.newRound, true)} />
-              <TvAction label={PRINT_COPY.again} disabled={busy} icon="⎙" onClick={() => run(api.reprint, true)} />
+              <TvAction label={PRINT_COPY.newRound} disabled={busy} icon="newRound" primary onClick={() => run(api.newRound, true)} />
+              <TvAction label={PRINT_COPY.again} disabled={busy} icon="print" onClick={() => run(api.reprint, true)} />
             </>
           ) : (
             <>
-              <TvAction label={phase.kind === 'print-failed' ? PRINT_COPY.retry : PRINT_COPY.print} icon="⎙" primary={!printerProblem} disabled={busy} onClick={() => run(api.print, true)} />
-              <TvAction label={PRINT_COPY.cancel} icon="✕" disabled={busy} onClick={() => run(api.cancel, true)} />
+              <TvAction label={phase.kind === 'print-failed' ? PRINT_COPY.retry : PRINT_COPY.print} icon="print" primary={!printerProblem} disabled={busy} onClick={() => run(api.print, true)} />
+              <TvAction label={PRINT_COPY.cancel} icon="cancel" disabled={busy} onClick={() => run(api.cancel, true)} />
             </>
           )}
         </div>

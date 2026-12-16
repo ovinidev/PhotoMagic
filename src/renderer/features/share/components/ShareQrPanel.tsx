@@ -4,10 +4,10 @@ import { QrCode } from './QrCode'
 
 function Step({ title, caption, children }: { title: string; caption?: string | undefined; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-4">
-      <p className="text-3xl font-semibold text-white">{title}</p>
+    <div className="flex w-72 flex-col items-center gap-4">
+      <p className="text-3xl font-medium whitespace-nowrap text-white">{title}</p>
       {children}
-      {caption ? <p className="max-w-72 text-center text-2xl break-words text-white/80">{caption}</p> : null}
+      {caption ? <p className="max-w-72 text-center text-2xl break-words text-white/75">{caption}</p> : null}
     </div>
   )
 }
@@ -21,9 +21,9 @@ export function ShareQrPanel({ state }: { state: ShareState | null }) {
   if (!state?.url) return null
   const wifi = state.wifiQr
   return (
-    <section data-testid="share-qr" aria-label={SHARE_COPY.panelTitle} className="flex flex-col items-center gap-6">
+    <section data-testid="share-qr" aria-label={SHARE_COPY.panelTitle} className="flex flex-col items-center gap-7 rounded-[32px] bg-white/10 px-14 pt-8 pb-9">
       <h2 className="text-4xl font-semibold text-white">{SHARE_COPY.panelTitle}</h2>
-      <div className="flex items-start justify-center gap-16">
+      <div className="flex items-start justify-center gap-20">
         {wifi ? (
           <Step title={SHARE_COPY.stepWifi} caption={state.ssid}>
             <QrCode text={wifi} label={SHARE_COPY.wifiAlt(state.ssid)} testId="share-qr-wifi" className="size-72" />

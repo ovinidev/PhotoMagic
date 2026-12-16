@@ -14,16 +14,16 @@ export function RoundScreen({ session }: { session: EventSession }) {
   const [display] = useDisplayState()
   const framing = useFramingEditor(session)
   return (
-    <div className="grid w-full max-w-[1400px] items-start gap-5 px-4 py-4 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid w-full max-w-[1400px] items-start gap-4 px-4 pt-1 pb-4 sm:px-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <MontagePreview revision={session.previewRevision} overlay={framing.overlay} footer={framing.controls} />
         <GalleryPanel />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <section className="rounded-[var(--radius-card)] border border-line bg-bg-raised p-6">
+        <section className="panel p-5">
           <RoundControls session={session} />
         </section>
-        <section className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-bg-raised p-6">
+        <section className="flex flex-col gap-4 panel p-5">
           <TvStatus view={display} />
           <CameraStatusLine />
           <PrinterStatusLine />

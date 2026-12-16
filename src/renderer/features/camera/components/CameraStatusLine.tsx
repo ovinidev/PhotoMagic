@@ -1,3 +1,4 @@
+import { StatusDot } from '@renderer/shared/components/ui/status-dot'
 import { cn } from '@renderer/shared/utils/cn'
 import { CAMERA_COPY } from '../copy'
 import { useCameraStatus, type CameraStatusState } from '../hooks/useCameraStatus'
@@ -23,14 +24,13 @@ function describe(state: CameraStatusState): Line {
   }
 }
 
-const DOT = { ok: 'bg-ok', danger: 'bg-danger', neutral: 'bg-ink-soft/40' } as const
 
 /** Laptop: one line with the TV camera state (DESIGN §14, laptop tokens). */
 export function CameraStatusLine() {
   const line = describe(useCameraStatus())
   return (
     <div role="status" aria-live="polite" data-testid="camera-status" className="flex items-start gap-3">
-      <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', DOT[line.tone])} />
+      <StatusDot tone={line.tone} />
       <div>
         <p className={cn('font-medium', line.tone === 'danger' ? 'text-danger' : 'text-ink')}>{line.title}</p>
         {line.detail ? <p className="text-sm text-ink-soft tabular-nums">{line.detail}</p> : null}

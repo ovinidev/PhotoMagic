@@ -93,7 +93,7 @@ function SlotNumber({
       aria-label={label}
       data-testid={`field-${slot.id.replace(':', '-')}-${field}`}
       className={cn(
-        'h-8 w-full min-w-0 disabled:opacity-50 rounded-[6px] border border-line bg-bg-raised px-1.5 text-right text-[13px] text-ink tabular-nums',
+        'h-8 w-full min-w-0 disabled:opacity-50 rounded-[8px] border border-line bg-bg-raised px-1 text-right text-[13px] text-ink tabular-nums group-aria-selected:border-selection/40',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
       )}
       onFocus={onSelect}
@@ -150,13 +150,13 @@ export function SlotTable({
     <table className="w-full table-fixed border-separate border-spacing-x-1 border-spacing-y-1 text-[13px]" data-testid={cards ? 'slot-table' : 'box-table'}>
       <colgroup>
         <col className="w-[68px]" />
-        {cards ? <col className="w-[64px]" /> : null}
+        {cards ? <col className="w-[56px]" /> : null}
         {fields.map((field) => (
           <col key={field} />
         ))}
       </colgroup>
       <thead>
-        <tr className="text-left text-xs font-medium text-ink-soft">
+        <tr className="text-left text-[11px] font-medium text-ink-soft">
           <th scope="col" className="sr-only">
             {columns.slot}
           </th>
@@ -166,7 +166,7 @@ export function SlotTable({
             </th>
           ) : null}
           {fields.map((field) => (
-            <th key={field} scope="col" className="px-1 text-right font-medium">
+            <th key={field} scope="col" className="text-right font-medium">
               {columns[field]}
             </th>
           ))}
@@ -182,11 +182,11 @@ export function SlotTable({
           const blocked = !card || (!hidden && !allowed({ ...card, hidden: true }))
           const action = LAYOUT_COPY.visibility(LAYOUT_COPY.itemLabel(slot.id), hidden)
           return (
-            <tr key={slot.id} data-testid={`${cards ? 'slot' : 'box'}-row-${boxSlotId(slot.id)}`} aria-selected={selected} onPointerDown={hidden ? undefined : () => onSelect(slot.id)}>
+            <tr key={slot.id} data-testid={`${cards ? 'slot' : 'box'}-row-${boxSlotId(slot.id)}`} aria-selected={selected} className="group" onPointerDown={hidden ? undefined : () => onSelect(slot.id)}>
               <th
                 scope="row"
                 className={cn(
-                  'rounded-[6px] text-left text-xs font-medium whitespace-nowrap',
+                  'rounded-[8px] text-left text-xs font-medium whitespace-nowrap',
                   selected ? 'bg-selection text-white' : 'text-ink',
                 )}
               >
@@ -218,7 +218,7 @@ export function SlotTable({
                     onCommit({ ...slot, photo: value === 'none' ? null : (Number(value) as PhotoIndex) })
                   }}
                   className={cn(
-                    'h-8 w-full cursor-pointer disabled:opacity-50 rounded-[6px] border border-line bg-bg-raised px-1 text-[13px] text-ink',
+                    'h-8 w-full cursor-pointer disabled:opacity-50 rounded-[8px] border border-line bg-bg-raised px-1 text-[13px] text-ink group-aria-selected:border-selection/40',
                     'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
                   )}
                 >

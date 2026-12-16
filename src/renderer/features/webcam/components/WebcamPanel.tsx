@@ -19,7 +19,7 @@ function CameraSelector({ surface }: { surface: Surface }) {
 
   if (selection.status !== 'ready') return null
   const { devices, activeDeviceId, preferred } = selection.value
-  const labelClass = tv ? 'text-2xl font-semibold text-white' : 'text-xs font-medium text-ink-soft'
+  const labelClass = tv ? 'text-2xl font-semibold text-white' : 'eyebrow'
 
   if (devices.length >= 2) {
     const selectedId =
@@ -123,7 +123,7 @@ function Controls({ state, surface }: { state: WebcamState; surface: Surface }) 
     return <p className={tv ? 'text-2xl text-white/80' : 'text-sm text-ink-soft'}>{WEBCAM_COPY.empty}</p>
   }
 
-  const label = tv ? 'text-2xl font-semibold text-white' : 'text-xs font-medium text-ink-soft'
+  const label = tv ? 'text-2xl font-semibold text-white' : 'eyebrow'
   return (
     <div className={cn('flex flex-col', tv ? 'gap-8' : 'gap-4')}>
       {capabilities.whiteBalanceModes.length > 0 ? (

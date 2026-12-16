@@ -85,14 +85,14 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
 
   return (
     <>
-      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-bg-raised px-5 py-2.5">
         <div className="mr-auto">
           <h1 id={titleId} className="font-display text-2xl text-ink">
             {LAYOUT_COPY.title}
           </h1>
           <p className="text-xs text-ink-soft">{LAYOUT_COPY.subtitle}</p>
         </div>
-        <div role="radiogroup" aria-label={LAYOUT_COPY.editTarget} className="flex rounded-[var(--radius-field)] border border-line p-0.5">
+        <div role="radiogroup" aria-label={LAYOUT_COPY.editTarget} className="flex rounded-[var(--radius-field)] border border-line bg-bg p-0.5">
           {TARGETS.map((option) => (
             <button
               key={option}
@@ -101,9 +101,9 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
               aria-checked={target === option}
               onClick={() => pickTarget(option)}
               className={cn(
-                'h-7 min-w-16 cursor-pointer rounded-[6px] px-3 text-[13px] font-medium',
+                'h-7 min-w-16 cursor-pointer rounded-[8px] px-3 text-[13px] font-semibold',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-                target === option ? 'bg-primary text-primary-ink' : 'text-ink hover:bg-bg',
+                target === option ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:bg-bg-raised hover:text-ink',
               )}
             >
               {LAYOUT_COPY.targets[option]}
@@ -125,15 +125,19 @@ function EditorBody({ data, titleId, save, saveState }: { data: EditorData; titl
 
       <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3 p-3">
         <aside className="flex min-h-0 flex-col gap-2 overflow-auto">
-          <h2 className="px-1 text-xs font-semibold text-ink">{LAYOUT_COPY.cardsHeading} · {LAYOUT_COPY.roundCount(roundSize(slots))}</h2>
-          <SlotTable slots={slots} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
-          <h2 className="mt-2 px-1 text-xs font-semibold text-ink">{LAYOUT_COPY.boxesHeading}</h2>
-          <p className="px-1 text-xs text-ink-soft">{LAYOUT_COPY.boxesHint}</p>
-          <SlotTable cards={slots} variant="boxes" slots={boxItems} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
+          <div className="panel px-1.5 pt-2.5 pb-1.5">
+            <h2 className="eyebrow px-1.5">{LAYOUT_COPY.cardsHeading} · {LAYOUT_COPY.roundCount(roundSize(slots))}</h2>
+            <SlotTable slots={slots} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
+          </div>
+          <div className="panel px-1.5 pt-2.5 pb-1.5">
+            <h2 className="eyebrow px-1.5">{LAYOUT_COPY.boxesHeading}</h2>
+            <p className="mt-0.5 px-1.5 text-xs text-ink-soft">{LAYOUT_COPY.boxesHint}</p>
+            <SlotTable cards={slots} variant="boxes" slots={boxItems} selectedId={selectedId} registry={registry} onSelect={select} onCommit={commitSlot} />
+          </div>
           <p
             role="status"
             data-testid="layout-save-state"
-            className={cn('min-h-5 text-xs', saveState === 'error' || saveState === 'event-open' ? 'text-danger' : 'text-ink-soft')}
+            className={cn('min-h-5 px-2 text-xs', saveState === 'error' || saveState === 'event-open' ? 'text-danger' : 'text-ink-soft')}
           >
             {saveState === 'saving'
               ? LAYOUT_COPY.saving
@@ -231,7 +235,7 @@ export function LayoutEditor({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       )}
-      <footer className="flex justify-end gap-3 border-t border-line px-4 py-2">
+      <footer className="flex justify-end gap-3 border-t border-line bg-bg-raised px-5 py-2">
         {saveState === 'error' || saveState === 'event-open' ? (
           <>
             <Button size="sm" variant="ghost" onClick={onClose}>Fechar sem salvar</Button>

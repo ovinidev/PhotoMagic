@@ -1,4 +1,5 @@
 import { Button } from '@renderer/shared/components/ui/button'
+import { StatusDot } from '@renderer/shared/components/ui/status-dot'
 import { cn } from '@renderer/shared/utils/cn'
 import { TV_COPY } from '../copy'
 import type { DisplayStateView } from '../hooks/useDisplayState'
@@ -25,7 +26,6 @@ export function describeTv(view: DisplayStateView): View {
   }
 }
 
-const DOT = { ok: 'bg-ok', warning: 'bg-danger', danger: 'bg-danger', neutral: 'bg-ink-soft/40' } as const
 
 /**
  * Laptop: one line with the TV monitor and window state. `Iniciar evento` opens the TV; the only
@@ -35,7 +35,7 @@ export function TvStatus({ view }: { view: DisplayStateView }) {
   const line = describeTv(view)
   return (
     <div role="status" aria-live="polite" data-testid="tv-status" className="flex items-start gap-3">
-      <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', DOT[line.tone])} />
+      <StatusDot tone={line.tone === 'warning' ? 'danger' : line.tone} />
       <div>
         <p className={cn('font-medium', line.tone === 'danger' ? 'text-danger' : 'text-ink')}>{line.title}</p>
         <p className="text-sm text-ink-soft tabular-nums">{line.detail}</p>

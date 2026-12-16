@@ -565,12 +565,13 @@ They live in `src/renderer/index.css`, as variables, and Tailwind 4 reads them i
 
 | Laptop override | Value |
 | --- | --- |
-| `--bg` / `--bg-raised` | `#F7F4EF` / `#FFFDF9` (ivory paper) |
+| `--bg` / `--bg-raised` | `#F5F2EC` / `#FFFEFC` (ivory paper) |
 | `--ink` / `--primary` | `#141414` |
-| `--ink-soft` | `#7A756D` |
-| `--line` | `#E4DED4` |
-| `--ok` | `#141414` (status dots are black; errors stay `--danger`) |
-| `--radius-card` / `--radius-field` | 14 px / 10 px |
+| `--ink-soft` | `#635E57` |
+| `--line` | `#E3DDD3` |
+| `--ok` | `#2F7D4F` (ready dots are green; errors stay `--danger`) |
+| `--radius-card` / `--radius-field` | 18 px / 10 px |
+| `--panel-shadow` | One small, soft shadow under each card (none on the TV) |
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -590,17 +591,17 @@ They live in `src/renderer/index.css`, as variables, and Tailwind 4 reads them i
 
 No purple accent and no PilatePay burgundy. The brand color is the logo's black. The red exists so the editor remains recognizable to people who used the current app, and for errors.
 
-Inter, weights 400, 500 and 600, local files. On the laptop only, titles use a thin serif (`font-display`: Georgia, which ships with Windows, so it works offline with no download): the header's `Foto Mágica`, the event name, `Novo evento` and the editor title. Section and field labels use `eyebrow`: 11 px, weight 600, 0.22 em letter spacing, uppercase, `--ink-soft`. Count and clock numbers use tabular digits. The TV keeps Inter only.
+Inter, weights 400, 500 and 600, local files. On the laptop only, titles use a thin serif (`font-display`: Georgia, which ships with Windows, so it works offline with no download): the header's `Foto Mágica`, the event name, `Novo evento` and the editor title. Section and field labels use `eyebrow`: 13 px, weight 600, sentence case, `--ink`. Count and clock numbers use tabular digits. The TV keeps Inter only.
 
 ### Laptop
 
-Editorial ivory, for a photo studio that works weddings: no color, ivory paper and black ink. Background `--bg`, cards `--bg-raised`, 1 px `--line` border, 14 px radius on cards and 10 px on fields. Buttons use small spaced capitals (12 px, weight 600, 0.12 em); the primary is black with light text, the secondary is ghost with a `--line` border. The event name field is a single hairline under serif text. The slot colors of the editor (green 1, blue 2, yellow 3) and the red selection stay, because they carry meaning. Visible focus: 2 px `--ink` ring, 2 px offset.
+Editorial ivory, for a photo studio that works weddings: ivory paper and black ink, with color only where it carries meaning. Background `--bg`, cards `--bg-raised`, 1 px `--line` border, 18 px radius on cards and 10 px on fields. Every card and dialog uses the `panel` utility (border, radius, background, small shadow). Buttons use sentence case (14 px, weight 600); the primary is black with light text and turns light gray when disabled, the secondary is ghost with a light ink border. Equipment status uses one shared `StatusDot`: green ready, red problem, gray neutral. The event name field is a single hairline under serif text. The slot colors of the editor (green 1, blue 2, yellow 3) and the red selection stay, because they carry meaning. Visible focus: 2 px `--ink` ring, 2 px offset.
 
 At startup, until main says whether an event is open, the window shows the full logo centered. No branded header, so the logo is not shown twice: on the home screen the update status and the app version sit alone in the top-right corner; during an event a plain top row (no logo, no bar) shows the event name in serif on the left and, on the right, the update status, the version, the camera and printer alerts and `Encerrar evento`; there is no footer, so at 1280×800 no page scrolls vertically. The form's grid columns and the template fieldset have `min-width: 0`, so a long template file name is cut with an ellipsis and the preview and its buttons stay inside the card. The home screen centers the full logo, the name and the template file. Maximum width 1280 px: on wide windows (Tailwind `lg`) the form is two columns, the details (name, TV, `Iniciar evento`) on the left and the large sheet preview with the template file on the right; narrower, one column. Text, inputs and buttons are a step larger than the shadcn defaults (16 px labels, 48 px fields), and the app zoom (§3) grows everything with the window.
 
-During an event, wide laptop windows show the montage on the left and the round controls, equipment status, webcam settings and gallery on the right. Narrow windows stack them in the same order.
+During an event, wide laptop windows show the montage and the gallery on the left, and the round controls, equipment status and webcam settings on the right, each in its own card. The sheet preview is at most 42% of the window height, so at 1280×800 the screen of a printed round does not scroll. Narrow windows stack them in the same order.
 
-The editor is the exception to width: the 1844×1240 sheet scales to fit the window, with the numbers panel in a fixed 640 px column on the left (16 px text, 48 px fields): a table with one row per slot, in the same order as the current app (Image, Left, Top, Width, Height, Angle), so all the slots of the layout are visible at once, as in the current app's dialog.
+The editor is the exception to width: the 1844×1240 sheet scales to fit the window, with the numbers in a fixed 400 px column on the left (13 px text, 32 px fields), one `panel` card for the photos and one for the fixed gray boxes: each a table with one row per slot, in the same order as the current app (Image, Left, Top, Width, Height, Angle), so all the slots of the layout are visible at once, as in the current app's dialog.
 
 Empty, error and loading states exist on every laptop screen. Empty gallery: "Nenhuma montagem ainda". Template error: the dimensions read and the expected ones. Loading the file: the button shows waiting and does not fire twice.
 
@@ -622,7 +623,7 @@ The TV and laptop grids request thumbnails near the visible area and release the
 
 The webcam panel opens from the adjustments icon as a strong-glass sheet under the top bar, with the same controls as the laptop card. The gallery grid and the fullscreen view are rendered into `document.body`, because the bottom bar's `backdrop-filter` would make `position: fixed` relative to the bar.
 
-The print screen keeps the image of the last preview in the background, darkened. On top, an amber banner (`--warning`, dark ink) when the printer is not ready or the print failed; then the sheet preview (or the static print status) and the download QR codes. All the controls sit in one bottom bar, the same translucent bar as the shutter's, and never move between phases: `Menos`, the quantity and `Mais` on the first row; the main action (white circle) and the secondary one below (`Imprimir`/`Cancelar`, then `Nova rodada`/`Imprimir novamente`, or `Tentar novamente`/`Cancelar` after a failure). Each target is at least 64 px; the drawn circle may be larger. Label under the icon, in white. The operator runs the TV; the guests only watch.
+The print screen keeps the image of the last preview in the background, darkened. On top, an amber banner (`--warning`, dark ink) when the printer is not ready or the print failed; then the sheet preview (or the static print status) and the download QR codes. All the controls sit in one bottom bar, the same translucent bar as the shutter's, and never move between phases: `Menos`, the quantity and `Mais` on the first row; the main action (white circle) and the secondary one below (`Imprimir`/`Cancelar`, then `Nova rodada`/`Imprimir novamente`, or `Tentar novamente`/`Cancelar` after a failure). Each target is at least 64 px; the drawn circle may be larger. The icons are inline SVG line drawings (`TvIcon`), so they look the same on every machine. Label under the icon, in white. The two QR codes sit together in one light translucent panel, with no blur. The operator runs the TV; the guests only watch.
 
 ![Figure 9 — Reference: the current app's print screen; the controls now sit in the bottom bar](assets/briefing/image3.png)
 

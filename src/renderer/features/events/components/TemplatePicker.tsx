@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import type { TemplateInfo } from '@shared/ipc'
 import { SheetGuides, useFixedBoxes } from '@renderer/features/layout'
 import { useObjectUrl } from '@renderer/shared/hooks/useObjectUrl'
+import { buttonVariants } from '@renderer/shared/components/ui/button'
 import { cn } from '@renderer/shared/utils/cn'
 import { EVENTS_COPY } from '../copy'
 import type { ImportState, TemplatesView } from '../hooks/useTemplates'
@@ -61,13 +62,14 @@ export function TemplatePicker({
       <p className="min-w-0 truncate text-sm text-ink-soft" data-testid="template-file-name" title={template?.fileName}>
           {template ? `${template.fileName} · ${template.width} × ${template.height} px` : templates.status === 'ready' ? EVENTS_COPY.templateDefault : ''}
       </p>
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-3" data-testid="template-actions">
+      <div className="flex min-w-0 flex-wrap items-center gap-3" data-testid="template-actions">
         {actions}
         <label
           htmlFor={inputId}
           aria-disabled={loading}
           className={cn(
-            'inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-[var(--radius-field)] border border-line px-5 text-[12px] font-semibold tracking-[0.12em] text-ink uppercase hover:bg-bg',
+            buttonVariants({ variant: 'ghost' }),
+            'max-w-full',
             'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink',
             loading && 'pointer-events-none opacity-50',
           )}

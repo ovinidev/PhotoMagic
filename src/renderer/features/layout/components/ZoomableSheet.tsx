@@ -96,21 +96,22 @@ export function ZoomableSheet({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1">
-      <p className="text-right text-xs text-ink-soft">{LAYOUT_COPY.canvasZoomHint}</p>
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+      <p className="order-last px-2 text-right text-xs text-ink-soft">{LAYOUT_COPY.canvasZoomHint}</p>
       <div
         ref={viewportRef}
         data-testid="layout-viewport"
         data-zoom={zoom}
         aria-label={LAYOUT_COPY.canvasZoom}
-        className={`relative min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable] [scrollbar-width:thin] rounded-[var(--radius-field)] border border-line bg-bg ${zoom > CANVAS_ZOOM.min ? 'cursor-grab' : ''}`}
+        className={`panel relative min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable] [scrollbar-width:thin] ${zoom > CANVAS_ZOOM.min ? 'cursor-grab' : ''}`}
         onPointerDown={startPan}
         onPointerMove={movePan}
         onPointerUp={endPan}
         onPointerCancel={endPan}
       >
         <div
-          className="mx-auto box-content"
+          // Unmeasured, the padding must stay inside the 100%: a sideways scrollbar would shrink the first fit.
+          className={`mx-auto ${fit > 0 ? 'box-content' : 'box-border'}`}
           style={{ width: fit > 0 ? `${fit * zoom}px` : '100%', padding: `${PAD.top}px ${PAD.x}px ${PAD.bottom}px` }}
         >
           {children}
