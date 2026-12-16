@@ -130,4 +130,25 @@ describe('share service (DESIGN §17)', () => {
     expect(changes).toEqual([true, false])
     expect(service.state().firewallBlocked).toBe(false)
   })
+
+  it('clears the TV QR link while off and restores previously issued guest links when turned back on', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fotomagica-share-toggle-'))
+    await writeFile(join(dir, '21-45-08_1.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    const service = createShareService({ settings: settings(), interfaces: () => ({}), onChange: () => {} })
+    await service.start()
+
+    service.publish({ fileName: '21-45-08.jpg', photos: [{ index: 1, path: join(dir, '21-45-08_1.jpg') }] })
+    const originalUrl = service.state().url
+    expect(originalUrl).toBeTruthy()
+    expect((await fetch(`${originalUrl}/foto-1.jpg`)).status).toBe(200)
+
+    const offState = await service.setEnabled(false)
+    expect(offState).toMatchObject({ status: 'off', url: null, wifiQr: null })
+    await expect(fetch(`${originalUrl}/foto-1.jpg`)).rejects.toThrow()
+
+    const onState = await service.setEnabled(true)
+    expect(onState).toMatchObject({ status: 'running', url: originalUrl })
+    expect((await fetch(`${originalUrl}/foto-1.jpg`)).status).toBe(200)
+    await service.stop()
+  })
 })
