@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ShareState } from '@shared/ipc'
 import { Button } from '@renderer/shared/components/ui/button'
@@ -24,8 +24,8 @@ function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' |
  * follows the Windows Mobile Hotspot by itself, so the card only turns the guest QR on or off, says
  * whether it works on which Wi-Fi, and offers `Tentar de novo` (the same hotspot sync as at app start).
  * On the home screen it is one row (title, status, `Configurar`) so the page fits 1280×800 without
- * scrolling; `Configurar` opens a dialog portalled to `document.body`. The switch saves at once.
- * With an event open (`eventOpen`) it cannot be turned off, which would break the links guests already have.
+ * scrolling; `Configurar` opens a dialog portalled to `document.body`. The switch saves at once,
+ * except turning it off during an open event (`eventOpen`), which asks for confirmation first.
  */
 export function ShareSettingsCard({ eventOpen = false }: { eventOpen?: boolean }) {
   const [state, setState] = useShareState()
@@ -34,22 +34,34 @@ export function ShareSettingsCard({ eventOpen = false }: { eventOpen?: boolean }
   const [wanted, setWanted] = useState<boolean | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const [open, setOpen] = useState(false)
+  const [confirmOff, setConfirmOff] = useState(false)
   const panelTitleId = useId()
+  const confirmTitleId = useId()
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (confirmOff) {
+        setConfirmOff(false)
+      } else {
+        setOpen(false)
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, confirmOff])
+
+  useEffect(() => {
+    if (confirmOff) cancelRef.current?.focus()
+  }, [confirmOff])
 
   if (!state) return <p className="text-sm text-ink-soft">{SHARE_COPY.loading}</p>
 
-  const keptOn = eventOpen && state.status !== 'off'
-
   // While busy the controls stay enabled (a disabled control would drop the keyboard focus); clicks are ignored.
   const setEnabled = (enabled: boolean) => {
-    if (busy || (keptOn && !enabled)) return
+    if (busy) return
     setBusy('saving')
     setWanted(enabled)
     setSaveFailed(false)
@@ -61,6 +73,15 @@ export function ShareSettingsCard({ eventOpen = false }: { eventOpen?: boolean }
         setBusy(null)
         setWanted(null)
       })
+  }
+
+  const onToggle = (enabled: boolean) => {
+    if (busy) return
+    if (!enabled && eventOpen) {
+      setConfirmOff(true)
+      return
+    }
+    setEnabled(enabled)
   }
 
   const retry = () => {
@@ -128,10 +149,9 @@ export function ShareSettingsCard({ eventOpen = false }: { eventOpen?: boolean }
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">{C.description}</p>
                 <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
-                  <input type="checkbox" className="size-5 cursor-pointer accent-ink aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={busy !== null || keptOn} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
+                  <input type="checkbox" className="size-5 cursor-pointer accent-ink aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={busy !== null} checked={wanted ?? state.status !== 'off'} onChange={(event) => onToggle(event.target.checked)} />
                   {C.enabled}
                 </label>
-                {keptOn ? <p className="text-sm text-ink-soft">{C.keptOn}</p> : null}
                 <div className="mt-4">{status(false)}</div>
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
                   {now === 'firewall-blocked' ? (
@@ -145,6 +165,33 @@ export function ShareSettingsCard({ eventOpen = false }: { eventOpen?: boolean }
                     </Button>
                   ) : null}
                   <Button onClick={() => setOpen(false)}>{C.close}</Button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+      {open && confirmOff
+        ? createPortal(
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-6" onClick={(event) => event.target === event.currentTarget && setConfirmOff(false)}>
+              <div role="alertdialog" aria-modal="true" aria-labelledby={confirmTitleId} data-testid="share-disable-confirm" className="w-full max-w-md panel px-8 py-7 text-ink">
+                <h2 id={confirmTitleId} className="font-display text-2xl">
+                  {C.disableConfirmTitle}
+                </h2>
+                <p className="mt-2 text-sm text-ink-soft">{C.disableConfirmBody}</p>
+                <div className="mt-6 flex flex-wrap justify-end gap-3">
+                  <Button ref={cancelRef} onClick={() => setConfirmOff(false)}>
+                    {C.disableCancel}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setConfirmOff(false)
+                      setEnabled(false)
+                    }}
+                  >
+                    {C.disableConfirm}
+                  </Button>
                 </div>
               </div>
             </div>,

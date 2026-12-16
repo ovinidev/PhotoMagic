@@ -77,15 +77,36 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).toBeChecked()
   })
 
-  it('cannot be turned off during an event, which would break the links guests have', async () => {
-    const { api } = stubBridge({ share: { getState: () => Promise.resolve(RUNNING) } })
+  it('asks for confirmation before turning off during an active event and keeps it on when cancelled', async () => {
+    const { api } = stubBridge({ share: { getState: () => Promise.resolve(RUNNING), setEnabled: () => Promise.resolve(SHARE_OFF) } })
     render(<ShareSettingsCard eventOpen />)
     await screen.findByTestId('share-status')
     openDialog()
     fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
     expect(api.share.setEnabled).not.toHaveBeenCalled()
+    const confirm = screen.getByRole('alertdialog', { name: 'Desligar Foto no celular?' })
+    expect(confirm).toHaveTextContent(/convidados não vão conseguir baixar/)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(api.share.setEnabled).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).toBeChecked()
-    expect(screen.getByText(/Não dá para desligar durante o evento/)).toBeInTheDocument()
+    // Confirming turns it off.
+    fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar' }))
+    await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Desligado'))
+    expect(api.share.setEnabled).toHaveBeenCalledWith(false)
+    expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).not.toBeChecked()
+  })
+
+  it('turns on during an active event without asking for confirmation', async () => {
+    const { api } = stubBridge({ share: { getState: () => Promise.resolve(SHARE_OFF), setEnabled: () => Promise.resolve(RUNNING) } })
+    render(<ShareSettingsCard eventOpen />)
+    await screen.findByTestId('share-status')
+    openDialog()
+    fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent('Funcionando em Festa'))
+    expect(api.share.setEnabled).toHaveBeenCalledWith(true)
   })
 
   it('after a failed hotspot sync, the switch on then off ends on Desligado', async () => {
