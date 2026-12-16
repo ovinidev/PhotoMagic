@@ -83,4 +83,31 @@ describe('createHelperBridge', () => {
     })
     await expect(bridge.request({ action: 'list' })).rejects.toThrow('ENOENT')
   })
+
+  it('prioritizes print ahead of queued list polls and tracks isRunning state', async () => {
+    const helper = fakeHelper()
+    const bridge = createHelperBridge({ spawn: () => helper.process, timeoutMs: () => 1_000 })
+    expect(bridge.isRunning?.()).toBe(false)
+
+    const firstList = bridge.request({ action: 'list' })
+    expect(bridge.isRunning?.()).toBe(true)
+    const queuedPoll = bridge.request({ action: 'list' })
+    const print = bridge.request({ action: 'print', printer: 'DS-RX1', jpegPath: 'C:\\a.jpg', copies: 1, documentName: 'a' })
+
+    expect(helper.lines).toEqual([{ id: 1, action: 'list' }])
+    helper.answer({ id: 1, ok: true, printers: [] })
+    await firstList
+
+    // Print must jump ahead of the queued list poll.
+    expect(helper.lines[1]).toMatchObject({ id: 3, action: 'print' })
+    helper.answer({ id: 3, ok: true, page: { width: 615, height: 413 } })
+    await print
+
+    expect(helper.lines[2]).toEqual({ id: 2, action: 'list' })
+    helper.answer({ id: 2, ok: true, printers: [] })
+    await queuedPoll
+
+    bridge.dispose()
+    expect(bridge.isRunning?.()).toBe(false)
+  })
 })

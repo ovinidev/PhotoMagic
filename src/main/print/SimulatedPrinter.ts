@@ -36,7 +36,7 @@ export function createSimulatedPrinter({ dir, flags: initial }: { dir: string; f
         const count = (await readdir(dir)).filter((name) => name.endsWith('.json')).length
         const stem = `${String(count + 1).padStart(3, '0')}-${basename(ticket.jpegPath, '.jpg')}`
         await copyFile(ticket.jpegPath, join(dir, `${stem}.jpg`))
-        await writeFile(join(dir, `${stem}.json`), JSON.stringify(ticket, null, 2))
+        await writeFile(join(dir, `${stem}.json`), JSON.stringify({ jpegPath: ticket.jpegPath, copies: ticket.copies }, null, 2))
         return { ok: true }
       } catch (error) {
         return { ok: false, reason: 'failed', detail: error instanceof Error ? error.message : String(error) }

@@ -231,23 +231,27 @@ describe('printer diagnostics & matching', () => {
     }
   })
 
-  it.skipIf(process.platform !== 'win32')('serializes valid JSON arrays from real Windows PowerShell 5.1 dnp-helper.ps1', () => {
+  it.skipIf(process.platform !== 'win32')('serializes valid JSON arrays from real Windows PowerShell 5.1 dnp-helper.ps1 in fast and diagnostic modes', () => {
     const scriptPath = resolve(import.meta.dirname, 'dnp', 'dnp-helper.ps1')
     const stdout = execFileSync(
       'powershell.exe',
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
-      { input: '{"id":1,"action":"list"}\n', encoding: 'utf8', timeout: 20_000 },
+      { input: '{"id":1,"action":"list"}\n{"id":2,"action":"list","diagnostics":true}\n', encoding: 'utf8', timeout: 20_000 },
     )
-    const line = stdout.split(/\r?\n/).find((l) => l.startsWith('FMJ '))
-    expect(line).toBeDefined()
-    const envelope = parseResponseLine(line!)
-    expect(envelope?.id).toBe(1)
-    const parsed = listResponseSchema.parse(envelope?.payload)
-    expect(parsed.ok).toBe(true)
-    if (parsed.ok) {
-      expect(Array.isArray(parsed.printers)).toBe(true)
-      expect(Array.isArray(parsed.usbDevices)).toBe(true)
-      expect(Array.isArray(parsed.dnpDrivers)).toBe(true)
+    const lines = stdout.split(/\r?\n/).filter((l) => l.startsWith('FMJ '))
+    expect(lines).toHaveLength(2)
+
+    for (const [index, line] of lines.entries()) {
+      const envelope = parseResponseLine(line)
+      expect(envelope?.id).toBe(index + 1)
+      const parsed = listResponseSchema.parse(envelope?.payload)
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok) {
+        expect(Array.isArray(parsed.printers)).toBe(true)
+        expect(Array.isArray(parsed.usbDevices)).toBe(true)
+        expect(Array.isArray(parsed.dnpDrivers)).toBe(true)
+        expect(typeof parsed.durationMs).toBe('number')
+      }
     }
   }, 30_000)
 })

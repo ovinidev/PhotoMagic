@@ -179,7 +179,11 @@ describe('session', () => {
     const input = render.mock.calls.find(([, output]) => output.kind === 'montage')![0]
     expect(onSaved).toHaveBeenCalledWith(EVENT.folder, expect.objectContaining({ fileName: '21-45-08.jpg' }), input, expect.any(AbortSignal))
     expect(saveMontage).toHaveBeenCalledWith(EVENT.folder, new Uint8Array([9]), [[1, jpeg(1)], [2, jpeg(2)], [3, jpeg(3)]], expect.any(AbortSignal))
-    expect(print).toHaveBeenCalledWith({ jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg', copies: 2 })
+    expect(print).toHaveBeenCalledWith({
+      jpegPath: '/Desktop/Aniversário AJ/21-45-08.jpg',
+      copies: 2,
+      timings: { renderMs: expect.any(Number), saveMs: expect.any(Number) },
+    })
   })
 
   it('announces the real print steps in order: saving, sending, then printed (DESIGN §14)', async () => {

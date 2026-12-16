@@ -13,6 +13,8 @@ export type HelperProcess = {
 export type HelperBridge = {
   /** Sends one request; rejects on timeout or if the helper dies before answering. */
   request: (request: HelperRequest) => Promise<unknown>
+  /** True when the persistent helper process is already alive. */
+  isRunning?: () => boolean
   dispose: () => void
 }
 
@@ -97,9 +99,17 @@ export function createHelperBridge({ spawn, timeoutMs }: { spawn: () => HelperPr
   return {
     request: (request) =>
       new Promise((resolve, reject) => {
-        queue.push({ id: nextId++, request, resolve, reject })
+        const entry: Queued = { id: nextId++, request, resolve, reject }
+        if (request.action === 'print') {
+          const firstList = queue.findIndex((queued) => queued.request.action === 'list')
+          if (firstList >= 0) queue.splice(firstList, 0, entry)
+          else queue.push(entry)
+        } else {
+          queue.push(entry)
+        }
         pump()
       }),
+    isRunning: () => child !== null,
     dispose: () => stop(new Error('print helper stopped')),
   }
 }

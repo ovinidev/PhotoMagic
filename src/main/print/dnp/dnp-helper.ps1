@@ -149,40 +149,52 @@ function Get-UsbPrinterDevices {
   return ,$devices
 }
 
-function Invoke-List {
+function Invoke-List([bool]$diagnostics = $false) {
   $driverVersions = @{}
   $dnpDrivers = New-Object System.Collections.ArrayList
-  try {
-    foreach ($drv in (Get-CimInstance -ClassName Win32_PrinterDriver -ErrorAction Stop)) {
-      $rawName = if ($null -ne $drv.Name) { [string]$drv.Name } else { '' }
-      $shortName = ($rawName -split ',')[0].Trim()
-      $ver = if ($null -ne $drv.Version) { [string]$drv.Version } else { $null }
-      if ($shortName -and -not $driverVersions.ContainsKey($shortName)) { $driverVersions[$shortName] = $ver }
-      if ($shortName -match 'DNP|DS-RX1') {
-        [void]$dnpDrivers.Add(@{ name = $shortName; version = $ver })
-      }
-    }
-  } catch { }
-
   $cimByName = @{}
-  try {
-    foreach ($printer in (Get-CimInstance -ClassName Win32_Printer -ErrorAction Stop)) {
-      $drvName = if ($null -ne $printer.DriverName) { [string]$printer.DriverName } else { $null }
-      $portName = if ($null -ne $printer.PortName) { [string]$printer.PortName } else { $null }
-      $cimByName[$printer.Name] = @{
-        shareName = if ($printer.ShareName) { [string]$printer.ShareName } else { $null }
-        portName = $portName
-        portType = (Get-PortType $portName)
-        driverName = $drvName
-        driverVersion = if ($drvName -and $driverVersions.ContainsKey($drvName)) { $driverVersions[$drvName] } else { $null }
-        printProcessor = if ($printer.PrintProcessor) { [string]$printer.PrintProcessor } else { $null }
-        attributes = if ($null -ne $printer.Attributes) { [int]$printer.Attributes } else { $null }
-        workOffline = [bool]$printer.WorkOffline
-        isDefault = [bool]$printer.Default
-        location = if ($printer.Location) { [string]$printer.Location } else { $null }
-        comment = if ($printer.Comment) { [string]$printer.Comment } else { $null }
-        pnpDeviceId = if ($printer.PSObject.Properties['PNPDeviceID'] -and $printer.PNPDeviceID) { [string]$printer.PNPDeviceID } else { $null }
+
+  if ($diagnostics) {
+    try {
+      foreach ($drv in (Get-CimInstance -ClassName Win32_PrinterDriver -ErrorAction Stop)) {
+        $rawName = if ($null -ne $drv.Name) { [string]$drv.Name } else { '' }
+        $shortName = ($rawName -split ',')[0].Trim()
+        $ver = if ($null -ne $drv.Version) { [string]$drv.Version } else { $null }
+        if ($shortName -and -not $driverVersions.ContainsKey($shortName)) { $driverVersions[$shortName] = $ver }
+        if ($shortName -match 'DNP|DS-RX1') {
+          [void]$dnpDrivers.Add(@{ name = $shortName; version = $ver })
+        }
       }
+    } catch { }
+
+    try {
+      foreach ($printer in (Get-CimInstance -ClassName Win32_Printer -ErrorAction Stop)) {
+        $drvName = if ($null -ne $printer.DriverName) { [string]$printer.DriverName } else { $null }
+        $portName = if ($null -ne $printer.PortName) { [string]$printer.PortName } else { $null }
+        $cimByName[$printer.Name] = @{
+          shareName = if ($printer.ShareName) { [string]$printer.ShareName } else { $null }
+          portName = $portName
+          portType = (Get-PortType $portName)
+          driverName = $drvName
+          driverVersion = if ($drvName -and $driverVersions.ContainsKey($drvName)) { $driverVersions[$drvName] } else { $null }
+          printProcessor = if ($printer.PrintProcessor) { [string]$printer.PrintProcessor } else { $null }
+          attributes = if ($null -ne $printer.Attributes) { [int]$printer.Attributes } else { $null }
+          workOffline = [bool]$printer.WorkOffline
+          isDefault = [bool]$printer.Default
+          location = if ($printer.Location) { [string]$printer.Location } else { $null }
+          comment = if ($printer.Comment) { [string]$printer.Comment } else { $null }
+          pnpDeviceId = if ($printer.PSObject.Properties['PNPDeviceID'] -and $printer.PNPDeviceID) { [string]$printer.PNPDeviceID } else { $null }
+        }
+      }
+    } catch { }
+  }
+
+  $defaultQueueName = $null
+  try {
+    $def = $server.DefaultPrintQueue
+    if ($null -ne $def) {
+      $defaultQueueName = $def.FullName
+      $def.Dispose()
     }
   } catch { }
 
@@ -193,30 +205,59 @@ function Invoke-List {
     elseif ($cimByName.ContainsKey($queue.Name)) { $meta = $cimByName[$queue.Name] }
     $jobs = $null
     try { $jobs = [int]$queue.NumberOfJobs } catch { }
+    $attrs = $null
+    try { $attrs = [int]$queue.QueueAttributes } catch { }
+    $isDefault = if ($null -ne $meta) {
+      $meta.isDefault
+    } elseif ($null -ne $defaultQueueName) {
+      ($queue.FullName -eq $defaultQueueName) -or ($queue.Name -eq $defaultQueueName)
+    } else {
+      $false
+    }
+    if ($null -eq $meta -and $null -ne $attrs -and $isDefault) {
+      $attrs = $attrs -bor 0x4
+    }
+    $workOffline = if ($null -ne $meta) {
+      $meta.workOffline
+    } elseif ($null -ne $attrs) {
+      (($attrs -band 0x400) -ne 0)
+    } else {
+      $null
+    }
+    $driverName = if ($null -ne $meta) { $meta.driverName } else { try { if ($queue.QueueDriver) { [string]$queue.QueueDriver.Name } else { $null } } catch { $null } }
+    $portName = if ($null -ne $meta) { $meta.portName } else { try { if ($queue.QueuePort) { [string]$queue.QueuePort.Name } else { $null } } catch { $null } }
+    $printProcessor = if ($null -ne $meta) { $meta.printProcessor } else { try { if ($queue.QueuePrintProcessor) { [string]$queue.QueuePrintProcessor.Name } else { $null } } catch { $null } }
+    $shareName = if ($null -ne $meta) { $meta.shareName } else { if ($queue.ShareName) { [string]$queue.ShareName } else { $null } }
+    $location = if ($null -ne $meta) { $meta.location } else { if ($queue.Location) { [string]$queue.Location } else { $null } }
+    $comment = if ($null -ne $meta) { $meta.comment } else { if ($queue.Comment) { [string]$queue.Comment } else { $null } }
     [void]$printers.Add(@{
       name = $queue.FullName
       status = [int]$queue.QueueStatus
-      workOffline = if ($null -ne $meta) { $meta.workOffline } else { $null }
-      isDefault = if ($null -ne $meta) { $meta.isDefault } else { $null }
-      driverName = if ($null -ne $meta) { $meta.driverName } else { $null }
+      workOffline = $workOffline
+      isDefault = $isDefault
+      driverName = $driverName
       driverVersion = if ($null -ne $meta) { $meta.driverVersion } else { $null }
-      shareName = if ($null -ne $meta) { $meta.shareName } else { $null }
-      portName = if ($null -ne $meta) { $meta.portName } else { $null }
-      portType = if ($null -ne $meta) { $meta.portType } else { $null }
-      printProcessor = if ($null -ne $meta) { $meta.printProcessor } else { $null }
-      attributes = if ($null -ne $meta) { $meta.attributes } else { $null }
+      shareName = $shareName
+      portName = $portName
+      portType = if ($null -ne $meta) { $meta.portType } else { (Get-PortType $portName) }
+      printProcessor = $printProcessor
+      attributes = if ($null -ne $meta) { $meta.attributes } else { $attrs }
       queuedJobs = $jobs
-      location = if ($null -ne $meta) { $meta.location } else { $null }
-      comment = if ($null -ne $meta) { $meta.comment } else { $null }
+      location = $location
+      comment = $comment
       pnpDeviceId = if ($null -ne $meta) { $meta.pnpDeviceId } else { $null }
     })
     $queue.Dispose()
   }
+  $usbDevices = New-Object System.Collections.ArrayList
+  if ($diagnostics) {
+    foreach ($u in (Get-UsbPrinterDevices)) { [void]$usbDevices.Add($u) }
+  }
   return @{
     ok = $true
     printers = $printers
-    spoolerService = (Get-SpoolerService)
-    usbDevices = (Get-UsbPrinterDevices)
+    spoolerService = if ($diagnostics) { (Get-SpoolerService) } else { $null }
+    usbDevices = $usbDevices
     dnpDrivers = $dnpDrivers
   }
 }
@@ -293,7 +334,8 @@ function Wait-SpoolJob($queue, [string]$documentName, [int]$timeoutMs = 90000, [
   return @{ status = 'timeout' }
 }
 
-function Send-Job($queue, $request) {
+function Send-Job($queue, $request, [int]$queueMs = 0) {
+  $submitSw = [Diagnostics.Stopwatch]::StartNew()
   $image = [System.Drawing.Image]::FromFile($request.jpegPath)
   $document = New-Object System.Drawing.Printing.PrintDocument
   try {
@@ -328,9 +370,24 @@ function Send-Job($queue, $request) {
     } catch {
       return (Fail 'spool' $_.Exception.Message)
     }
+    $submitSw.Stop()
+    $spoolSubmitMs = [int]$submitSw.ElapsedMilliseconds
+
+    $waitSw = [Diagnostics.Stopwatch]::StartNew()
     $wait = Wait-SpoolJob $queue $request.documentName
+    $waitSw.Stop()
+    $spoolWaitMs = [int]$waitSw.ElapsedMilliseconds
     if ($wait.status -eq 'failed') { return (Fail 'spool' $wait.message) }
-    return @{ ok = $true; page = @{ width = $bounds.Width; height = $bounds.Height }; spoolWait = $wait.status }
+    return @{
+      ok = $true
+      page = @{ width = $bounds.Width; height = $bounds.Height }
+      spoolWait = $wait.status
+      timings = @{
+        queueMs = $queueMs
+        spoolSubmitMs = $spoolSubmitMs
+        spoolWaitMs = $spoolWaitMs
+      }
+    }
   } finally {
     $global:fmJobImage = $null
     $document.Dispose()
@@ -338,11 +395,31 @@ function Send-Job($queue, $request) {
   }
 }
 
+# Blocking PRINTER_STATUS bits matching spooler.ts (excluding serverUnknown 0x800000).
+$BLOCKING_STATUS_MASK = 0x1 -bor 0x2 -bor 0x4 -bor 0x8 -bor 0x10 -bor 0x40 -bor 0x80 -bor 0x800 -bor 0x1000 -bor 0x40000 -bor 0x100000 -bor 0x200000 -bor 0x400000
+
 function Invoke-Print($request) {
+  $queueSw = [Diagnostics.Stopwatch]::StartNew()
   $queue = Get-Queue $request.printer
   if (-not $queue) { return (Fail 'not-found' "queue not found: $($request.printer)") }
   try {
-    return (Send-Job $queue $request)
+    try { $queue.Refresh() } catch { }
+    $qStatus = [int]$queue.QueueStatus
+    $qAttrs = 0
+    try { $qAttrs = [int]$queue.QueueAttributes } catch { }
+    $workOffline = ($qAttrs -band 0x400) -ne 0
+    $serverUnknown = ($qStatus -band 0x800000) -ne 0
+    $queueSw.Stop()
+    if (-not $serverUnknown -and ($workOffline -or (($qStatus -band $BLOCKING_STATUS_MASK) -ne 0))) {
+      return @{
+        ok = $false
+        stage = 'blocked'
+        status = $qStatus
+        workOffline = $workOffline
+        message = "spooler queue blocked: status=0x$($qStatus.ToString('x')) workOffline=$workOffline"
+      }
+    }
+    return (Send-Job $queue $request ([int]$queueSw.ElapsedMilliseconds))
   } finally {
     $queue.Dispose()
   }
@@ -379,11 +456,15 @@ while ($true) {
   if ($null -eq $line) { break }
   if (-not $line.Trim()) { continue }
   $id = $null
+  $reqSw = [Diagnostics.Stopwatch]::StartNew()
   try {
     $request = ConvertFrom-Json -InputObject $line
     $id = $request.id
     switch ($request.action) {
-      'list' { $response = Invoke-List }
+      'list' {
+        $diag = ($null -ne $request.PSObject.Properties['diagnostics'] -and [bool]$request.diagnostics)
+        $response = Invoke-List $diag
+      }
       'capabilities' { $response = Invoke-Capabilities $request.printer }
       'print' { $response = Invoke-Print $request }
       'preferences' { $response = Invoke-Preferences $request.printer }
@@ -392,10 +473,12 @@ while ($true) {
   } catch {
     $response = Fail 'exception' $_.Exception.Message
   }
+  $reqSw.Stop()
   # A stray value written by a .NET call would turn the answer into an array; the answer is the last item.
   if ($response -is [array]) { $response = $response[-1] }
   if ($null -ne $id) {
     $response['id'] = [int]$id
+    $response['durationMs'] = [int]$reqSw.ElapsedMilliseconds
     Write-Response $response
   }
 }
