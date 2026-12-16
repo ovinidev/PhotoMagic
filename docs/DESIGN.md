@@ -601,7 +601,7 @@ At startup, until main says whether an event is open, the window shows the full 
 
 During an event, wide laptop windows show the montage and the gallery on the left, and the round controls, equipment status and webcam settings on the right, each in its own card. The sheet preview is at most 42% of the window height, so at 1280×800 the screen of a printed round does not scroll. Narrow windows stack them in the same order.
 
-The editor is the exception to width: the 1844×1240 sheet scales to fit the window, with the numbers panel in a fixed 640 px column on the left (16 px text, 48 px fields): a table with one row per slot, in the same order as the current app (Image, Left, Top, Width, Height, Angle), so all the slots of the layout are visible at once, as in the current app's dialog.
+The editor is the exception to width: the 1844×1240 sheet scales to fit the window, with the numbers in a fixed 400 px column on the left (13 px text, 32 px fields), one `panel` card for the photos and one for the fixed gray boxes: each a table with one row per slot, in the same order as the current app (Image, Left, Top, Width, Height, Angle), so all the slots of the layout are visible at once, as in the current app's dialog.
 
 Empty, error and loading states exist on every laptop screen. Empty gallery: "Nenhuma montagem ainda". Template error: the dimensions read and the expected ones. Loading the file: the button shows waiting and does not fire twice.
 
