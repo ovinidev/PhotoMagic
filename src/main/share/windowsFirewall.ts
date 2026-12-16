@@ -35,6 +35,18 @@ function Test-PortMatch([string]$ports, [int]$target) {
   }
   return $false
 }
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$mySids = @($identity.User.Value) + @($identity.Groups | ForEach-Object { $_.Value })
+# A rule can be scoped to other accounts (Codex's sandbox block rule) or to a Store app: it never applies to this app.
+function Test-RuleApplies($r) {
+  if (-not [string]::IsNullOrWhiteSpace($r.LocalAppPackageId)) { return $false }
+  if ([string]::IsNullOrWhiteSpace($r.LocalUserAuthorizedList)) { return $true }
+  $sd = New-Object Security.AccessControl.RawSecurityDescriptor($r.LocalUserAuthorizedList)
+  foreach ($ace in $sd.DiscretionaryAcl) {
+    if ($mySids -contains $ace.SecurityIdentifier.Value) { return ([string]$ace.AceQualifier -eq 'AccessAllowed') }
+  }
+  return $false
+}
 function Test-ProfileBlocked([int]$profileBit) {
   if (-not $fw.FirewallEnabled($profileBit)) { return $false }
   $hasAllow = $fw.DefaultInboundAction($profileBit) -eq 1
@@ -44,6 +56,7 @@ function Test-ProfileBlocked([int]$profileBit) {
     if ($r.Protocol -ne 6 -and $r.Protocol -ne 256) { continue }
     if (-not [string]::IsNullOrWhiteSpace($r.ServiceName)) { continue }
     if (-not (Test-PortMatch $r.LocalPorts $port)) { continue }
+    if (-not (Test-RuleApplies $r)) { continue }
     if (-not [string]::IsNullOrWhiteSpace($r.ApplicationName)) {
       if ([string]::IsNullOrWhiteSpace($appPath)) { continue }
       $expanded = [System.Environment]::ExpandEnvironmentVariables($r.ApplicationName)
