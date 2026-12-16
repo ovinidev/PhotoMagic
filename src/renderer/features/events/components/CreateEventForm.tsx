@@ -16,13 +16,16 @@ import { TemplatePicker } from './TemplatePicker'
  * `onEditLayout` opens the slot editor (PRD §5, "Slot editor, optional"): right after a template is
  * accepted, and from the button below the template. The home page owns the editor. `footer` is a
  * slot under `Iniciar evento` (the home page puts the photo-download row there, DESIGN §17).
+ * `eventOpen`: the operator came home during an event, so everything that would create another event
+ * or change the template and layout is disabled, with the reason (PRD §4.5).
  */
 export function CreateEventForm({
   onEditLayout,
   logo,
   footer,
   layoutRevision,
-}: { onEditLayout?: () => void; logo?: ReactNode; footer?: ReactNode; layoutRevision?: number } = {}) {
+  eventOpen = false,
+}: { onEditLayout?: () => void; logo?: ReactNode; footer?: ReactNode; layoutRevision?: number; eventOpen?: boolean } = {}) {
   const nameId = useId()
   const nameHintId = useId()
   const [name, setName] = useState('')
@@ -40,11 +43,12 @@ export function CreateEventForm({
   // No template is fine: the sheet is plain white with the standard boxes (PRD §6.1). A rejected file
   // blocks the start only when no valid template is already loaded; otherwise the valid template stays usable.
   const rejectedWithoutTemplate = importState.status === 'rejected' && template === null
-  const canImport = templates.status === 'ready' && importState.status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
+  const canImport = !eventOpen && templates.status === 'ready' && importState.status !== 'loading' && !rejectedWithoutTemplate && tvReady && !pending
   const canStart = nameCheck.ok && canImport
   // Why `Importar evento` is disabled, so the operator always sees why it cannot be clicked.
-  const importBlocked =
-    pending || templates.status !== 'ready' || importState.status === 'loading'
+  const importBlocked = eventOpen
+    ? 'eventOpen'
+    : pending || templates.status !== 'ready' || importState.status === 'loading'
       ? null
       : rejectedWithoutTemplate
         ? 'template'
@@ -52,8 +56,9 @@ export function CreateEventForm({
           ? 'tv'
           : null
   // Why `Iniciar evento` is disabled, so the operator never faces a grey button without a reason.
-  const blocked =
-    pending || templates.status !== 'ready' || importState.status === 'loading'
+  const blocked = eventOpen
+    ? 'eventOpen'
+    : pending || templates.status !== 'ready' || importState.status === 'loading'
       ? null
       : !nameCheck.ok
         ? nameCheck.reason === 'empty'
@@ -120,6 +125,7 @@ export function CreateEventForm({
           <input
             id={nameId}
             value={name}
+            disabled={eventOpen}
             maxLength={200}
             autoComplete="off"
             placeholder={EVENTS_COPY.namePlaceholder}
@@ -129,7 +135,7 @@ export function CreateEventForm({
             className={cn(
               // Editorial field: a single hairline under serif text, like a printed invitation.
               'font-display min-h-12 border-0 border-b bg-transparent px-0 text-2xl text-ink placeholder:text-ink-soft/50',
-              'focus-visible:border-ink focus-visible:outline-none',
+              'focus-visible:border-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
               showNameError ? 'border-danger' : 'border-ink/25',
             )}
           />
@@ -185,9 +191,10 @@ export function CreateEventForm({
           template={template}
           importState={importState}
           layoutRevision={layoutRevision}
+          disabled={eventOpen}
           actions={
             onEditLayout ? (
-              <Button variant="ghost" className="h-auto min-w-0 max-w-full whitespace-normal text-left" onClick={() => onEditLayout()}>
+              <Button variant="ghost" className="h-auto min-w-0 max-w-full whitespace-normal text-left" disabled={eventOpen} onClick={() => onEditLayout()}>
                 {EVENTS_COPY.editLayout}
               </Button>
             ) : null

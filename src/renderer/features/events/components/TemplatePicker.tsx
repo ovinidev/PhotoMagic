@@ -22,6 +22,7 @@ export function TemplatePicker({
   onFile,
   actions,
   layoutRevision,
+  disabled = false,
 }: {
   templates: TemplatesView
   template: TemplateInfo | null
@@ -31,11 +32,14 @@ export function TemplatePicker({
   actions?: ReactNode
   /** Bumped by the home page when the slot editor closes, so the preview shows the boxes just saved. */
   layoutRevision?: number | undefined
+  /** No new template file, e.g. while an event is open. */
+  disabled?: boolean
 }) {
   const inputId = useId()
   const url = useObjectUrl(template?.preview ?? null)
   const error = rejection(importState)
   const loading = importState.status === 'loading'
+  const locked = loading || disabled
   // Where the photos go on this template (the fixed gray boxes), drawn over the preview (DESIGN §6).
   const boxes = useFixedBoxes(`${layoutRevision ?? 0}:${template?.fileName ?? ''}:${template?.preview.length ?? 0}`)
 
@@ -66,12 +70,12 @@ export function TemplatePicker({
         {actions}
         <label
           htmlFor={inputId}
-          aria-disabled={loading}
+          aria-disabled={locked}
           className={cn(
             buttonVariants({ variant: 'ghost' }),
             'max-w-full',
             'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink',
-            loading && 'pointer-events-none opacity-50',
+            locked && 'pointer-events-none opacity-50',
           )}
         >
           {loading ? EVENTS_COPY.templateLoading : template ? EVENTS_COPY.templateReplace : EVENTS_COPY.templateImport}
@@ -81,7 +85,7 @@ export function TemplatePicker({
             accept="image/png,image/jpeg"
             data-testid="template-input"
             className="sr-only"
-            disabled={loading}
+            disabled={locked}
             onChange={(event) => {
               const file = event.target.files?.[0]
               // Reset so picking the same file again still fires `change`.

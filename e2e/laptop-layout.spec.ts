@@ -82,6 +82,9 @@ test.describe('laptop layout fits the window', () => {
       await expectNoVerticalScroll(operatorWindow)
       await startEvent(app, operatorWindow, { name: 'Festa' })
       expect(await operatorWindow.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true)
+      await operatorWindow.getByRole('button', { name: 'Voltar ao início' }).click()
+      await expect(operatorWindow.getByRole('button', { name: 'Continuar evento' })).toBeVisible()
+      await expectNoVerticalScroll(operatorWindow)
     })
   })
 

@@ -16,6 +16,9 @@ export const SESSION_COPY = {
     return match ? `Foto impressa às ${match[1]}:${match[2]}. Inicie uma nova rodada na TV.` : 'Foto impressa. Inicie uma nova rodada na TV.'
   },
   qrLive: 'QR no ar na TV.',
+  /** Laptop only: shows the home screen while the event goes on. */
+  goHome: 'Voltar ao início',
+  continueEvent: 'Continuar evento',
   end: 'Encerrar evento',
   ending: 'Encerrando…',
   endError: 'Não foi possível encerrar o evento. Tente de novo.',

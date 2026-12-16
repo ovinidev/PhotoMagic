@@ -77,6 +77,17 @@ describe('ShareSettingsCard (DESIGN §17)', () => {
     expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).toBeChecked()
   })
 
+  it('cannot be turned off during an event, which would break the links guests have', async () => {
+    const { api } = stubBridge({ share: { getState: () => Promise.resolve(RUNNING) } })
+    render(<ShareSettingsCard eventOpen />)
+    await screen.findByTestId('share-status')
+    openDialog()
+    fireEvent.click(screen.getByLabelText('Mostrar QR code para baixar a foto'))
+    expect(api.share.setEnabled).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Mostrar QR code para baixar a foto')).toBeChecked()
+    expect(screen.getByText(/Não dá para desligar durante o evento/)).toBeInTheDocument()
+  })
+
   it('after a failed hotspot sync, the switch on then off ends on Desligado', async () => {
     stubBridge({ share: { getState: () => Promise.resolve({ ...SHARE_OFF, hotspotFailed: true }) } })
     render(<ShareSettingsCard />)

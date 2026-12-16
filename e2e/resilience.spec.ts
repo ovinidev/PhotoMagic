@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from './fixtures'
 import { TV_TITLE, listWindows, setDisplays, tvPlacement } from './tv'
-import { PHOTO_TIMEOUT, fillEvent, setSimulatedPrinter, startEvent, takePhotos } from './event'
+import { PHOTO_TIMEOUT, PRINT_TIMEOUT, fillEvent, montagesIn, setSimulatedPrinter, simulatedTickets, startEvent, takePhotos } from './event'
 
 test.describe('resilience', () => {
   test('keeps the offline warning between the TV bar and the countdown', async ({ app, operatorWindow }) => {
@@ -48,6 +48,44 @@ test.describe('resilience', () => {
     await expect(tv.getByTestId('camera-view')).toHaveAttribute('data-camera-state', 'live')
     await tv.getByRole('button', { name: 'Tirar foto' }).click()
     await expect(tv.getByTestId('print-screen')).toBeVisible({ timeout: PHOTO_TIMEOUT })
+  })
+
+  test('RF16 going home keeps the countdown, the round and the print going, and Continuar evento returns to the event', async ({ app, operatorWindow, dirs }) => {
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
+    const folder = join(dirs.desktop, 'Foto mágica', 'Festa')
+    const goHome = operatorWindow.getByRole('button', { name: 'Voltar ao início' })
+    const resume = operatorWindow.getByRole('button', { name: 'Continuar evento' })
+    await takePhotos(tv, 1)
+
+    // Leaves during the countdown of photo 2.
+    await tv.getByRole('radio', { name: '5 s' }).click()
+    await tv.getByRole('button', { name: 'Tirar foto' }).click()
+    await expect(tv.getByTestId('countdown')).toBeVisible()
+    await goHome.click()
+    await expect(operatorWindow.getByRole('heading', { name: 'Novo evento' })).toBeVisible()
+    await expect(operatorWindow.getByRole('button', { name: 'Iniciar evento' })).toBeDisabled()
+    await expect(operatorWindow.getByRole('button', { name: 'Importar evento' })).toBeDisabled()
+    await expect(tv.getByTestId('photo-counter')).toHaveText('3/3', { timeout: 5_000 + PHOTO_TIMEOUT })
+    await resume.click()
+    await expect(operatorWindow.getByTestId('round-status')).toHaveText('Foto 3/3')
+
+    // Leaves while the sheet prints.
+    await tv.getByRole('button', { name: 'Tirar foto' }).click()
+    await expect(tv.getByTestId('print-screen')).toBeVisible({ timeout: 5_000 + PHOTO_TIMEOUT })
+    await setSimulatedPrinter(app, { delayMs: 1_500 })
+    await tv.getByRole('button', { name: 'Imprimir' }).click()
+    await goHome.click()
+    await expect(resume).toBeVisible()
+    await expect.poll(async () => (await simulatedTickets(dirs.userData)).length, { timeout: PRINT_TIMEOUT }).toBe(1)
+    expect(montagesIn(folder)).toHaveLength(1)
+    await resume.click()
+    await expect(operatorWindow.getByTestId('event-title')).toHaveText('Festa')
+
+    await operatorWindow.getByRole('button', { name: 'Encerrar evento' }).click()
+    await operatorWindow.getByRole('alertdialog').getByRole('button', { name: 'Encerrar evento' }).click()
+    await expect(operatorWindow.getByRole('heading', { name: 'Novo evento' })).toBeVisible()
+    await expect(resume).toHaveCount(0)
+    expect(montagesIn(folder)).toHaveLength(1)
   })
 
   test('RF16 Encerrar evento closes the TV, forgets the round and returns to the home screen', async ({ app, operatorWindow, dirs }) => {

@@ -25,8 +25,9 @@ function health(state: ShareState): 'working' | 'off' | 'failed' | 'port-busy' |
  * whether it works on which Wi-Fi, and offers `Tentar de novo` (the same hotspot sync as at app start).
  * On the home screen it is one row (title, status, `Configurar`) so the page fits 1280×800 without
  * scrolling; `Configurar` opens a dialog portalled to `document.body`. The switch saves at once.
+ * With an event open (`eventOpen`) it cannot be turned off, which would break the links guests already have.
  */
-export function ShareSettingsCard() {
+export function ShareSettingsCard({ eventOpen = false }: { eventOpen?: boolean }) {
   const [state, setState] = useShareState()
   const [busy, setBusy] = useState<'saving' | 'retrying' | 'firewall' | null>(null)
   // The switch follows the click at once; main's state takes over when the save answers.
@@ -44,9 +45,11 @@ export function ShareSettingsCard() {
 
   if (!state) return <p className="text-sm text-ink-soft">{SHARE_COPY.loading}</p>
 
+  const keptOn = eventOpen && state.status !== 'off'
+
   // While busy the controls stay enabled (a disabled control would drop the keyboard focus); clicks are ignored.
   const setEnabled = (enabled: boolean) => {
-    if (busy) return
+    if (busy || (keptOn && !enabled)) return
     setBusy('saving')
     setWanted(enabled)
     setSaveFailed(false)
@@ -125,9 +128,10 @@ export function ShareSettingsCard() {
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">{C.description}</p>
                 <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
-                  <input type="checkbox" className="size-5 cursor-pointer accent-ink aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={busy !== null} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
+                  <input type="checkbox" className="size-5 cursor-pointer accent-ink aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={busy !== null || keptOn} checked={wanted ?? state.status !== 'off'} onChange={(event) => setEnabled(event.target.checked)} />
                   {C.enabled}
                 </label>
+                {keptOn ? <p className="text-sm text-ink-soft">{C.keptOn}</p> : null}
                 <div className="mt-4">{status(false)}</div>
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
                   {now === 'firewall-blocked' ? (
