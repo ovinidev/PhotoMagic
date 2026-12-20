@@ -13,7 +13,7 @@ import { enableShare, shareE2E } from './share'
 const PREFIX = process.env['FOTOMAGICA_EVIDENCE'] ?? ''
 
 /** The attract screen's idle time (`ATTRACT_IDLE_MS`), skipped with Playwright's fake clock. */
-const IDLE_MS = 45_000
+const IDLE_MS = 25_000
 
 /** How long the simulated printer holds the job, so the `Imprimindo…` line can be captured. */
 const HOLD_MS = 2_000

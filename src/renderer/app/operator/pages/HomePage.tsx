@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import logoUrl from '@brand/logo.png'
+import { AttractSettingsRow } from '@renderer/features/attract'
 import { CreateEventForm } from '@renderer/features/events'
 import { LayoutEditor } from '@renderer/features/layout'
 import { PrinterSettingsCard } from '@renderer/features/print'
@@ -22,6 +23,7 @@ export function HomePage({ eventOpen = false }: { eventOpen?: boolean }) {
           <div className="divide-y divide-line rounded-[var(--radius-field)] border border-line bg-bg/50">
             <PrinterSettingsCard />
             <ShareSettingsCard eventOpen={eventOpen} />
+            <AttractSettingsRow />
           </div>
         } />
       {editing ? <LayoutEditor

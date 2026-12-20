@@ -6,7 +6,7 @@ import { expect, test } from './fixtures'
 import { PRINT_TIMEOUT, startEvent, takePhotos } from './event'
 
 /** The attract screen's idle time (`ATTRACT_IDLE_MS`), skipped with Playwright's fake clock. */
-const IDLE_MS = 45_000
+const IDLE_MS = 25_000
 
 /** Fakes the TV's timers from now on and touches the screen, so the idle count restarts on the fake clock. */
 async function fakeIdleClock(tv: Page): Promise<void> {
@@ -49,6 +49,15 @@ test.describe('attract screen', () => {
     await expect(tv.getByTestId('attract-screen')).toBeVisible()
     await expect(tv.getByTestId('attract-slide')).toHaveCount(1)
     await expect(tv.getByAltText('Montagem recente do evento')).toBeVisible()
+  })
+
+  test('DESIGN §14 Ilimitado on the laptop home screen keeps the TV on the camera', async ({ app, operatorWindow }) => {
+    await operatorWindow.getByLabel('Tela de descanso').selectOption('null')
+    const tv = await startEvent(app, operatorWindow, { name: 'Festa', template: null })
+    await fakeIdleClock(tv)
+    await goIdle(tv)
+    await expect(tv.getByTestId('camera-view')).toBeVisible()
+    await expect(tv.getByTestId('attract-screen')).toHaveCount(0)
   })
 
   test('DESIGN §14 a round in progress never shows the attract screen', async ({ app, operatorWindow }) => {

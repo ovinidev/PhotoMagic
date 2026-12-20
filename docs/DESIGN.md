@@ -642,7 +642,7 @@ A logo mark, the symbol only, may sit in the corner of the print screen, outside
 
 ### Attract screen
 
-When a fresh round (nothing taken yet) sits on the camera screen for 45 s with no touch or key on the TV (`ATTRACT_IDLE_MS`), the TV shows the attract screen over the camera, which keeps running underneath. It lives in `src/renderer/features/attract` and is TV-only presentation: main is not told and the round does not change.
+When a fresh round (nothing taken yet) sits on the camera screen with no touch or key on the TV for the time picked on the laptop home screen (`Tela de descanso`: 10, 15, 25 s or `Ilimitado`, which never shows it; default 25 s, `ATTRACT_IDLE_MS`; kept in localStorage), the TV shows the attract screen over the camera, which keeps running underneath. It lives in `src/renderer/features/attract` and is TV-only presentation: main is not told and the round does not change.
 
 - Background: the event's newest montages, taken from the gallery list (`gallery:list`) and loaded as the 480 px gallery thumbnails, at most 12 (`ATTRACT_PHOTO_LIMIT`). One montage at a time, centered over a blurred copy of itself; every 6 s the next one replaces it at once, with no fade and no zoom. Only the current thumbnail is mounted
 - With no montage yet (or while the list loads), the full logo on the light paper. This is not the live image, so the logo rule above does not apply

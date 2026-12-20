@@ -3,6 +3,7 @@ import logoUrl from '@brand/logo.png'
 import { useGallery, useGalleryImage } from '@renderer/features/gallery'
 import { ATTRACT_COPY } from '../copy'
 import { useAttractIdle } from '../hooks/useAttractIdle'
+import { useAttractIdleSetting } from '../hooks/useAttractIdleSetting'
 import { ATTRACT_SLIDE_MS, nextSlide, recentSlides } from '../utils/slides'
 
 /** One montage, as its 480 px gallery thumbnail. The same object URL also paints the blurred backdrop. */
@@ -54,7 +55,8 @@ function AttractBrand() {
  * as it was. Main is not told; this is TV-only presentation.
  */
 export function AttractScreen({ active }: { active: boolean }) {
-  const { showing, dismiss } = useAttractIdle(active)
+  const [idleMs] = useAttractIdleSetting()
+  const { showing, dismiss } = useAttractIdle(active, idleMs)
   // Laptop shutter triggers capture on the TV: dismiss attract so countdown/capture is not hidden.
   useEffect(() => {
     if (!active) return

@@ -9,7 +9,7 @@ export const ATTRACT_PHOTO_LIMIT = 12
 export const ATTRACT_SLIDE_MS = 6_000
 
 /** A fresh round left untouched this long on the TV shows the attract screen. */
-export const ATTRACT_IDLE_MS = 45_000
+export const ATTRACT_IDLE_MS = 25_000
 
 /** The newest `limit` names of a newest-first gallery list. */
 export function recentSlides(fileNames: readonly string[], limit = ATTRACT_PHOTO_LIMIT): string[] {
