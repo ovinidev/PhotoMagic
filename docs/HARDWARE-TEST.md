@@ -24,7 +24,7 @@ For Vinicius, on the Windows 10/11 notebook. CI never runs the PowerShell print 
 
 ### TV
 
-- Samsung TV connected as a **second display, in portrait (1080×1920)**, Windows display mode "Extend". The app picks the non-primary portrait monitor closest to 9:16; the monitor index is never hardcoded (`src/shared/displays.ts`). The notebook screen stays primary.
+- Samsung TV connected as a **second display, in portrait (1080×1920)**, Windows display mode "Extend". The app picks the non-primary portrait monitor closest to 9:16, or the TV when it is the only monitor (laptop lid closed; set "When I close the lid" to "Do nothing" in Windows, or the notebook sleeps); the monitor index is never hardcoded (`src/shared/displays.ts`). The notebook screen stays primary.
 - Touch: in Windows "Tablet PC Settings" → "Setup", map touch input to the TV.
 
 ### Template
@@ -55,6 +55,7 @@ Write down pass or fail, and what you saw, for each one.
 | 10 | Pause the queue in Windows, then `Imprimir` | `A fila da impressora está pausada no Windows`, nothing stuck in the queue. Resume it |
 | 11 | Unplug the MX Brio mid-round, plug it back | The round stays. The TV still responds to touch |
 | 12 | Unplug the TV HDMI mid-event, plug it back | Laptop says the TV was disconnected. The TV window comes back on the TV by itself, round kept |
+| 12b | In Windows, set closing the lid to `Do nothing` (plugged in). Close the lid mid-event, open it, then close it again, reopen the app with the lid closed and start an event from the TV | The camera stays on the TV in front, round kept. With the lid closed the app opens on the TV and `Iniciar evento` opens the camera there |
 | 13 | Hold two fingers still on the TV for 2 s, outside the sheet preview (fingers on the photos are a pinch and never close the TV) | Hint `Continue segurando com dois dedos para fechar a tela`, then the TV window hides. Laptop `Tela da TV fechada` → `Abrir TV` brings it back |
 | 13b | During a round, tap the small mark at the top right of the camera screen; then, on the TV print screen, pinch, twist and drag one photo with two fingers | The mark takes the photo like the white shutter (not while the webcam panel is open). The photo zooms, turns and moves in its box, the laptop preview follows, the TV does not close |
 | 14 | Delete `Desktop\Teste 1` during the event, then print a round | Printed, and the folder is recreated with the JPG (fixed on this branch, [REVIEW.md](REVIEW.md) §2) |
@@ -121,7 +122,8 @@ A cheap travel router works with no internet uplink. Its DHCP is enough.
 | P5 | `Nova rodada` | The QR codes leave the TV. The old link still opens on the phone |
 | P6 | `Encerrar evento`, then reload the page on the phone | `Não encontrado` |
 | P7 | Turn the hotspot off in Windows and click `Configurar` → `Tentar de novo` | It turns the hotspot back on and says `Funcionando em <hotspot name>`; if Windows refuses, it says to turn the Mobile Hotspot on and click `Tentar de novo` |
-| P7b | With sharing working, turn the hotspot off in Windows and wait 5 s, then turn it on again | The row says `Não está funcionando`, then `Funcionando em <hotspot name>` again within about 10 s, with no click |
+| P7b | With sharing working, turn the hotspot off in Windows and wait | The row says `Não está funcionando`, then `Funcionando em <hotspot name>` again within about 40 s, with no click: the app turns the hotspot back on |
+| P7d | With sharing working, leave it 15 minutes with no phone connected, then scan both QR codes | The hotspot is still on and both QR codes work |
 | P7c | Close the app, turn the hotspot off, open the app | The app turns the hotspot on and the row reaches `Funcionando em <hotspot name>` |
 | P8 | With an event open, look at the bottom of the laptop | `Galeria do evento no celular` and `Wi-Fi da festa` QR codes, fully visible at 1280×800 |
 | P9 | Scan the gallery QR after two prints and tap `Abrir foto` | `Fotos da festa <name>` lists the available originals by round. The link opens the full-size original. On iPhone, touch and hold it to save it to Photos. `Baixar arquivo` downloads the JPEG |

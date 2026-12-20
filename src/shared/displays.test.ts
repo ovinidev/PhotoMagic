@@ -29,9 +29,16 @@ describe('chooseGuestDisplay', () => {
     expect(chooseGuestDisplay([laptop, square])).toEqual({ kind: 'landscape-external', display: square })
   })
 
-  it('reports missing with only the primary, even if the primary is portrait', () => {
+  it('picks the TV when it is the primary monitor (laptop lid closed, or TV set as the main screen)', () => {
+    const primaryTv = { ...tv, primary: true, x: 0 }
+    const secondLaptop = { ...laptop, primary: false, x: 1080 }
+    expect(chooseGuestDisplay([primaryTv])).toEqual({ kind: 'portrait', display: primaryTv })
+    expect(chooseGuestDisplay([secondLaptop, primaryTv])).toEqual({ kind: 'portrait', display: primaryTv })
+    expect(chooseGuestDisplay([{ ...primaryTv, id: 9 }, tv])).toEqual({ kind: 'portrait', display: tv })
+  })
+
+  it('reports missing with only the laptop', () => {
     expect(chooseGuestDisplay([laptop])).toEqual({ kind: 'missing' })
-    expect(chooseGuestDisplay([{ ...tv, primary: true }])).toEqual({ kind: 'missing' })
     expect(chooseGuestDisplay([])).toEqual({ kind: 'missing' })
   })
 })
@@ -55,6 +62,11 @@ describe('placeGuestWindow', () => {
     expect(
       placeGuestWindow({ displays: [laptop, tv, tallMonitor], currentDisplayId: tallMonitor.id }),
     ).toEqual({ kind: 'show', display: tallMonitor })
+  })
+
+  it('stays on the current TV when the laptop lid closes and the TV becomes the primary', () => {
+    const primaryTv = { ...tv, primary: true, x: 0 }
+    expect(placeGuestWindow({ displays: [primaryTv], currentDisplayId: tv.id })).toEqual({ kind: 'show', display: primaryTv })
   })
 
   it('follows the current TV when its bounds change', () => {

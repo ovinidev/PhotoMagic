@@ -122,6 +122,23 @@ test.describe('resilience: TV monitor and camera', () => {
     await expect(tv.getByTestId('photo-counter')).toHaveText('2/3')
   })
 
+  test.describe('with the laptop lid closed (the TV is the only monitor)', () => {
+    test.use({ appEnv: { FOTOMAGICA_DISPLAYS: 'tv-only' } })
+
+    test('opens the camera on the TV and keeps the round when the lid opens and closes', async ({ app, operatorWindow }) => {
+      const tv = await startEvent(app, operatorWindow, { name: 'Festa' })
+      await expect(operatorWindow.getByTestId('tv-status')).toContainText('Câmera aberta na TV')
+      expect(await tvPlacement(operatorWindow)).toEqual({ kind: 'open', bounds: { x: 0, y: 0, width: 1080, height: 1920 } })
+      await takePhotos(tv, 1)
+
+      await setDisplays(app, 'portrait-tv')
+      await expect.poll(() => tvPlacement(operatorWindow)).toEqual({ kind: 'open', bounds: { x: 1920, y: 0, width: 1080, height: 1920 } })
+      await setDisplays(app, 'tv-only')
+      await expect.poll(() => tvPlacement(operatorWindow)).toEqual({ kind: 'open', bounds: { x: 0, y: 0, width: 1080, height: 1920 } })
+      await expect(tv.getByTestId('photo-counter')).toHaveText('2/3')
+    })
+  })
+
   test.describe('without any camera', () => {
     test.use({ appEnv: { FOTOMAGICA_FAKE_CAMERA: 'none' } })
 

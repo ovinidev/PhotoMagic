@@ -14,6 +14,29 @@ export type HotspotSyncDeps = {
   addressTimeoutMs?: number
 }
 
+export const HOTSPOT_RETRY_MS = 60_000
+
+/**
+ * Says, on each 3 s network check, whether to turn a dropped hotspot back on (DESIGN §17): at once when
+ * the address goes away, then every `HOTSPOT_RETRY_MS` until it is back. Only a hotspot that was up in
+ * this session, while the operator keeps sharing on and no manual address replaces the hotspot.
+ */
+export function createHotspotWatch({ retryMs = HOTSPOT_RETRY_MS }: { retryMs?: number } = {}) {
+  let wasUp = false
+  let lastTry: number | null = null
+  return (check: { up: boolean; settings: Pick<ShareSettings, 'enabled' | 'hostOverride'>; now: number }): boolean => {
+    if (check.up) {
+      wasUp = true
+      lastTry = null
+      return false
+    }
+    if (!wasUp || !check.settings.enabled || check.settings.hostOverride !== '') return false
+    if (lastTry !== null && check.now - lastTry < retryMs) return false
+    lastTry = check.now
+    return true
+  }
+}
+
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /**

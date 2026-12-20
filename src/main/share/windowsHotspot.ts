@@ -7,7 +7,9 @@ import { windowsHotspotSchema, type WindowsHotspot } from '@shared/share'
  * (DESIGN §17). Any connection profile will do, and the internet one is tried first: at a party there
  * is usually no internet. With `start`, a hotspot that is off is turned on first
  * (`StartTetheringAsync`, waited up to 15 s) and the state printed is the one after that attempt;
- * `started` says this run turned it on (so the app turns it off again on quit).
+ * `started` says this run turned it on (so the app turns it off again on quit). `start` also turns off
+ * Windows' "turn the hotspot off when no device is connected" timeout, which would drop it between guests
+ * (best effort: Windows versions without it go on).
  * The output holds the passphrase, so neither it nor an error is ever logged.
  */
 export function hotspotScript({ start = false }: { start?: boolean } = {}): string {
@@ -19,6 +21,7 @@ $started = $false
 $network = [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
 $tethering = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime]
 $profiles = @($network::GetInternetConnectionProfile()) + @($network::GetConnectionProfiles()) | Where-Object { $_ }
+if ($start) { try { $tethering::DisableNoConnectionsTimeout() } catch { } }
 foreach ($candidate in $profiles) {
   try {
     $manager = $tethering::CreateFromConnectionProfile($candidate)

@@ -9,7 +9,7 @@ import { applyCameraFixture, restrictPermissions } from './media'
 import { createPrinter, createPrinterMonitor, type Printer } from './print'
 import { createFileLog, QR_LOG, readConfig, saveShare } from './persist'
 import { createSession, saveFramedPhotos, saveMontage } from './session'
-import { allowWindowsFirewall, checkWindowsFirewall, createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
+import { allowWindowsFirewall, checkWindowsFirewall, createHotspotWatch, createShareService, readWindowsHotspot, stopWindowsHotspot, syncWindowsHotspot } from './share'
 import { createUpdater } from './updater'
 import {
   createFixtureDisplaySource,
@@ -138,13 +138,19 @@ if (!app.requestSingleInstanceLock()) {
     // The hotspot can be turned off or on in Windows at any time: a cheap address check every 3 s (no
     // PowerShell) rebinds, retries a failed bind or stops the server, so the status says what the guests
     // get. When the operator turns the hotspot on in Windows after a failed sync, one sync reads its
-    // name and password, so the TV gets the Wi-Fi QR.
+    // name and password, so the TV gets the Wi-Fi QR. A hotspot that drops while sharing is on is turned
+    // back on, so the QR codes keep working for the whole event.
     let hadHotspot = hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP)
+    const hotspotDropped = createHotspotWatch()
     const network = setInterval(() => {
       share.refreshNetwork()
       const has = !flags.e2e && hasAddress(networkInterfaces(), WINDOWS_HOTSPOT_IP)
       if (has && !hadHotspot && share.state().hotspotFailed) void syncHotspot()
       hadHotspot = has
+      if (!flags.e2e && hotspotDropped({ up: has, settings: share.settings(), now: performance.now() })) {
+        qrLog('warn', 'hotspot dropped: turning it back on')
+        void syncHotspot()
+      }
     }, 3_000)
     network.unref()
     if (!flags.e2e) {
@@ -154,6 +160,8 @@ if (!app.requestSingleInstanceLock()) {
       app.on('before-quit', (event) => {
         if (quitting || (!starting && !startedHere)) return
         quitting = true
+        // Or the 3 s check would turn the hotspot on again while it is being turned off.
+        clearInterval(network)
         event.preventDefault()
         const stop = (async () => {
           await starting
