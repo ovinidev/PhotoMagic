@@ -25,7 +25,7 @@ export async function tvPlacement(operatorWindow: Page) {
 }
 
 /** Plugs, unplugs or rotates the fixture TV at runtime (test hook installed by main under E2E). */
-export function setDisplays(app: ElectronApplication, fixture: 'portrait-tv' | 'landscape-tv' | 'laptop-only'): Promise<void> {
+export function setDisplays(app: ElectronApplication, fixture: 'portrait-tv' | 'landscape-tv' | 'laptop-only' | 'tv-only'): Promise<void> {
   return app.evaluate((_electron, next) => {
     const hook = (globalThis as { __fotomagicaE2E?: { setDisplays: (fixture: string) => void } }).__fotomagicaE2E
     if (!hook) throw new Error('E2E hook missing: is FOTOMAGICA_E2E=1 set?')

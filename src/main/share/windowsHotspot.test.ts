@@ -26,6 +26,12 @@ describe('readWindowsHotspot (DESIGN §17)', () => {
     ])
   })
 
+  it('turns off the Windows timeout that drops a hotspot with no phone connected, only when starting it', async () => {
+    const run = vi.fn(async (_script: string, _timeout: number) => OUTPUT)
+    await readWindowsHotspot({ platform: 'win32', start: true, run })
+    expect(run.mock.calls[0]![0]).toContain('if ($start) { try { $tethering::DisableNoConnectionsTimeout() } catch { } }')
+  })
+
   it('says when this run turned the hotspot on', () => {
     expect(parseHotspotOutput(OUTPUT.replace('}', ',"started":true}'))).toMatchObject({ active: true, started: true })
     expect(parseHotspotOutput(OUTPUT.replace('}', ',"started":false}'))).not.toHaveProperty('started')

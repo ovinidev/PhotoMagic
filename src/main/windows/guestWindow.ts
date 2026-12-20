@@ -53,6 +53,8 @@ export function createGuestWindow({ fullscreen }: { fullscreen: boolean }): Gues
       window.webContents.setZoomFactor(zoom)
       if (!window.isVisible()) window.show()
       if (fullscreen) window.setFullScreen(true)
+      // With the lid closed, Windows moves the operator window onto the TV: the camera stays in front.
+      window.moveTop()
     },
     hide: () => {
       if (window.isDestroyed()) return

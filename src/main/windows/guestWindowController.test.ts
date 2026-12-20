@@ -83,6 +83,22 @@ describe('guest window controller', () => {
     expect(states.at(-1)?.tv).toEqual({ kind: 'open', display: tv })
   })
 
+  it('keeps the window on the TV when the laptop lid closes and opens again', () => {
+    const { controller, displays, windows, states } = setup('portrait-tv')
+    controller.open()
+    const window = windows[0]!
+    const onlyTv = { ...tv, primary: true, x: 0 }
+
+    displays.set('tv-only')
+    expect(window.hide).not.toHaveBeenCalled()
+    expect(window.place).toHaveBeenLastCalledWith(onlyTv)
+    expect(states.at(-1)).toEqual({ guest: { kind: 'portrait', display: onlyTv }, tv: { kind: 'open', display: onlyTv } })
+
+    displays.set('portrait-tv')
+    expect(window.place).toHaveBeenLastCalledWith(tv)
+    expect(window.hide).not.toHaveBeenCalled()
+  })
+
   it('the two-finger hold hides the window without closing it, and the laptop reopens it', () => {
     const { controller, displays, windows, states } = setup('portrait-tv')
     controller.open()

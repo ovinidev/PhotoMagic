@@ -6,7 +6,7 @@
 export type PrinterBackend = 'windows' | 'simulated'
 
 /** Monitor list main uses under E2E instead of Electron's `screen` (DESIGN §3). */
-export type DisplayFixture = 'portrait-tv' | 'landscape-tv' | 'laptop-only'
+export type DisplayFixture = 'portrait-tv' | 'landscape-tv' | 'laptop-only' | 'tv-only'
 
 /** Chromium fake camera under E2E: its moving pattern, a `.y4m`/`.mjpeg` file, or no camera at all. */
 export type CameraFixture = { kind: 'pattern' } | { kind: 'file'; path: string } | { kind: 'none' }
@@ -43,7 +43,7 @@ export type RuntimeFlags = {
 
 type Env = Readonly<Record<string, string | undefined>>
 
-const DISPLAY_FIXTURES: readonly DisplayFixture[] = ['portrait-tv', 'landscape-tv', 'laptop-only']
+const DISPLAY_FIXTURES: readonly DisplayFixture[] = ['portrait-tv', 'landscape-tv', 'laptop-only', 'tv-only']
 
 function readDisplayFixture(value: string | undefined): DisplayFixture {
   return DISPLAY_FIXTURES.find((fixture) => fixture === value) ?? 'portrait-tv'

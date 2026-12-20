@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { WINDOWS_HOTSPOT_IP, defaultShareSettings, type InterfaceAddress, type ShareSettings, type WindowsHotspot } from '@shared/share'
-import { syncWindowsHotspot } from './autoHotspot'
+import { createHotspotWatch, syncWindowsHotspot } from './autoHotspot'
 import { createShareService } from './service'
 
 const HOTSPOT: WindowsHotspot = { status: 'ok', ssid: 'NOTEBOOK 1234', password: 'senha-teste', active: true }
@@ -110,5 +110,28 @@ describe('syncWindowsHotspot (DESIGN §17)', () => {
       expect(writes).toEqual([])
     }
     await expect(setup(enabled()).sync({ status: 'unavailable', reason: 'not-windows' })).resolves.toBe('skipped')
+  })
+})
+
+describe('createHotspotWatch', () => {
+  const on = { enabled: true, hostOverride: '' }
+
+  it('turns a dropped hotspot back on at once, then every minute until it is back', () => {
+    const dropped = createHotspotWatch({ retryMs: 60_000 })
+    expect(dropped({ up: true, settings: on, now: 0 })).toBe(false)
+    expect(dropped({ up: false, settings: on, now: 3_000 })).toBe(true)
+    expect(dropped({ up: false, settings: on, now: 6_000 })).toBe(false)
+    expect(dropped({ up: false, settings: on, now: 63_000 })).toBe(true)
+    expect(dropped({ up: true, settings: on, now: 66_000 })).toBe(false)
+    expect(dropped({ up: false, settings: on, now: 69_000 })).toBe(true)
+  })
+
+  it('leaves alone a hotspot that never came up, sharing switched off, and a manual address', () => {
+    expect(createHotspotWatch()({ up: false, settings: on, now: 0 })).toBe(false)
+    for (const settings of [{ ...on, enabled: false }, { ...on, hostOverride: '192.168.0.105' }]) {
+      const dropped = createHotspotWatch()
+      dropped({ up: true, settings, now: 0 })
+      expect(dropped({ up: false, settings, now: 3_000 })).toBe(false)
+    }
   })
 })
