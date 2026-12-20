@@ -10,10 +10,10 @@ export interface AttractIdle {
 
 /**
  * When the TV shows the attract screen (DESIGN §14, Attract screen): only while `active` (a fresh
- * round, nothing taken yet), after `idleMs` with no pointer or key on the window. Any touch restarts
+ * round, nothing taken yet), after `idleMs` (`null`: never) with no pointer or key on the window. Any touch restarts
  * the count; leaving `active` (the first photo, the print screen) hides it at once.
  */
-export function useAttractIdle(active: boolean, idleMs = ATTRACT_IDLE_MS): AttractIdle {
+export function useAttractIdle(active: boolean, idleMs: number | null = ATTRACT_IDLE_MS): AttractIdle {
   const [idle, setIdle] = useState(false)
   const [activity, setActivity] = useState(0)
   const [wasActive, setWasActive] = useState(active)
@@ -36,7 +36,7 @@ export function useAttractIdle(active: boolean, idleMs = ATTRACT_IDLE_MS): Attra
   }, [active])
 
   useEffect(() => {
-    if (!active) return
+    if (!active || idleMs === null) return
     const timer = window.setTimeout(() => setIdle(true), idleMs)
     return () => window.clearTimeout(timer)
   }, [active, activity, idleMs])
@@ -46,5 +46,5 @@ export function useAttractIdle(active: boolean, idleMs = ATTRACT_IDLE_MS): Attra
     setActivity((value) => value + 1)
   }, [])
 
-  return { showing: active && idle, dismiss }
+  return { showing: active && idle && idleMs !== null, dismiss }
 }
