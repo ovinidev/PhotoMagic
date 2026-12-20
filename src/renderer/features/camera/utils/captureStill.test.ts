@@ -19,8 +19,11 @@ function recordingContext() {
   }
 }
 
-function fakeCanvas(jpeg = new Uint8Array([0xff, 0xd8, 0xff])) {
-  const context = recordingContext()
+function fakeCanvas(jpeg = new Uint8Array([0xff, 0xd8, 0xff]), { alpha = 255 } = {}) {
+  const context = {
+    ...recordingContext(),
+    getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, alpha]) }) as unknown as ImageData,
+  }
   const canvas = {
     width: 0,
     height: 0,
@@ -78,5 +81,19 @@ describe('captureStill', () => {
     const { canvas } = fakeCanvas()
     canvas.toBlob.mockImplementation((callback: BlobCallback) => callback(null))
     await expect(captureStill(video, { createCanvas: () => canvas })).rejects.toThrow(/JPEG/)
+  })
+
+  it('takes the still again from a later frame when a GPU crash wiped the canvas', async () => {
+    const wiped = fakeCanvas(new Uint8Array([0]), { alpha: 0 }).canvas
+    const good = fakeCanvas(new Uint8Array([1])).canvas
+    const createCanvas = vi.fn().mockReturnValueOnce(wiped).mockReturnValueOnce(good)
+    const nextFrame = vi.fn(async () => {})
+    expect(Array.from(await captureStill(video, { createCanvas, nextFrame }))).toEqual([1])
+    expect(nextFrame).toHaveBeenCalledOnce()
+  })
+
+  it('never returns a blank still', async () => {
+    const createCanvas = () => fakeCanvas(undefined, { alpha: 0 }).canvas
+    await expect(captureStill(video, { createCanvas, nextFrame: async () => {} })).rejects.toThrow(/blank/)
   })
 })
