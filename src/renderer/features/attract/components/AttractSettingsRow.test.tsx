@@ -12,12 +12,12 @@ afterEach(() => {
 })
 
 describe('attract idle setting', () => {
-  it('defaults to 25 s, offers the four times and keeps the pick', () => {
+  it('defaults to 10 minutes, offers the four times and keeps the pick', () => {
     const setting = renderHook(() => useAttractIdleSetting())
     render(<AttractSettingsRow />)
     const select = screen.getByLabelText<HTMLSelectElement>('Tela de descanso')
-    expect(Array.from(select.options, (option) => option.text)).toEqual(['10 segundos', '15 segundos', '25 segundos', 'Ilimitado'])
-    expect(select.value).toBe('25000')
+    expect(Array.from(select.options, (option) => option.text)).toEqual(['10 minutos', '15 minutos', '25 minutos', 'Ilimitado'])
+    expect(select.value).toBe('600000')
 
     fireEvent.change(select, { target: { value: 'null' } })
     expect(select.value).toBe('null')

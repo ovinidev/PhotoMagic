@@ -6,7 +6,7 @@ import { expect, test } from './fixtures'
 import { PRINT_TIMEOUT, startEvent, takePhotos } from './event'
 
 /** The attract screen's idle time (`ATTRACT_IDLE_MS`), skipped with Playwright's fake clock. */
-const IDLE_MS = 25_000
+const IDLE_MS = 10 * 60_000
 
 /** Fakes the TV's timers from now on and touches the screen, so the idle count restarts on the fake clock. */
 async function fakeIdleClock(tv: Page): Promise<void> {

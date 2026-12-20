@@ -1,7 +1,7 @@
 import { ATTRACT_IDLE_MS } from './slides'
 
 /** The idle times the operator can pick, in ms; `null` is `Ilimitado`: the attract screen never shows. */
-export const ATTRACT_IDLE_OPTIONS = [10_000, 15_000, ATTRACT_IDLE_MS, null] as const
+export const ATTRACT_IDLE_OPTIONS = [ATTRACT_IDLE_MS, 15 * 60_000, 25 * 60_000, null] as const
 
 /** localStorage key, shared by the laptop and TV windows (same origin). */
 export const ATTRACT_IDLE_KEY = 'attractIdleMs'

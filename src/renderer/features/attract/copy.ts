@@ -5,7 +5,7 @@ export const ATTRACT_COPY = {
   brandAlt: 'Foto Mágica',
   settings: {
     title: 'Tela de descanso',
-    seconds: (value: number) => `${value} segundos`,
+    minutes: (value: number) => `${value} minutos`,
     unlimited: 'Ilimitado',
   },
 } as const

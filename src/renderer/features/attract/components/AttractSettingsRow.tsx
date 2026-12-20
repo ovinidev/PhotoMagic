@@ -22,7 +22,7 @@ export function AttractSettingsRow() {
       >
         {ATTRACT_IDLE_OPTIONS.map((option) => (
           <option key={String(option)} value={String(option)}>
-            {option === null ? C.unlimited : C.seconds(option / 1000)}
+            {option === null ? C.unlimited : C.minutes(option / 60_000)}
           </option>
         ))}
       </select>
