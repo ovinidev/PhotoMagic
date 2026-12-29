@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { MIN_PHOTOS, MIN_SLOT_SIZE, PHOTO_INDEXES, visiblePhotos, roundSlot, type PhotoIndex, type Slot } from '@shared/layout'
 import { cn } from '@renderer/shared/utils/cn'
 import { LAYOUT_COPY } from '../copy'
-import { BOX_FIELDS, NUMBER_FIELDS, fieldKey, fieldValue, paintSlot, type LiveRegistry, type NumberField } from '../utils/livePaint'
+import { BOX_FIELDS, NUMBER_FIELDS, fieldKey, fieldValue, paintSlot, printedSizeText, type LiveRegistry, type NumberField } from '../utils/livePaint'
 import { boxSlotId } from '../utils/boxes'
 import { replaceSlot } from '../utils/history'
 import { photoColor } from '../utils/slotColors'
@@ -121,10 +121,33 @@ function SlotNumber({
   )
 }
 
+/** The printed size of one fixed box. A drag writes it directly, like the numbers (`paintSlot`). */
+function PrintedSize({ box, registry }: { box: Slot; registry: LiveRegistry }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const text = printedSizeText(box)
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    registry.sizes.set(box.id, element)
+    return () => {
+      registry.sizes.delete(box.id)
+    }
+  }, [registry, box.id])
+
+  // The drag may have left another text in the DOM, which React would not see.
+  useEffect(() => {
+    if (ref.current) ref.current.textContent = text
+  }, [box, text])
+
+  return <span ref={ref} data-testid={`printed-size-${boxSlotId(box.id)}`}>{text}</span>
+}
+
 /**
  * The numbers panel, one row per slot, in the current app's order: Image, Left, Top, Width, Height,
  * Angle (Figure 5). Image picks photo 1, 2, 3 or `Nenhuma`. `variant="boxes"` is the same table for
- * the fixed gray boxes: Left, Top, Width, Height and Radius (the photos' rounded corners).
+ * the fixed gray boxes: Left, Top, Width, Height and Radius (the photos' rounded corners),
+ * then the size of the photo on paper, in cm.
  */
 export function SlotTable({
   slots,
@@ -154,6 +177,7 @@ export function SlotTable({
         {fields.map((field) => (
           <col key={field} />
         ))}
+        {cards ? null : <col className="w-[60px]" />}
       </colgroup>
       <thead>
         <tr className="text-left text-[11px] font-medium text-ink-soft">
@@ -170,6 +194,11 @@ export function SlotTable({
               {columns[field]}
             </th>
           ))}
+          {cards ? null : (
+            <th scope="col" title={LAYOUT_COPY.printedSizeHint} className="text-right font-medium whitespace-nowrap">
+              {LAYOUT_COPY.printedSize}
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -236,6 +265,11 @@ export function SlotTable({
                   <SlotNumber disabled={hidden} slot={slot} field={field} registry={registry} onSelect={() => onSelect(slot.id)} onCommit={onCommit} />
                 </td>
               ))}
+              {cards ? null : (
+                <td title={LAYOUT_COPY.printedSizeHint} className={cn('text-right text-xs whitespace-nowrap text-ink tabular-nums', hidden && 'opacity-50')}>
+                  <PrintedSize box={slot} registry={registry} />
+                </td>
+              )}
             </tr>
           )
         })}
