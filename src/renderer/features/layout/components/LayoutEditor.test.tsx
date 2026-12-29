@@ -46,6 +46,20 @@ describe('LayoutEditor (RF03)', () => {
     expect(screen.getByTestId('cut-line').innerHTML).not.toContain('dashed')
   })
 
+  it('shows the printed size of each fixed box in cm, live while a number is typed', async () => {
+    await open()
+    expect(screen.getByRole('columnheader', { name: 'Foto (cm)' })).toBeInTheDocument()
+    expect(screen.getByTestId('printed-size-top-1')).toHaveTextContent('3,0 × 4,5')
+    expect(screen.getByTestId('printed-size-bottom-1')).toHaveTextContent('5,1 × 3,4')
+
+    const width = field('Largura de Quadro cinza Baixo 1')
+    fireEvent.focus(width)
+    fireEvent.change(width, { target: { value: '300' } })
+    expect(screen.getByTestId('printed-size-bottom-1')).toHaveTextContent('2,5 × 3,4')
+    fireEvent.keyDown(width, { key: 'Escape' })
+    expect(screen.getByTestId('printed-size-bottom-1')).toHaveTextContent('5,1 × 3,4')
+  })
+
   it('updates Left and Top during the drag, and saves once on release', async () => {
     const { api } = await open()
     const card = screen.getByTestId('slot-card-bottom-1')

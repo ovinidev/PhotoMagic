@@ -16,6 +16,8 @@ export const LAYOUT_COPY = {
   reset: 'Restaurar padrão',
   done: 'Concluir',
   columns: { slot: 'Quadro', photo: 'Imagem', left: 'Esquerda', top: 'Topo', width: 'Largura', height: 'Altura', angle: 'Ângulo', radius: 'Raio' },
+  printedSize: 'Foto (cm)',
+  printedSizeHint: 'Largura × altura da foto impressa, em centímetros',
   roundCount: (total: number) => total === 1 ? '1 foto por rodada' : `${total} fotos por rodada`,
   visibility: (label: string, hidden: boolean) => `${hidden ? 'Mostrar' : 'Ocultar'} ${label}`,
   minimum: 'Mantenha pelo menos 1 imagem visível.',

@@ -129,6 +129,8 @@ The numbers panel on the left is a table with one row per slot, in the current a
 
 The current app's editor freezes during this gesture. The new one keeps the pointer fluid and snaps the slot to edges and centers (screen, margins, the other slots and, the cut line).
 
+The `Quadros cinza fixos` table also shows, in the `Foto (cm)` column, the width × height each photo has on paper, in cm with one decimal (`3,0 × 4,5`). It comes from the fixed box, not from the card, because the box is what cuts the photo: box pixels at 300 DPI, without what falls outside the printable area. It changes live while the box moves or is resized.
+
 A slot that crosses the cut line shows a warning under the preview; it does not block saving. `Desfazer` and `Refazer` (also Ctrl+Z and Ctrl+Y) step through the changes of the layout on screen, and `Restaurar padrão` puts back the seed, as one more undoable step. `Concluir` closes the editor; every change is already saved.
 
 The layout is saved on the computer and applies to all events. Changing the template does not reset the layout. The operator adjusts again if the gray squares of a theme do not match the saved layout.

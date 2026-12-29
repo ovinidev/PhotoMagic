@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { SHEET } from '@shared/constants'
-import type { Slot } from '@shared/layout'
+import { printedSizeCm, type Slot } from '@shared/layout'
 
 /**
  * The fluid path of the editor (DESIGN §7): during a gesture nothing goes through React state, IPC or
@@ -24,10 +24,20 @@ export const boxRadius = (radius: number | undefined) => `${((radius ?? 0) / SHE
 export type LiveRegistry = {
   cards: Map<string, HTMLElement>
   fields: Map<string, HTMLInputElement>
+  /** The printed size of each fixed box, in cm. */
+  sizes: Map<string, HTMLElement>
 }
 
-export const createRegistry = (): LiveRegistry => ({ cards: new Map(), fields: new Map() })
+export const createRegistry = (): LiveRegistry => ({ cards: new Map(), fields: new Map(), sizes: new Map() })
 export const fieldKey = (slotId: string, field: NumberField) => `${slotId}:${field}`
+
+const CM_FORMAT = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** A fixed box's size on paper, such as `3,0 × 4,5`. */
+export function printedSizeText(box: Slot): string {
+  const { width, height } = printedSizeCm(box)
+  return `${CM_FORMAT.format(width)} × ${CM_FORMAT.format(height)}`
+}
 
 const percent = (value: number, of: number) => `${(value / of) * 100}%`
 
@@ -56,6 +66,8 @@ export function paintSlot(registry: LiveRegistry, slot: Slot): void {
     const input = registry.fields.get(fieldKey(slot.id, field))
     if (input && input !== document.activeElement) input.value = String(fieldValue(slot, field))
   }
+  const size = registry.sizes.get(slot.id)
+  if (size) size.textContent = printedSizeText(slot)
 }
 
 /** Canva's pink, for the alignment guides. */
